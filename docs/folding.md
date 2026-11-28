@@ -22,11 +22,16 @@
   inversion over the reference it alone walks
 - Reference a walk leaves unwalked between two of its runs, as beside an
   inversion in `A -C -B E`, is a deletion when it reaches the threshold
-- A run between two others that spans less reference than the threshold is not a
-  run: its bp count as the walk's own sequence there. A repeat of reference
-  shorter than the threshold folds the same way
-- The first and last run of a walk are never dropped, so an inversion whose
-  flanks are shorter than the threshold survives
+- A run that spans less reference than the threshold is not a run when both
+  its ends were read: another run of the walk follows it, or the
+  [ends](runs.md#open-ends) say the walk ends there (`nowhere`) or departs
+  whole (`beyond` or `elsewhere` with `missingBp` 0). Its bp count as the
+  walk's own sequence there, or the departure's. A repeat of reference shorter
+  than the threshold folds the same way. A walk's only run is kept
+- A first or last run whose outer end was not read is never dropped, so an
+  inversion whose flanks are shorter than the threshold survives. Where fewer
+  than the threshold bp of such a run were read, the inversion beside it is
+  `open`: the read cannot tell its flanks from a walk that turns again
 - Sequence off the reference before a walk's first reference step or after its
   last never rejoins in the window, so it is kept however short. A walk that
   stops the threshold or more short of either end of the reference is drawn

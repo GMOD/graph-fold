@@ -212,6 +212,7 @@ function foldWindow<T extends InputTrack>(
   cluster: boolean,
   tolerance: number,
   boxed: boolean,
+  endsRead: boolean,
 ) {
   const haplotypesIn = haplotypeCounter(tracks)
   const lengths = new Map(nodes.map(n => [n.name, lengthOfNode(n)]))
@@ -247,7 +248,7 @@ function foldWindow<T extends InputTrack>(
             },
           ]
     })
-    const runs = chain(anchors, offsets, threshold).map(run => {
+    const runs = chain(anchors, offsets, threshold, endsRead).map(run => {
       const detours: Detour[] = []
       run.anchors.forEach((anchor, pair) => {
         if (pair > 0) {
@@ -715,7 +716,17 @@ function foldWindow<T extends InputTrack>(
       const end = whole ? run.end : (segments[alone.at(-1) ?? 0]?.end ?? 0)
       const aloneBp = alone.reduce((bp, s) => bp + segments[s]!.length, 0)
       if (against(run) && (whole || aloneBp >= threshold)) {
-        const open = r === 0 || r === runs.length - 1
+        const shortRun = (edge: (typeof runs)[number] | undefined) => {
+          const bounds = edge && runBounds(edge)
+          return (
+            !endsRead && !!bounds && refBp(bounds.start, bounds.end) < threshold
+          )
+        }
+        const open =
+          r === 0 ||
+          r === runs.length - 1 ||
+          (r === 1 && shortRun(runs[0])) ||
+          (r === runs.length - 2 && shortRun(runs.at(-1)))
         carry(`inversion:${start}:${end}:${open}`, walk, () => ({
           kind: 'inversion',
           description: 'inversion',
@@ -1106,6 +1117,7 @@ export function foldGraph<N extends InputNode, T extends InputTrack>(
     reference = 0,
     referenceRevisits,
     inversions = 'walk',
+    endsRead = false,
   } = options
   const reason = whyUnfoldable(nodes, tracks, reference, referenceRevisits)
   return reason === undefined
@@ -1117,6 +1129,7 @@ export function foldGraph<N extends InputNode, T extends InputTrack>(
         cluster,
         clusterTolerance,
         inversions === 'box',
+        endsRead,
       )
     : unfolded(nodes, tracks, threshold, reason)
 }

@@ -1,4 +1,4 @@
-import { chain, endStep, firstRef, lastRef, runBounds } from './chain.ts'
+import { chain, endStep, firstRef, lastRef, runBounds, runBp } from './chain.ts'
 import { clusterLeaders, siteKey } from './cluster.ts'
 import { haplotypeCounter, haplotypeKey } from './haplotypes.ts'
 import { referenceLabel, trackLabel } from './labels.ts'
@@ -30,6 +30,7 @@ type BranchDraft = Omit<Branch, 'tracks' | 'anchored' | 'haplotypes'>
 
 interface Detour extends Site {
   pair: number
+  rejoins: number
 }
 
 export interface CoreWalk {
@@ -320,8 +321,30 @@ export function foldWindow<T extends WalkFields>(
 
   const endBp = (anchor: Anchor) => anchor.bp + refBp(anchor.from, anchor.to)
 
+  const wholeEnd = (table: EndTable | undefined, row: number) => {
+    const kind = table === undefined ? undefined : endKind(table, row)
+    return (
+      kind === 'nowhere' ||
+      ((kind === 'beyond' || kind === 'elsewhere') &&
+        table?.missingBp[row] === 0)
+    )
+  }
+
   const walks = input.map(walk => {
-    const runs = chain(walk.anchors, offsets, threshold).map(run => {
+    const whole = [
+      wholeEnd(ends?.before, walk.row),
+      wholeEnd(ends?.after, walk.row),
+    ] as const
+    const chained = chain(walk.anchors, offsets, threshold, whole)
+    const shortAtEdge = [
+      !whole[0] &&
+        chained[0] !== undefined &&
+        runBp(chained[0], offsets) < threshold,
+      !whole[1] &&
+        chained.at(-1) !== undefined &&
+        runBp(chained.at(-1)!, offsets) < threshold,
+    ]
+    const runs = chained.map(run => {
       const detours: Detour[] = []
       run.anchors.forEach((anchor, pair) => {
         if (pair > 0) {
@@ -333,6 +356,7 @@ export function foldWindow<T extends WalkFields>(
           if (inserted >= threshold || deleted >= threshold) {
             detours.push({
               pair,
+              rejoins: right,
               left,
               right: deleted >= threshold ? right : left,
               inserted: inserted >= threshold ? inserted : 0,
@@ -352,6 +376,7 @@ export function foldWindow<T extends WalkFields>(
     return {
       ...walk,
       runs,
+      shortAtEdge,
       told: kinds.map(kind => kind === undefined || kind === 'nowhere'),
       read: kinds.map(kind => kind !== undefined),
       nowhere: kinds.map(kind => kind === 'nowhere'),
@@ -474,6 +499,16 @@ export function foldWindow<T extends WalkFields>(
       refEnd: refPos(end),
     })
     members.set(name, new Set(refNames.slice(start, end)))
+  }
+  const replacedBy = new Map<string, { refStart: number; refEnd: number }>()
+  const unlike = new Set<string>()
+  const replaces = (name: string, refStart: number, refEnd: number) => {
+    const seen = replacedBy.get(name)
+    if (seen === undefined) {
+      replacedBy.set(name, { refStart, refEnd })
+    } else if (seen.refStart !== refStart || seen.refEnd !== refEnd) {
+      unlike.add(name)
+    }
   }
   const branchNode = (name: string, length: number, at?: Site) => {
     if (!foldedNodes.has(name)) {
@@ -718,6 +753,9 @@ export function foldWindow<T extends WalkFields>(
               inserted,
             )
           : undefined
+      if (node !== undefined && open.emitted) {
+        replaces(node, Math.min(at, open.beyond), Math.max(at, open.beyond))
+      }
       const span = open.outsideLeft
         ? { refStart: refPos(0), refEnd: at }
         : { refStart: at, refEnd: refPos(refNames.length) }
@@ -892,7 +930,9 @@ export function foldWindow<T extends WalkFields>(
       if (against(run) && (whole || aloneBp >= threshold)) {
         const open =
           (r === 0 && walk.nowhere[0] !== true) ||
-          (r === runs.length - 1 && walk.nowhere[1] !== true)
+          (r === runs.length - 1 && walk.nowhere[1] !== true) ||
+          (r === 1 && walk.shortAtEdge[0] === true) ||
+          (r === runs.length - 2 && walk.shortAtEdge[1] === true)
         carry(`inversion:${start}:${end}:${open}`, walk, () => ({
           kind: 'inversion',
           insertedBp: 0,
@@ -944,6 +984,7 @@ export function foldWindow<T extends WalkFields>(
             detour.inserted,
             boxing ? mostlyReversed : run.reversed,
           )
+          replaces(node, refPos(detour.left), refPos(detour.rejoins))
           byPair.set(detour.pair, visit)
           elements.push(visit)
         }
@@ -1288,7 +1329,12 @@ export function foldWindow<T extends WalkFields>(
     folded: true,
     threshold,
     haplotypes: haplotypesOf(tracks),
-    nodes: [...foldedNodes.values()],
+    nodes: [...foldedNodes.values()].map(node => {
+      const replaced = replacedBy.get(node.name)
+      return replaced === undefined || unlike.has(node.name)
+        ? node
+        : { ...node, replaces: replaced }
+    }),
     tracks: [refFolded, ...haplotypeTracks],
     members: Object.fromEntries(
       [...members].map(([name, held]) => [name, [...held]]),

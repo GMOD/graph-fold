@@ -85,6 +85,7 @@ export interface FoldedNode {
   refEnd?: number
   cluster?: ClusterInfo
   invertedOf?: string
+  replaces?: { refStart: number; refEnd: number }
 }
 
 export interface BpSpread {

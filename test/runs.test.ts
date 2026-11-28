@@ -1,4 +1,4 @@
-import { existsSync, readFileSync } from 'node:fs'
+import { readFileSync } from 'node:fs'
 
 import { describe, expect, test } from 'vitest'
 
@@ -11,6 +11,7 @@ import {
 import { firstDifference, sortedKeys } from './compare.ts'
 import { randomEnds, randomGraph } from './random.ts'
 import { stepsToRuns } from './steps-to-runs.ts'
+import { readWindow, windowFiles } from './windows.ts'
 
 import type {
   FoldOptions,
@@ -86,15 +87,7 @@ function agrees(
   return { input, runs }
 }
 
-const fixtures = [
-  'test/fixtures/chr15-92768150-92768700.json',
-  'test/fixtures/ecoli-pggb.json',
-  'data/chr1-72298000-72349000.json',
-  'data/chr16-75204000-75225000.json',
-  'data/chr14-34543000-34562000.json',
-  'data/chr6-31970000-32050000.json',
-  'data/chr1-103550000-103800000.json',
-].filter(file => existsSync(file))
+const fixtures = windowFiles
 
 describe('foldRuns equals foldGraph on the same walks read as runs', () => {
   test.each(fixtures)(
@@ -104,7 +97,7 @@ describe('foldRuns equals foldGraph on the same walks read as runs', () => {
         nodes: InputNode[]
         tracks: InputTrack[]
         revisited: number
-      } = JSON.parse(readFileSync(file, 'utf8'))
+      } = readWindow(file)
       for (const threshold of [50, 236, 1000, 5000]) {
         for (const cluster of [false, true]) {
           for (const inversions of ['walk', 'box'] as const) {

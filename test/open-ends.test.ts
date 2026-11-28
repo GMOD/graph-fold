@@ -497,6 +497,41 @@ describe('what the fold reads past an end keeps its counts true', () => {
     ])
   })
 
+  test('foldProblems finds the own bp past a departure whose bp the file lacks counted as folded away', () => {
+    const sized = [...nodes, { name: 'lead', sequenceLength: 1000 }]
+    const tracks = [reference, { name: 'hap1', sequence: ['lead', 'c', 'd'] }]
+    const edge = { kind: 'edge' as const, pos: Number.NaN }
+    const lacking = {
+      kind: 'beyond' as const,
+      pos: 9000,
+      ownBp: 1000,
+      missingBp: 400,
+    }
+    const ends = {
+      before: table([undefined, lacking]),
+      after: table([undefined, edge]),
+    }
+    const result = foldGraph(sized, tracks, { threshold: 50, ends })
+    const counted = result.folded
+      ? {
+          ...result,
+          walks: result.walks.map((walk, i) =>
+            i === 1
+              ? {
+                  ...walk,
+                  insertedBp: walk.insertedBp + walk.outerBp,
+                  outerBp: 0,
+                }
+              : walk,
+          ),
+        }
+      : result
+    expect(foldProblems(sized, tracks, result, ends)).toEqual([])
+    expect(foldProblems(sized, tracks, counted, ends)).toEqual([
+      'hap1 has 0 bp past its first and last reference steps left out, and 1000 to 3000 bp are',
+    ])
+  })
+
   test('an inversion at an end past which the walk has no step on the reference does not continue past the window', () => {
     const { labels } = foldEnds([
       { sequence: 'a b -d -c', after: { kind: 'nowhere', pos: Number.NaN } },

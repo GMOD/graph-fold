@@ -1,11 +1,10 @@
-import { existsSync, readFileSync } from 'node:fs'
-
 import { describe, expect, test } from 'vitest'
 
 import { foldGraph } from '../src/index.ts'
 import { firstDifference } from './compare.ts'
 import { foldGraph as oracleFold } from './oracle/fold.ts'
 import { randomEnds, randomGraph } from './random.ts'
+import { readWindow, windowFiles } from './windows.ts'
 
 import type {
   FoldOptions,
@@ -46,6 +45,7 @@ interface Shape {
     alleles?: { refStart: number; refEnd: number; insertedBp: number }[]
   }[]
   walks: { outerBp?: number }[]
+  nodes?: { replaces?: unknown }[]
 }
 
 const nameOf = (step: string) => step.replace(/^-/, '')
@@ -72,6 +72,18 @@ const allowances: Record<string, Allowance> = {
             outerBp === 0 ? walk : { outerBp, ...walk },
           ),
         },
+        expected,
+      ],
+    },
+  "a branch node's replaces, the reference every carrier leaves out, which the oracle does not have":
+    {
+      results: (found, expected) => [
+        found.nodes === undefined
+          ? found
+          : {
+              ...found,
+              nodes: found.nodes.map(({ replaces: _, ...node }) => node),
+            },
         expected,
       ],
     },
@@ -147,7 +159,9 @@ function agrees(
 ) {
   const given = { nodes, tracks, options }
   const original: Shape = JSON.parse(
-    JSON.stringify(oracleFold(nodes, tracks, options)),
+    JSON.stringify(
+      oracleFold(nodes, tracks, { ...options, endsRead: ends !== undefined }),
+    ),
   )
   const found: Shape = JSON.parse(
     JSON.stringify(
@@ -182,11 +196,10 @@ function compared(given: Graph, original: Shape, ends?: WalkEnds) {
     original.folded
       ? JSON.parse(
           JSON.stringify(
-            oracleFold(
-              oracleInput.nodes,
-              oracleInput.tracks,
-              oracleInput.options,
-            ),
+            oracleFold(oracleInput.nodes, oracleInput.tracks, {
+              ...oracleInput.options,
+              endsRead: ends !== undefined,
+            }),
           ),
         )
       : original,
@@ -199,15 +212,7 @@ function compared(given: Graph, original: Shape, ends?: WalkEnds) {
   return true
 }
 
-const fixtures = [
-  'test/fixtures/chr15-92768150-92768700.json',
-  'test/fixtures/ecoli-pggb.json',
-  'data/chr1-72298000-72349000.json',
-  'data/chr16-75204000-75225000.json',
-  'data/chr14-34543000-34562000.json',
-  'data/chr6-31970000-32050000.json',
-  'data/chr1-103550000-103800000.json',
-].filter(file => existsSync(file))
+const fixtures = windowFiles
 
 const panSN = (name: string | undefined) =>
   name?.split('#', 2).join('#') ?? 'unnamed'
@@ -226,7 +231,7 @@ const variants = [50, 236, 1000, 5000].flatMap(threshold =>
 
 describe('foldGraph agrees with the 1.2.0 oracle', () => {
   describe.each(fixtures)('%s', file => {
-    const window: Window = JSON.parse(readFileSync(file, 'utf8'))
+    const window: Window = readWindow(file)
     const named = window.tracks.map(track => ({
       ...track,
       haplotype: panSN(track.name),
@@ -264,7 +269,7 @@ describe('foldGraph agrees with the 1.2.0 oracle', () => {
         ...table,
         kinds: table.kinds.map(() => 'nowhere' as const),
       })
-      const oracle = oracleFold(nodes, tracks, options)
+      const oracle = oracleFold(nodes, tracks, { ...options, endsRead: true })
       const openInversion = oracle.branches.some(
         branch => branch.kind === 'inversion' && branch.open === true,
       )

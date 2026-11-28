@@ -106,31 +106,43 @@ function withoutRepeat(runs: Run[], offsets: number[], threshold: number) {
     : undefined
 }
 
-function withoutShortInnerRun(
+export const runBp = (run: Run, offsets: number[]) => {
+  const { start, end } = runBounds(run)
+  return offsets[end]! - offsets[start]!
+}
+
+function withoutShortRun(
   runs: Run[],
   offsets: number[],
   threshold: number,
+  read: readonly [boolean, boolean],
 ) {
   let shortest = -1
   let shortestBp = threshold
-  for (let r = 1; r < runs.length - 1; r++) {
-    const { start, end } = runBounds(runs[r]!)
-    const bp = offsets[end]! - offsets[start]!
+  const first = read[0] ? 0 : 1
+  const last = read[1] ? runs.length - 1 : runs.length - 2
+  for (let r = first; r <= last && runs.length > 1; r++) {
+    const bp = runBp(runs[r]!, offsets)
     if (bp < shortestBp) {
       shortest = r
       shortestBp = bp
     }
   }
-  return shortest > 0 ? runs.filter((_, r) => r !== shortest) : undefined
+  return shortest >= 0 ? runs.filter((_, r) => r !== shortest) : undefined
 }
 
-export function chain(anchors: Anchor[], offsets: number[], threshold: number) {
+export function chain(
+  anchors: Anchor[],
+  offsets: number[],
+  threshold: number,
+  read: readonly [boolean, boolean] = [false, false],
+) {
   let runs = runsOf(anchors)
   let settled = false
   while (!settled) {
     const changed =
       withoutRepeat(runs, offsets, threshold) ??
-      withoutShortInnerRun(runs, offsets, threshold)
+      withoutShortRun(runs, offsets, threshold, read)
     if (changed === undefined) {
       settled = true
     } else {

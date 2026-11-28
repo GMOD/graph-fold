@@ -1,11 +1,10 @@
-import { existsSync, readFileSync } from 'node:fs'
-
 import { describe, expect, test } from 'vitest'
 
 import { foldGraph } from '../src/index.ts'
 import { clusterProblems } from './cluster-check.ts'
 import { foldGraph as releasedFold } from './oracle/fold.ts'
 import { randomGraph } from './random.ts'
+import { readWindow, windowFiles } from './windows.ts'
 
 import type { FoldOptions, InputNode, InputTrack } from '../src/index.ts'
 
@@ -28,15 +27,7 @@ function problems(
   )
 }
 
-const fixtures = [
-  'test/fixtures/chr15-92768150-92768700.json',
-  'test/fixtures/ecoli-pggb.json',
-  'data/chr1-72298000-72349000.json',
-  'data/chr16-75204000-75225000.json',
-  'data/chr14-34543000-34562000.json',
-  'data/chr6-31970000-32050000.json',
-  'data/chr1-103550000-103800000.json',
-].filter(file => existsSync(file))
+const fixtures = windowFiles
 
 const seven = {
   nodes: Object.entries({
@@ -61,9 +52,8 @@ const seven = {
 
 describe('a clustered fold draws each walk where its own fold does', () => {
   describe.each(fixtures)('%s', file => {
-    const window: { nodes: InputNode[]; tracks: InputTrack[] } = JSON.parse(
-      readFileSync(file, 'utf8'),
-    )
+    const window: { nodes: InputNode[]; tracks: InputTrack[] } =
+      readWindow(file)
     test.each([50, 236, 1000, 5000].map(threshold => ({ threshold })))(
       'at $threshold bp',
       options => {
@@ -87,5 +77,31 @@ describe('a clustered fold draws each walk where its own fold does', () => {
     ).toEqual(
       expect.arrayContaining([expect.stringMatching(/^walk 1 is drawn on /)]),
     )
+  })
+
+  test('alleles at one pair of breakpoints whose lengths differ by the threshold or more are two nodes, and by less are one', () => {
+    const nodes = Object.entries({
+      a: 500,
+      b: 500,
+      x: 1000,
+      y: 1049,
+      z: 1050,
+    }).map(([name, sequenceLength]) => ({ name, sequenceLength }))
+    const fold = (other: string) => {
+      const result = foldGraph(
+        nodes,
+        [
+          { name: 'ref', sequence: ['a', 'b'] },
+          { name: 'h1', sequence: ['a', 'x', 'b'] },
+          { name: 'h2', sequence: ['a', other, 'b'] },
+        ],
+        { threshold: 50, cluster: true },
+      )
+      return result.folded
+        ? result.nodes.filter(node => node.kind === 'branch')
+        : []
+    }
+    expect(fold('y')).toHaveLength(1)
+    expect(fold('z')).toHaveLength(2)
   })
 })

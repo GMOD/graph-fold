@@ -57,10 +57,19 @@ function repeatedAnchors(runs: Run[], offsets: number[], threshold: number) {
   return repeated
 }
 
-function shortestInnerRun(runs: Run[], offsets: number[], threshold: number) {
+function shortestInnerRun(
+  runs: Run[],
+  offsets: number[],
+  threshold: number,
+  endsRead: boolean,
+) {
   let shortest: Run | undefined
   let shortestBp = threshold
-  for (const run of runs.slice(1, -1)) {
+  for (const run of runs.length < 2
+    ? []
+    : endsRead
+      ? runs
+      : runs.slice(1, -1)) {
     const { start, end } = runBounds(run)
     const bp = offsets[end]! - offsets[start]!
     if (bp < shortestBp) {
@@ -71,7 +80,12 @@ function shortestInnerRun(runs: Run[], offsets: number[], threshold: number) {
   return shortest?.anchors ?? []
 }
 
-export function chain(anchors: Anchor[], offsets: number[], threshold: number) {
+export function chain(
+  anchors: Anchor[],
+  offsets: number[],
+  threshold: number,
+  endsRead = false,
+) {
   let kept = anchors
   let runs = runsOf(kept)
   let settled = false
@@ -80,7 +94,7 @@ export function chain(anchors: Anchor[], offsets: number[], threshold: number) {
     const dropped = new Set(
       repeated.length > 0
         ? repeated
-        : shortestInnerRun(runs, offsets, threshold),
+        : shortestInnerRun(runs, offsets, threshold, endsRead),
     )
     if (dropped.size > 0) {
       kept = kept.filter(a => !dropped.has(a))

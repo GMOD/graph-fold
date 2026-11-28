@@ -20,6 +20,7 @@ export interface FoldOptions {
   reference?: number
   referenceRevisits?: number
   inversions?: 'walk' | 'box'
+  endsRead?: boolean
 }
 
 export interface ClusterInfo {
