@@ -1,3 +1,4 @@
+import { endKind } from './fold.ts'
 import { haplotypeCounter } from './haplotypes.ts'
 
 import type {
@@ -6,6 +7,7 @@ import type {
   InputNode,
   InputTrack,
   RunsInput,
+  WalkEnds,
   WalkFields,
 } from './types.ts'
 
@@ -24,10 +26,42 @@ function records(list: { freq?: number }[]) {
   return list.reduce((sum, track) => sum + (track.freq ?? 1), 0)
 }
 
+// The bp a walk has of its own before its first reference step and after its
+// last, and of those the bp at ends the fold draws nothing past, which are its
+// outerBp at least; with no ends given, the fold draws them and outerBp is 0
+interface OwnEnds {
+  lead: number
+  tail: number
+}
+
+function outerBounds(
+  own: OwnEnds | undefined,
+  ends: WalkEnds | undefined,
+  row: number,
+  originalBp: number,
+) {
+  const undrawn = (side: 'before' | 'after', bp: number) => {
+    const table = ends?.[side]
+    return table !== undefined &&
+      (endKind(table, row) !== 'beyond' || table.missingBp[row]! > 0)
+      ? bp
+      : 0
+  }
+  return ends === undefined || own === undefined
+    ? { least: 0, most: 0 }
+    : {
+        least: undrawn('before', own.lead) + undrawn('after', own.tail),
+        most: originalBp,
+      }
+}
+
 function foldedProblems(
   tracks: WalkFields[],
   inputBp: (track: number) => number,
   result: Folded<WalkFields>,
+  ownEnds: (track: number) => OwnEnds | undefined,
+  ends: WalkEnds | undefined,
+  rowOf: (track: number) => number,
 ) {
   const problems: string[] = []
   const foldedLength = new Map(
@@ -137,10 +171,20 @@ function foldedProblems(
       )
     }
     const reconciled =
-      walk.foldedBp - walk.skippedBp - walk.clippedBp + walk.insertedBp
+      walk.foldedBp -
+      walk.skippedBp -
+      walk.clippedBp +
+      walk.insertedBp +
+      walk.outerBp
     if (reconciled !== walk.originalBp) {
       problems.push(
         `${walk.name} is ${walk.originalBp} bp and reconciles to ${reconciled} bp`,
+      )
+    }
+    const bounds = outerBounds(ownEnds(i), ends, rowOf(i), walk.originalBp)
+    if (walk.outerBp < bounds.least || walk.outerBp > bounds.most) {
+      problems.push(
+        `${walk.name} has ${walk.outerBp} bp past its first and last reference steps left out, and ${bounds.least} to ${bounds.most} bp are`,
       )
     }
     const notUnder = `not under the threshold of ${result.threshold} bp`
@@ -163,13 +207,13 @@ function foldedProblems(
       branch.tracks.some(id => result.tracks[id] === undefined)
     ) {
       problems.push(
-        `${branch.description} at ${branch.refStart} names no track, or one that is not there`,
+        `${branch.kind} at ${branch.refStart} names no track, or one that is not there`,
       )
     }
     const carried = haplotypesOn(branch.tracks)
     if (branch.haplotypes > carried) {
       problems.push(
-        `${branch.description} at ${branch.refStart} counts ${branch.haplotypes} haplotypes and its tracks hold ${carried}`,
+        `${branch.kind} at ${branch.refStart} counts ${branch.haplotypes} haplotypes and its tracks hold ${carried}`,
       )
     }
     const copied = (branch.copies ?? []).reduce(
@@ -178,7 +222,7 @@ function foldedProblems(
     )
     if (branch.copies !== undefined && copied < branch.haplotypes) {
       problems.push(
-        `${branch.description} at ${branch.refStart} counts ${branch.haplotypes} haplotypes and its copies ${copied}`,
+        `${branch.kind} at ${branch.refStart} counts ${branch.haplotypes} haplotypes and its copies ${copied}`,
       )
     }
   }
@@ -189,15 +233,35 @@ export function foldProblems<N extends InputNode, T extends InputTrack>(
   nodes: N[],
   tracks: T[],
   result: FoldResult<N, T>,
+  ends?: WalkEnds,
 ) {
   const inputLength = new Map(
     nodes.map(n => [n.name, n.sequenceLength ?? n.seq?.length ?? 0]),
   )
+  const reference = result.folded
+    ? result.walks.findIndex(walk => walk.track === 0)
+    : -1
+  const onReference = new Set((tracks[reference]?.sequence ?? []).map(nodeName))
+  const ownEnds = (track: number) => {
+    const steps = track === reference ? [] : (tracks[track]?.sequence ?? [])
+    const on = steps.map(step => onReference.has(nodeName(step)))
+    const first = on.indexOf(true)
+    const last = on.lastIndexOf(true)
+    return first < 0
+      ? undefined
+      : {
+          lead: bpOf(steps.slice(0, first), inputLength),
+          tail: bpOf(steps.slice(last + 1), inputLength),
+        }
+  }
   return result.folded
     ? foldedProblems(
         tracks,
         track => bpOf(tracks[track]?.sequence ?? [], inputLength),
         result,
+        ownEnds,
+        ends,
+        track => track,
       )
     : result.nodes === nodes && result.tracks === tracks
       ? []
@@ -220,11 +284,18 @@ export function foldRunsProblems<N extends InputNode, T extends WalkFields>(
     (sum, node) => sum + node.sequenceLength,
     0,
   )
+  const ownEnds = (track: number) =>
+    track === 0 || offsets[track - 1] === offsets[track]
+      ? undefined
+      : { lead: leadBp[track - 1]!, tail: tailBp[track - 1]! }
   return result.folded
     ? foldedProblems(
         [reference.track, ...tracks],
         track => (track === 0 ? referenceBp : walkBp(track - 1)),
         result,
+        ownEnds,
+        input.ends,
+        track => track - 1,
       )
     : []
 }

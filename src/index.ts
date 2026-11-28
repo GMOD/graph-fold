@@ -4,7 +4,6 @@ export { foldProblems, foldRunsProblems } from './check.ts'
 export { foldRuns } from './runs.ts'
 export {
   bpLabel,
-  branchLabel,
   referenceLabel,
   trackLabel,
   variationLabel,

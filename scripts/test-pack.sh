@@ -33,12 +33,12 @@ fi
 
 cat >smoke.mjs <<JS
 import { readFileSync } from 'node:fs'
-import { foldGraph, foldProblems, branchLabel } from '@jbrowse/graph-fold'
+import { foldGraph, foldProblems, variationLabel } from '@jbrowse/graph-fold'
 const { nodes, tracks } = JSON.parse(readFileSync('$FIXTURE', 'utf8'))
 const fold = foldGraph(nodes, tracks, { threshold: 50 })
 if (!fold.folded || fold.branches.length !== 7) throw new Error('not folded (ESM)')
 if (foldProblems(nodes, tracks, fold).length > 0) throw new Error('problems (ESM)')
-console.log(\`esm: \${fold.nodes.length} nodes, \${branchLabel(fold.branches[0], fold.haplotypes)} ok\`)
+console.log(\`esm: \${fold.nodes.length} nodes, \${variationLabel(fold.tracks[1])} ok\`)
 JS
 
 cat >smoke.cjs <<JS

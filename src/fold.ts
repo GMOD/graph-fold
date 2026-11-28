@@ -86,25 +86,6 @@ interface Passes {
   against: number
 }
 
-function times(count: number) {
-  return count === 1 ? 'once' : count === 2 ? 'twice' : `${count} times`
-}
-
-function repeatDescription(passes: Passes[]) {
-  const totals = passes.map(p => p.total)
-  const against = new Set(passes.map(p => p.against))
-  const least = totals.reduce((a, b) => Math.min(a, b), Infinity)
-  const most = totals.reduce((a, b) => Math.max(a, b), -Infinity)
-  const walked = least === most ? times(most) : `${least} to ${most} times`
-  const reversed =
-    against.size > 1
-      ? ', reversed on some passes'
-      : against.has(0)
-        ? ''
-        : `, ${times(passes[0]!.against)} reversed`
-  return `reference walked ${walked}${reversed}`
-}
-
 function stretchesOf(keys: (string | undefined)[]) {
   const stretches: { from: number; to: number }[] = []
   keys.forEach((key, s) => {
@@ -293,7 +274,6 @@ export function foldWindow<T extends WalkFields>(
   }: FoldWindow<T>,
   threshold: number,
   cluster: boolean,
-  tolerance: number,
   boxed: boolean,
   ends: WalkEnds | undefined,
 ) {
@@ -306,10 +286,6 @@ export function foldWindow<T extends WalkFields>(
   }
   const refPos = (boundary: number) => refBase + offsets[boundary]!
   const refBp = (from: number, to: number) => offsets[to]! - offsets[from]!
-  const deletedOf = (site: Site) =>
-    site.beyond === undefined
-      ? refBp(site.left, site.right)
-      : Math.abs(refPos(site.left) - site.beyond)
 
   const openEnd = (
     index: number,
@@ -419,32 +395,18 @@ export function foldWindow<T extends WalkFields>(
     ]),
   )
   const leaderOf = cluster
-    ? clusterLeaders(siteTally, offsets, tolerance, deletedOf)
+    ? clusterLeaders(siteTally, threshold)
     : new Map<string, Site>()
 
   const inRefOrder = <T>(run: ChainedRun, items: T[]) =>
     run.reversed ? [...items].reverse() : items
 
-  const drawnDetours = (run: ChainedRun) => {
-    const led = run.detours.map(detour => ({
+  const drawnDetours = (run: ChainedRun) =>
+    run.detours.map(detour => ({
       ...detour,
       ...leaderOf.get(siteKey(detour)),
       pair: detour.pair,
     }))
-    const bounds = [
-      run.start,
-      ...inRefOrder(run, led).flatMap(d => [d.left, d.right]),
-      run.end,
-    ]
-    const ordered = bounds.every(
-      (bound, k) =>
-        k === 0 ||
-        (k === 1 || k === bounds.length - 1
-          ? bound > bounds[k - 1]!
-          : bound >= bounds[k - 1]!),
-    )
-    return ordered ? led : run.detours
-  }
 
   const drawn = walks.map(walk => ({
     ...walk,
@@ -597,6 +559,10 @@ export function foldWindow<T extends WalkFields>(
   const foldedWalks = drawn.map(walk => {
     const { runs } = walk
     const visits: Visit[] = []
+    let outerBp = 0
+    const leave = (bp: number) => {
+      outerBp += bp
+    }
     const absorb = (visit: Visit, from: number, to: number, bp: number) => {
       const held = members.get(visit.node)!
       for (const name of walk.hold(from, to)) {
@@ -628,7 +594,6 @@ export function foldWindow<T extends WalkFields>(
     }
     const stretch = (
       label: string,
-      description: string,
       from: number,
       to: number,
       bp: number,
@@ -642,8 +607,6 @@ export function foldWindow<T extends WalkFields>(
         visits.push(visit)
         carry(node, walk, () => ({
           kind: 'other',
-          description,
-          length: bp,
           insertedBp: bp,
           deletedBp: 0,
           refStart: refPos(boundary),
@@ -673,10 +636,6 @@ export function foldWindow<T extends WalkFields>(
       if (unwalked >= threshold && leftward === (starts !== mostlyReversed)) {
         carry(`end:${boundary}:${leftward}:${starts}`, walk, () => ({
           kind: 'other',
-          description: starts
-            ? 'walk starts inside the window'
-            : 'walk ends inside the window',
-          length: unwalked,
           insertedBp: 0,
           deletedBp: 0,
           refStart: refPos(boundary),
@@ -714,13 +673,6 @@ export function foldWindow<T extends WalkFields>(
             : drawnSite.inserted > 0
               ? 'insertion'
               : 'deletion',
-        description:
-          drawnSite.inserted > 0 && deletedBp > 0
-            ? 'replacement'
-            : drawnSite.inserted > 0
-              ? 'insertion'
-              : 'deletion',
-        length: Math.max(drawnSite.inserted, deletedBp),
         insertedBp: drawnSite.inserted,
         deletedBp,
         refStart: refPos(drawnSite.left),
@@ -778,8 +730,6 @@ export function foldWindow<T extends WalkFields>(
       if (open.emitted) {
         carry(key, walk, () => ({
           kind,
-          description: kind === 'other' ? 'replacement' : kind,
-          length: Math.max(inserted, deletedBp),
           insertedBp: inserted,
           deletedBp,
           ...(deletedBp > 0 ? span : { refStart: at, refEnd: at }),
@@ -847,8 +797,6 @@ export function foldWindow<T extends WalkFields>(
         )
         carry(key, walk, () => ({
           kind: 'other',
-          description: 'reference walked twice',
-          length: refBp(from, to),
           insertedBp: 0,
           deletedBp: 0,
           refStart: refPos(from),
@@ -898,7 +846,6 @@ export function foldWindow<T extends WalkFields>(
         if (walk.read[0] !== true) {
           stretch(
             `lead:${refNameAt(firstRef(first))}`,
-            'sequence off the reference before the walk first meets it',
             0,
             first.at,
             first.bp,
@@ -913,7 +860,6 @@ export function foldWindow<T extends WalkFields>(
         const left = before.anchors.at(-1)!
         stretch(
           `join:${stepText(refNameAt(lastRef(left)), before.reversed)}:${stepText(refNameAt(firstRef(first)), run.reversed)}`,
-          'sequence off the reference between two breakpoints',
           endStep(left),
           first.at,
           first.bp - endBp(left),
@@ -926,8 +872,6 @@ export function foldWindow<T extends WalkFields>(
           if (segmentsIn(from, to).every(s => passes[s]!.total < 2)) {
             carry(`back:${from}:${to}:${run.reversed}`, walk, () => ({
               kind: 'other',
-              description: 'reference walked out of order',
-              length: refBp(from, to),
               insertedBp: 0,
               deletedBp: 0,
               refStart: refPos(from),
@@ -951,8 +895,6 @@ export function foldWindow<T extends WalkFields>(
           (r === runs.length - 1 && walk.nowhere[1] !== true)
         carry(`inversion:${start}:${end}:${open}`, walk, () => ({
           kind: 'inversion',
-          description: 'inversion',
-          length: refBp(start, end),
           insertedBp: 0,
           deletedBp: 0,
           refStart: refPos(start),
@@ -1016,11 +958,7 @@ export function foldWindow<T extends WalkFields>(
         leadNode === undefined &&
         first.at > 0
       ) {
-        if (leadOpen === undefined) {
-          absorb(runVisits[0]!, 0, first.at, first.bp)
-        } else {
-          hide(runVisits[0]!, 0, first.at, first.bp)
-        }
+        leave(first.bp)
       }
 
       const skips = new Set(
@@ -1081,7 +1019,6 @@ export function foldWindow<T extends WalkFields>(
         if (tailOpen === undefined && walk.read[1] !== true) {
           stretch(
             `tail:${refNameAt(lastRef(last))}`,
-            'sequence off the reference after the walk last leaves it',
             endStep(last),
             walk.steps,
             walk.bp - endBp(last),
@@ -1104,12 +1041,7 @@ export function foldWindow<T extends WalkFields>(
             walkEnd(left, run.reversed, false)
           }
           if (walk.steps > endStep(last)) {
-            const tailBp = walk.bp - endBp(last)
-            if (tailOpen === undefined) {
-              absorb(visits.at(-1)!, endStep(last), walk.steps, tailBp)
-            } else {
-              hide(visits.at(-1)!, endStep(last), walk.steps, tailBp)
-            }
+            leave(walk.bp - endBp(last))
           }
         }
       }
@@ -1161,6 +1093,7 @@ export function foldWindow<T extends WalkFields>(
       insertedBp: total(s => s.insertedBp),
       skippedBp: total(s => s.skippedBp),
       clippedBp: total(s => s.clippedBp),
+      outerBp,
       steps: foldedSteps,
     }
   })
@@ -1282,6 +1215,7 @@ export function foldWindow<T extends WalkFields>(
     insertedBp: 0,
     skippedBp: 0,
     clippedBp: 0,
+    outerBp: 0,
     steps: [],
   }
   const walkOfInput = new Map(
@@ -1318,7 +1252,6 @@ export function foldWindow<T extends WalkFields>(
     })
     return walked.length > 0
       ? {
-          description: repeatDescription(walked.map(([, p]) => p)),
           copies: copies.sort(
             (a, b) => a.passes - b.passes || a.reversed - b.reversed,
           ),
@@ -1453,7 +1386,6 @@ export function foldGraph<N extends InputNode, T extends InputTrack>(
   const {
     threshold = 50,
     cluster = false,
-    clusterTolerance = 0.05,
     reference = 0,
     referenceRevisits,
     inversions = 'walk',
@@ -1473,13 +1405,6 @@ export function foldGraph<N extends InputNode, T extends InputTrack>(
           window.refNames.length - new Set(window.refNames).size,
         ))
   return reason === undefined
-    ? foldWindow(
-        window,
-        threshold,
-        cluster,
-        clusterTolerance,
-        inversions === 'box',
-        ends,
-      )
+    ? foldWindow(window, threshold, cluster, inversions === 'box', ends)
     : unfolded(nodes, tracks, threshold, reason)
 }

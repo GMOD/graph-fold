@@ -63,9 +63,9 @@ const fold = foldRuns(
 A walk's piece in a window can start or end inside it: the walk may truly end
 there, or leave the reference outside the window and rejoin it inside, or the
 other way round. The tracks alone cannot tell these apart, so without more the
-fold lists such a piece as `walk starts inside the window` or
-`walk ends inside the window`. `ends`, an option of `foldGraph` and a field of
-the runs input, says what lies past each end:
+fold lists such a piece as a branch where it starts or ends, with no node
+(`anchored: false`). `ends`, an option of `foldGraph` and a field of the runs
+input, says what lies past each end:
 
 ```ts
 const ends = {
@@ -98,16 +98,14 @@ way as the piece, and none of its bp are missing:
 
 - The fold makes a branch of it by the rule's sizes, from its whole own bp and
   the reference between its two breakpoints, with `open: true` and `beyond`, the
-  far breakpoint. `refStart` and `refEnd` are clamped to the window, and
-  `branchLabel` prints
-  `replacement 2.4 kb for 3 kb, 2 of 3, continues past the window`
+  far breakpoint. `refStart` and `refEnd` are clamped to the window
 - At or over the threshold, its own bp are a node,
   `open:<node>:<side>:<bp>:<beyond>`, `<side>` being `left` or `right` of the
   reference node it hangs from, that the walk steps at the breakpoint inside the
   window in place of the `lead:` or `tail:` node. The walk's `clippedBp` there
   is the departure's own bp that lie outside the piece. Under the threshold,
-  nothing is drawn, and the piece's few own bp fold into the reference node it
-  meets
+  nothing is drawn, and the piece's own bp in the window are its walk's
+  `outerBp`, since the read holds only so many of them
 - The branch does not depend on which way the contig is written, so both
   directions of one departure are one branch
 - With `cluster`, open branches of one breakpoint inside the window and one
@@ -116,14 +114,14 @@ way as the piece, and none of its bp are missing:
 
 Every other end draws nothing: an `edge`, an `elsewhere` departure, a `beyond`
 departure that lacks bp or runs the other way, and `nowhere`. The bp the piece
-has of its own past its first or last reference step fold into the reference
-node it meets, with no `lead:` or `tail:` node and no branch, since a reader
-that cuts a window keeps only so much past a piece's ends and that length is not
-a fact of the haplotype. A `nowhere` end, where the walk has no further step on
-the reference, is still listed as `walk starts inside the window` or
-`walk ends inside the window`, and an inversion at that end is not marked
-`open`. The others are listed as nothing: the walk is neither said to end there
-nor to continue past the window.
+has of its own past its first or last reference step are its walk's `outerBp`,
+in no node and no branch, and in none of the amounts the fold hides, since a
+reader that cuts a window keeps only so much past a piece's ends and that length
+is not a fact of the haplotype. A `nowhere` end, where the walk has no further
+step on the reference, is still listed as a branch where the walk starts or
+ends, and an inversion at that end is not marked `open`. The others are listed
+as nothing: the walk is neither said to end there nor to continue past the
+window.
 
 - Walks that fold to the same steps but differ past their ends, an open branch
   or a walk end one has and another lacks, are separate tracks, so a branch's

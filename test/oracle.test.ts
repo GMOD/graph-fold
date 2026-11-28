@@ -34,13 +34,47 @@ interface Allowance {
 
 interface Shape {
   folded: boolean
+  threshold: number
   members?: Record<string, string[]>
   tracks: { sequence: string[]; variation?: { walks?: number } }[]
+  branches: {
+    description?: string
+    length?: number
+    refStart: number
+    refEnd: number
+    insertedBp: number
+    alleles?: { refStart: number; refEnd: number; insertedBp: number }[]
+  }[]
+  walks: { outerBp?: number }[]
 }
 
 const nameOf = (step: string) => step.replace(/^-/, '')
 
 const allowances: Record<string, Allowance> = {
+  'a branch has no description or length, as the fold writes no sentence and its sizes are insertedBp, deletedBp, refStart and refEnd':
+    {
+      results: (found, expected) => [
+        found,
+        {
+          ...expected,
+          branches: expected.branches.map(
+            ({ description: _, length: __, ...branch }) => branch,
+          ),
+        },
+      ],
+    },
+  "a walk's own bp before its first reference step and after its last are its outerBp, which the oracle does not have, and 0 wherever it is compared":
+    {
+      results: (found, expected) => [
+        {
+          ...found,
+          walks: found.walks.map(({ outerBp, ...walk }) =>
+            outerBp === 0 ? walk : { outerBp, ...walk },
+          ),
+        },
+        expected,
+      ],
+    },
   "the distinct-walk count is dropped from each track's variation": {
     results: (found, expected) => [
       found,
@@ -97,6 +131,14 @@ const allowances: Record<string, Allowance> = {
     },
 }
 
+// The oracle clusters alleles whose breakpoints or lengths differ by up to
+// a share of the larger; the fold clusters only alleles of identical
+// breakpoints whose lengths differ by less than the threshold, so a clustered
+// graph is compared only where neither fold clusters anything
+function clustersAny({ branches }: Shape) {
+  return branches.some(branch => (branch.alleles ?? []).length > 0)
+}
+
 function agrees(
   nodes: InputNode[],
   tracks: InputTrack[],
@@ -107,6 +149,21 @@ function agrees(
   const original: Shape = JSON.parse(
     JSON.stringify(oracleFold(nodes, tracks, options)),
   )
+  const found: Shape = JSON.parse(
+    JSON.stringify(
+      foldGraph(nodes, tracks, {
+        ...options,
+        ...(ends === undefined ? {} : { ends }),
+      }),
+    ),
+  )
+  return clustersAny(original) || clustersAny(found)
+    ? false
+    : compared(given, original, ends)
+}
+
+function compared(given: Graph, original: Shape, ends?: WalkEnds) {
+  const { nodes, tracks, options } = given
   const oracleInput = original.folded
     ? Object.values(allowances).reduce(
         (graph, allowance) => allowance.oracleInput?.(graph) ?? graph,
@@ -139,6 +196,7 @@ function agrees(
     plain,
   )
   expect(firstDifference(found, expected)).toBe('')
+  return true
 }
 
 const fixtures = [
@@ -153,6 +211,8 @@ const fixtures = [
 
 const panSN = (name: string | undefined) =>
   name?.split('#', 2).join('#') ?? 'unnamed'
+
+const COMPARED_AT_LEAST = 2800
 
 const variants = [50, 236, 1000, 5000].flatMap(threshold =>
   [false, true].flatMap(cluster =>
@@ -183,14 +243,16 @@ describe('foldGraph agrees with the 1.2.0 oracle', () => {
   })
 
   test('on 3,000 seeded random graphs', () => {
+    let compared = 0
     for (let seed = 1; seed <= 3000; seed++) {
       const { nodes, tracks, options } = randomGraph(seed)
       try {
-        agrees(nodes, tracks, options)
+        compared += Number(agrees(nodes, tracks, options))
       } catch (error) {
         throw new Error(`seed ${seed}: ${String(error)}`, { cause: error })
       }
     }
+    expect(compared).toBeGreaterThan(COMPARED_AT_LEAST)
   }, 60_000)
 
   test('on 3,000 seeded random graphs given every end as nowhere, where no inversion is open and no walk has sequence off the reference past its first or last step', () => {
@@ -220,14 +282,15 @@ describe('foldGraph agrees with the 1.2.0 oracle', () => {
         })
       if (!openInversion && !stub) {
         try {
-          agrees(nodes, tracks, options, {
-            before: unread(ends.before),
-            after: unread(ends.after),
-          })
+          compared += Number(
+            agrees(nodes, tracks, options, {
+              before: unread(ends.before),
+              after: unread(ends.after),
+            }),
+          )
         } catch (error) {
           throw new Error(`seed ${seed}: ${String(error)}`, { cause: error })
         }
-        compared += 1
       }
     }
     expect(compared).toBeGreaterThan(500)

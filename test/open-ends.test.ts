@@ -2,9 +2,9 @@ import { describe, expect, test } from 'vitest'
 
 import {
   END_KINDS,
-  branchLabel,
   foldGraph,
   foldProblems,
+  variationLabel,
 } from '../src/index.ts'
 import { seeded } from './random.ts'
 
@@ -46,6 +46,12 @@ function table(ends: (End | undefined)[]) {
   return result
 }
 
+function summary(b: Branch) {
+  const open = b.open === true ? ' open' : ''
+  const cluster = b.cluster ? ` cluster of ${b.cluster.members}` : ''
+  return `${b.kind} (+${b.insertedBp} -${b.deletedBp}) x${b.haplotypes}${open}${cluster}`
+}
+
 function foldEnds(
   walks: { sequence: string; before?: End; after?: End }[],
   options: FoldOptions = {},
@@ -66,14 +72,14 @@ function foldEnds(
     ...options,
     ends,
   })
-  expect(foldProblems(nodes, tracks, result)).toEqual([])
+  expect(foldProblems(nodes, tracks, result, ends)).toEqual([])
   if (!result.folded) {
     throw new Error(result.reason)
   }
   return {
     result,
     bare: foldGraph(nodes, tracks, { threshold: 50, ...options }),
-    labels: result.branches.map(b => branchLabel(b, result.haplotypes)),
+    labels: result.branches.map(summary),
     sequences: result.tracks.map(track => track.sequence.join(' ')),
   }
 }
@@ -86,7 +92,7 @@ describe('a walk that leaves the reference outside the window', () => {
         before: { kind: 'beyond', pos: 8000, ownBp: 0 },
       },
     ])
-    expect(labels).toEqual(['deletion 4 kb, 1 of 2, continues past the window'])
+    expect(labels).toEqual(['deletion (+0 -4000) x1 open'])
     expect(result.branches[0]).toMatchObject({
       kind: 'deletion',
       insertedBp: 0,
@@ -113,9 +119,7 @@ describe('a walk that leaves the reference outside the window', () => {
         after: { kind: 'beyond', pos: 15_000, ownBp: 2363 },
       },
     ])
-    expect(labels).toEqual([
-      'replacement 2.4 kb for 3 kb, 2 of 3, continues past the window',
-    ])
+    expect(labels).toEqual(['other (+2363 -3000) x2 open'])
     expect(result.branches[0]).toMatchObject({
       kind: 'other',
       insertedBp: 2363,
@@ -166,8 +170,8 @@ describe('a walk that leaves the reference outside the window', () => {
       },
     ])
     expect(labels).toEqual([
-      'replacement 600 bp for 3 kb, 1 of 3, continues past the window',
-      'deletion 3 kb, 1 of 3, continues past the window',
+      'other (+600 -3000) x1 open',
+      'deletion (+0 -3000) x1 open',
     ])
     expect(result.branches.map(b => [b.refStart, b.refEnd, b.beyond])).toEqual([
       [10_000, 12_000, 9000],
@@ -211,14 +215,14 @@ describe('a walk that leaves the reference outside the window', () => {
       },
     ]
     expect(foldEnds(walks).labels).toEqual([
-      'replacement 935 bp for 3 kb, 2 of 5, continues past the window',
-      'replacement 927 bp for 3 kb, 1 of 5, continues past the window',
-      'replacement 935 bp for 4 kb, 1 of 5, continues past the window',
+      'other (+935 -3000) x2 open',
+      'other (+927 -3000) x1 open',
+      'other (+935 -4000) x1 open',
     ])
     const clustered = foldEnds(walks, { cluster: true })
     expect(clustered.labels).toEqual([
-      'replacement 927 bp to 935 bp for 3 kb (cluster of 2 lengths), 3 of 5, continues past the window',
-      'replacement 935 bp for 4 kb, 1 of 5, continues past the window',
+      'other (+935 -3000) x3 open cluster of 2',
+      'other (+935 -4000) x1 open',
     ])
     expect(clustered.sequences.slice(1)).toEqual([
       'a~b open:b:right:935:15000',
@@ -232,7 +236,7 @@ describe('ends the fold does not draw', () => {
 
   test('a walk with no step on the reference before its piece is said to start inside the window', () => {
     expect(starts({ kind: 'nowhere', pos: Number.NaN })).toEqual([
-      'walk starts inside the window 2 kb, 1 of 2',
+      'other (+0 -0) x1',
     ])
   })
 
@@ -260,18 +264,16 @@ describe('ends the fold does not draw', () => {
       ])
       expect(sequences).toEqual(['a~b c~d', 'c~d', 'a~b'])
       expect(labels).toEqual(
-        kind === 'nowhere'
-          ? [
-              'walk starts inside the window 2 kb, 1 of 3',
-              'walk ends inside the window 2 kb, 1 of 3',
-            ]
-          : [],
+        kind === 'nowhere' ? ['other (+0 -0) x1', 'other (+0 -0) x1'] : [],
       )
       expect(
         result.walks
           .slice(1)
-          .map(walk => walk.steps.map(step => step.insertedBp)),
-      ).toEqual([[500], [500]])
+          .map(walk => [walk.outerBp, walk.insertedBp, walk.steps]),
+      ).toEqual([
+        [500, 0, []],
+        [500, 0, []],
+      ])
     }
   })
 
@@ -301,7 +303,7 @@ describe('ends the fold does not draw', () => {
     expect(sequences).toEqual(['a~b c~d', 'a~b', 'c~d'])
   })
 
-  test('a departure under the threshold draws nothing, and its few bp in the window fold into the reference', () => {
+  test('a departure under the threshold draws nothing, and its few bp in the window are left out, as the read holds only so many of them', () => {
     const { result, bare, labels, sequences } = foldEnds([
       {
         sequence: 'y a b c d',
@@ -310,9 +312,10 @@ describe('ends the fold does not draw', () => {
     ])
     expect(labels).toEqual([])
     expect(sequences).toEqual(['a~d', 'a~d'])
-    expect(result.walks[1]!.steps[0]).toMatchObject({
-      insertedBp: 5,
-      largestInsertedBp: 5,
+    expect(result.walks[1]).toMatchObject({
+      insertedBp: 0,
+      outerBp: 5,
+      steps: [],
     })
     expect(bare.tracks.map(track => track.sequence.join(' '))).toEqual([
       'a~d',
@@ -339,11 +342,166 @@ describe('what the fold reads past an end keeps its counts true', () => {
     }
   })
 
+  // chr18:20,761,246 read 2 kb, 4.1 kb and 11 kb folded away in each for one
+  // thread at 1, 3 and 10 kb of context, the piece's own bp before its first
+  // reference step
+  test("a piece's own bp past its first and last reference steps, which the read's context sets, are not folded away", () => {
+    const read = (context: number) => {
+      const sized = [
+        ...nodes,
+        { name: 'lead', sequenceLength: context },
+        { name: 'tail', sequenceLength: context },
+      ]
+      const tracks = [
+        reference,
+        { name: 'hap1', sequence: ['lead', 'c', 'y', 'd', 'tail'] },
+        { name: 'hap2', sequence: ['c', 'y', 'd'] },
+      ]
+      const edge = { kind: 'edge' as const, pos: Number.NaN }
+      const ends = {
+        before: table([undefined, edge, edge]),
+        after: table([
+          undefined,
+          { kind: 'elsewhere', pos: 20_000, ownBp: context },
+          edge,
+        ]),
+      }
+      const result = foldGraph(sized, tracks, { threshold: 50, ends })
+      expect(foldProblems(sized, tracks, result, ends)).toEqual([])
+      return result.folded
+        ? [
+            result.tracks.slice(1).map(variationLabel),
+            result.walks.slice(1).map(walk => [walk.insertedBp, walk.outerBp]),
+          ]
+        : result.reason
+    }
+    const expected = [
+      ['2 haplotypes, 5 bp folded away in each'],
+      [
+        [5, 2000],
+        [5, 0],
+      ],
+    ]
+    expect(read(1000)).toEqual(expected)
+    expect(read(3000)).toEqual([
+      expected[0],
+      [
+        [5, 6000],
+        [5, 0],
+      ],
+    ])
+    expect(read(10_000)).toEqual([
+      expected[0],
+      [
+        [5, 20_000],
+        [5, 0],
+      ],
+    ])
+  })
+
+  // the reviewer's case: with lead nodes the context reads, c~d held them
+  test("a piece's own nodes past its first reference step are no node's members, however many the read holds", () => {
+    const members = (count: number) => {
+      const lead = Array.from({ length: count }, (_, i) => ({
+        name: `lead${i}`,
+        sequenceLength: 100,
+      }))
+      const sized = [
+        ...Object.entries({
+          a: 1000,
+          b: 2000,
+          c: 3000,
+          d: 1000,
+          e: 1000,
+          x: 500,
+        }).map(([name, sequenceLength]) => ({ name, sequenceLength })),
+        ...lead,
+      ]
+      const tracks = [
+        { name: 'ref', sequence: ['a', 'b', 'c', 'd', 'e'] },
+        { name: 'hap1', sequence: [...lead.map(n => n.name), 'c', 'd', 'e'] },
+        { name: 'hap2', sequence: ['a', 'b', 'c', 'd', 'x', 'e'] },
+      ]
+      const edge = { kind: 'edge' as const, pos: Number.NaN }
+      const ends = {
+        before: table([undefined, edge, edge]),
+        after: table([undefined, edge, edge]),
+      }
+      const result = foldGraph(sized, tracks, { threshold: 50, ends })
+      expect(foldProblems(sized, tracks, result, ends)).toEqual([])
+      return [result.members['c~d'], result.walks[1]?.outerBp]
+    }
+    expect(members(2)).toEqual([['c', 'd'], 200])
+    expect(members(9)).toEqual([['c', 'd'], 900])
+  })
+
+  test('a departure under the threshold past the read leaves its bp in the read out of the folded-away amount, whatever the context', () => {
+    const read = (context: number) => {
+      const sized = [
+        ...nodes,
+        { name: 'lead', sequenceLength: Math.min(context, 30) },
+      ]
+      const tracks = [
+        reference,
+        { name: 'hap1', sequence: ['lead', 'a', 'b', 'c', 'y', 'd'] },
+        { name: 'hap2', sequence: ['a', 'b', 'c', 'y', 'd'] },
+      ]
+      const edge = { kind: 'edge' as const, pos: Number.NaN }
+      const ends = {
+        before: table([
+          undefined,
+          { kind: 'beyond', pos: 9990, ownBp: 30 },
+          edge,
+        ]),
+        after: table([undefined, edge, edge]),
+      }
+      const result = foldGraph(sized, tracks, { threshold: 50, ends })
+      expect(foldProblems(sized, tracks, result, ends)).toEqual([])
+      return result.folded
+        ? result.tracks.slice(1).map(variationLabel)
+        : result.reason
+    }
+    expect(read(10)).toEqual(['2 haplotypes, 5 bp folded away in each'])
+    expect(read(200)).toEqual(read(10))
+  })
+
+  test("foldProblems finds a piece's own bp past an end the fold draws nothing past counted as folded away", () => {
+    const sized = [...nodes, { name: 'lead', sequenceLength: 1000 }]
+    const tracks = [reference, { name: 'hap1', sequence: ['lead', 'c', 'd'] }]
+    const edge = { kind: 'edge' as const, pos: Number.NaN }
+    const ends = {
+      before: table([undefined, edge]),
+      after: table([undefined, edge]),
+    }
+    const result = foldGraph(sized, tracks, { threshold: 50, ends })
+    const counted = result.folded
+      ? {
+          ...result,
+          walks: result.walks.map((walk, i) =>
+            i === 1
+              ? {
+                  ...walk,
+                  insertedBp: walk.insertedBp + walk.outerBp,
+                  outerBp: 0,
+                }
+              : walk,
+          ),
+        }
+      : result
+    expect(foldProblems(sized, tracks, result, ends)).toEqual([])
+    expect(foldProblems(sized, tracks, counted, ends)).toEqual([
+      'hap1 has 0 bp past its first and last reference steps left out, and 1000 to 3000 bp are',
+    ])
+    expect(foldProblems(sized, tracks, result)).toEqual([
+      'hap1 has 1000 bp past its first and last reference steps left out, and 0 to 0 bp are',
+    ])
+  })
+
   test('an inversion at an end past which the walk has no step on the reference does not continue past the window', () => {
     const { labels } = foldEnds([
       { sequence: 'a b -d -c', after: { kind: 'nowhere', pos: Number.NaN } },
     ])
-    expect(labels).toEqual(['inversion 2 kb, 1 of 2'])
+    expect(labels).toEqual(['inversion (+0 -0) x1'])
   })
 
   test('one departure read from a contig written either way is one branch', () => {
@@ -354,7 +512,7 @@ describe('what the fold reads past an end keeps its counts true', () => {
         before: { kind: 'beyond', pos: 15_000, reversed: true, ownBp: 0 },
       },
     ])
-    expect(labels).toEqual(['deletion 3 kb, 2 of 3, continues past the window'])
+    expect(labels).toEqual(['deletion (+0 -3000) x2 open'])
   })
 
   test('kinds may be the numbers of END_KINDS', () => {
@@ -375,7 +533,7 @@ describe('what the fold reads past an end keeps its counts true', () => {
         after: row(3, Number.NaN),
       },
     })
-    expect(result.branches.map(b => b.description)).toEqual(['deletion'])
+    expect(result.branches.map(b => b.kind)).toEqual(['deletion'])
   })
 
   test('ends the fold cannot read are refused, with the reason', () => {

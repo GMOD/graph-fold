@@ -26,7 +26,7 @@ npm install @jbrowse/graph-fold
 ## Usage
 
 ```ts
-import { branchLabel, foldGraph } from '@jbrowse/graph-fold'
+import { foldGraph } from '@jbrowse/graph-fold'
 import { layoutTubeMap } from '@jbrowse/tubemap-core'
 
 const fold = foldGraph(nodes, tracks, {
@@ -36,7 +36,7 @@ const fold = foldGraph(nodes, tracks, {
 const layout = layoutTubeMap(fold.nodes, fold.tracks, [], layoutOptions)
 if (fold.folded) {
   for (const branch of fold.branches) {
-    console.log(branchLabel(branch, fold.haplotypes)) // deletion 45.5 kb, 306 of 464
+    console.log(branch.kind, branch.deletedBp, branch.haplotypes) // deletion 45516 306
   }
 }
 ```
@@ -54,8 +54,7 @@ if (fold.folded) {
 | Option              | Default | Effect                                                                                                               |
 | ------------------- | ------- | -------------------------------------------------------------------------------------------------------------------- |
 | `threshold`         | 50      | Smallest difference, in bp, kept as a branch; 1 or more                                                              |
-| `cluster`           | false   | Draw near-equal alleles at one site as one branch                                                                    |
-| `clusterTolerance`  | 0.05    | How near, as a share of the larger allele                                                                            |
+| `cluster`           | false   | Draw alleles of one site whose lengths differ by less than `threshold` as one branch                                 |
 | `reference`         | 0       | Index of the reference track                                                                                         |
 | `referenceRevisits` | none    | Nodes the reference passes twice in the whole graph; above 0 it won't fold, see [the gate](docs/folding.md#the-gate) |
 | `inversions`        | 'walk'  | How an inversion is drawn, see [Inversions](docs/folding.md#inversions)                                              |

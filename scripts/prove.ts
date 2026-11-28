@@ -1,8 +1,8 @@
 import { execFileSync } from 'node:child_process'
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 
-import { bpLabel, branchLabel, foldGraph, foldProblems } from '../src/index.ts'
-import { drawTubeMap } from './draw.ts'
+import { bpLabel, foldGraph, foldProblems } from '../src/index.ts'
+import { branchCaption, branchSize, drawTubeMap } from './draw.ts'
 import { layoutTubeMap } from './tubemap.ts'
 import { expectedBranches, windows } from './windows.ts'
 
@@ -75,9 +75,9 @@ function expectBranch(
   haplotypes: number,
 ) {
   const found = fold.branches.find(
-    b => b.kind === kind && b.length >= minBp && !b.open,
+    b => b.kind === kind && branchSize(b) >= minBp && !b.open,
   )
-  const line = `${id} at ${fold.threshold} bp: ${found ? branchLabel(found, 464) : `no ${kind} of ${bpLabel(minBp)} or more`}`
+  const line = `${id} at ${fold.threshold} bp: ${found ? branchCaption(found) : `no ${kind} of ${bpLabel(minBp)} or more`}`
   invariants.push(line)
   if (found?.haplotypes !== haplotypes) {
     failures.push(`${line}; expected ${haplotypes} haplotypes`)
@@ -176,7 +176,7 @@ for (const { id, title, file, drawnAt } of windows) {
             b =>
               b.kind === kind && b.refStart === refStart && b.refEnd === refEnd,
           )
-          const line = `${id} at ${threshold} bp, ${refStart}-${refEnd}: ${found ? branchLabel(found, fold.haplotypes) : `no ${kind}`}`
+          const line = `${id} at ${threshold} bp, ${refStart}-${refEnd}: ${found ? branchCaption(found) : `no ${kind}`}`
           invariants.push(line)
           if (found?.haplotypes !== carriers) {
             failures.push(`${line}; expected ${carriers} haplotypes`)
@@ -192,7 +192,7 @@ for (const { id, title, file, drawnAt } of windows) {
           .slice(0, 6)
           .map(
             b =>
-              `${id} at ${label}, ${b.refStart}-${b.refEnd}: ${branchLabel(b, fold.haplotypes)}; ${b.copies!.map(c => `${c.haplotypes} pass ${c.passes} times${c.reversed > 0 ? ` (${c.reversed} reversed)` : ''}`).join(', ')}`,
+              `${id} at ${label}, ${b.refStart}-${b.refEnd}: ${branchCaption(b)}; ${b.copies!.map(c => `${c.haplotypes} pass ${c.passes} times${c.reversed > 0 ? ` (${c.reversed} reversed)` : ''}`).join(', ')}`,
           ),
       )
       const shown = mostCarried(fold, 8)
@@ -256,8 +256,8 @@ for (const { id, title, file, drawnAt } of windows) {
             ...(inversion
               ? [
                   inversions === 'box'
-                    ? `${inversion.haplotypes} haplotypes take the lower box, which is the ${bpLabel(inversion.length)} reference box above it read right to left`
-                    : `${inversion.haplotypes} haplotypes pass under the ${bpLabel(inversion.length)} block, turn, run it right to left, turn again and go on: follow the chevrons`,
+                    ? `${inversion.haplotypes} haplotypes take the lower box, which is the ${bpLabel(branchSize(inversion))} reference box above it read right to left`
+                    : `${inversion.haplotypes} haplotypes pass under the ${bpLabel(branchSize(inversion))} block, turn, run it right to left, turn again and go on: follow the chevrons`,
                 ]
               : []),
           ],

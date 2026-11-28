@@ -183,7 +183,6 @@ export function foldRuns<T extends WalkFields>(
   const {
     threshold = 50,
     cluster = false,
-    clusterTolerance = 0.05,
     referenceRevisits,
     inversions = 'walk',
   } = options
@@ -195,7 +194,6 @@ export function foldRuns<T extends WalkFields>(
           runsWindow(input, index),
           threshold,
           cluster,
-          clusterTolerance,
           inversions === 'box',
           input.ends,
         )

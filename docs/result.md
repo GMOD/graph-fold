@@ -50,12 +50,11 @@
   node lists its reference nodes in order and then the nodes of the variants
   folded into it; an insertion lists the nodes of every allele drawn as it
 - `branches`, in reference order:
-  - `kind`: `insertion`, `deletion`, `inversion` or `other`, and `description`,
-    which says which `other`: `replacement`, `reference walked twice`,
-    `reference walked 2 to 3 times`, `reference walked twice, once reversed`,
-    `reference walked out of order`, `walk starts inside the window`, and so on
-  - `length`, `insertedBp`, `deletedBp`, `refStart`, `refEnd`: positions are on
-    the reference, counted from the reference track's `indexOfFirstBase`
+  - `kind`: `insertion`, `deletion`, `inversion` or `other`. The fold writes no
+    sentence for a branch: `other` with both `insertedBp` and `deletedBp` is a
+    replacement, and with `copies` a repeat
+  - `insertedBp`, `deletedBp`, `refStart`, `refEnd`: positions are on the
+    reference, counted from the reference track's `indexOfFirstBase`
   - `haplotypes`: the distinct haplotypes of the walks that carry it, each once
     however many of its walks take the branch and however often, and `tracks`:
     the `id` of each folded track that does
@@ -69,10 +68,9 @@
     step from `from` to `to`; an inversion at the edge of the window lacks one
     of them
   - `anchored`: false for a branch with no node and no step of its own to label,
-    such as `walk ends inside the window`. Its `refStart` and `refEnd` are both
-    the position where the walk starts or ends, and `length` the reference it
-    leaves unwalked past there. Place it at that position or list it beside the
-    picture
+    such as where a walk ends inside the window. Its `refStart` and `refEnd` are
+    both the position where the walk starts or ends. Place it at that position
+    or list it beside the picture
   - `open`: an inversion the window cuts through, or a departure that continues
     past the window, see [Open ends](runs.md#open-ends)
   - `beyond`, only on a departure that continues past the window: where on the
@@ -80,23 +78,22 @@
   - `cluster` and `alleles`, only on a clustered branch
 - `walks`: one per input track, in the order of the input: `track` is the `id`
   of its folded track, and
-  `originalBp = foldedBp - skippedBp - clippedBp + insertedBp`. `steps` lists
-  each step of the folded track where the walk differs from the node drawn:
-  `insertedBp` it has and the node lacks, `skippedBp` of the node it leaves out,
-  `clippedBp` of the node past the walk's end, and the largest single piece of
-  each the fold hid there: `largestInsertedBp`, the most bp off the reference
-  between two consecutive reference steps the walk keeps, and
-  `largestSkippedBp`, the most reference between two such steps. Both are under
-  the threshold
+  `originalBp = foldedBp - skippedBp - clippedBp + insertedBp + outerBp`.
+  `outerBp` is the walk's own bp before its first reference step and after its
+  last where nothing is drawn for them: how much of that a window holds is set
+  by how far the caller read past it, so it is no difference the fold hides and
+  is in no step. `steps` lists each step of the folded track where the walk
+  differs from the node drawn: `insertedBp` it has and the node lacks,
+  `skippedBp` of the node it leaves out, `clippedBp` of the node past the walk's
+  end, and the largest single piece of each the fold hid there:
+  `largestInsertedBp`, the most bp off the reference between two consecutive
+  reference steps the walk keeps, and `largestSkippedBp`, the most reference
+  between two such steps. Both are under the threshold
 
 ### Labels
 
 Every renderer should print the same text, so the package makes it:
 
-- `branchLabel(branch, fold.haplotypes)`: `deletion 45.5 kb, 306 of 464`,
-  `replacement 15.7 kb for 6.3 kb, 1 of 464`, and for a cluster its range and
-  member count, `insertion 8.9 kb to 9.5 kb (cluster of 56 lengths), 129 of 464`
-  or `replacement 927 bp to 935 bp for 3.9 kb (cluster of 2 lengths), 2 of 3`
 - `variationLabel(track)`: `439 haplotypes, 8 bp to 795 bp folded away in each`
 - `bpLabel(bp)`: `584 bp`, `45.5 kb`
 - `track.label`, or `trackLabel(haplotypes, names)`
@@ -105,11 +102,13 @@ Every renderer should print the same text, so the package makes it:
   gives the same text
 - Every count a label prints is of haplotypes, never of walks
 
-`foldProblems(nodes, tracks, result)` lists every broken invariant: a step on a
-node that is not there, a jump no branch reports, a haplotype count that
+`foldProblems(nodes, tracks, result, ends)` lists every broken invariant: a step
+on a node that is not there, a jump no branch reports, a haplotype count that
 changed, a track whose `haplotypes` is not its walks', a walk whose bp do not
 reconcile, a branch that counts more haplotypes than its tracks hold, a step
-that hides a piece off the reference or a skip of it at or over the threshold.
+that hides a piece off the reference or a skip of it at or over the threshold,
+and an `outerBp` other than 0 without `ends`, or short of the bp past an end
+given as anything but a whole `beyond` departure.
 
 ## What a tube hides
 
@@ -124,8 +123,9 @@ that carry a 584 bp deletion as well.
   route look distinct, and [runs](runs.md) name no nodes to tell them apart
 - `variation.foldedAwayBp` is the `min`, `median` and `max`, over the track's
   haplotypes, of the bp each differs from the nodes drawn: what it has and they
-  lack plus what they have and it skips. This is the figure a renderer should
-  quote, and `variationLabel` does
+  lack plus what they have and it skips, leaving out its `outerBp`, so the
+  figure does not grow with what the caller read past the window. This is the
+  figure a renderer should quote, and `variationLabel` does
 - `variation.insertedBp` and `variation.skippedBp` are the two halves, each with
   its own spread. Their sums are not `foldedAwayBp`'s, since the walk with the
   most inserted need not be the one with the most skipped
@@ -138,6 +138,6 @@ that carry a 584 bp deletion as well.
 - **Chevrons point the way the tube runs,** so the pass through an inverted
   block points against the reference
 - **A clustered box says it is a cluster,** by `cluster` on the node and the
-  branch: `branchLabel` prints the range
+  branch, with its shortest and longest allele
 - **A copy box says what it copies,** see [Inversions](folding.md#inversions)
 - **An unanchored branch is listed or placed, never dropped**

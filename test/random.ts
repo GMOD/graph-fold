@@ -151,9 +151,6 @@ export function randomGraph(seed: number, placed = false) {
   const options: FoldOptions = {
     threshold: random.pick([1, 5, 20, 50, 100, 300, 1000]),
     cluster: random.chance(0.5),
-    ...(random.chance(0.3)
-      ? { clusterTolerance: random.pick([0.05, 0.2, 0.5]) }
-      : {}),
     ...(reference > 0 || random.chance(0.1) ? { reference } : {}),
     ...(random.chance(0.3)
       ? { referenceRevisits: random.pick([0, Number.NaN, 0, 1]) }

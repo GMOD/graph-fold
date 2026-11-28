@@ -11,31 +11,18 @@ export function siteKey({ left, right, inserted, beyond }: Site) {
     : `${left}:${right}:${inserted}:${beyond}`
 }
 
-function near(
-  a: Site,
-  b: Site,
-  offsets: number[],
-  tolerance: number,
-  deleted: (site: Site) => number,
-) {
-  const slack =
-    tolerance * Math.max(a.inserted, b.inserted, deleted(a), deleted(b))
+function near(leader: Site, site: Site, threshold: number) {
   return (
-    a.beyond === b.beyond &&
-    (a.beyond === undefined || (a.left === b.left && a.right === b.right)) &&
-    a.inserted > 0 === b.inserted > 0 &&
-    a.right > a.left === b.right > b.left &&
-    Math.abs(offsets[a.left]! - offsets[b.left]!) <= slack &&
-    Math.abs(offsets[a.right]! - offsets[b.right]!) <= slack &&
-    Math.abs(a.inserted - b.inserted) <= slack
+    leader.left === site.left &&
+    leader.right === site.right &&
+    leader.beyond === site.beyond &&
+    Math.abs(leader.inserted - site.inserted) < threshold
   )
 }
 
 export function clusterLeaders(
   tally: Map<string, { site: Site; haplotypes: number }>,
-  offsets: number[],
-  tolerance: number,
-  deleted: (site: Site) => number,
+  threshold: number,
 ) {
   const leaders: Site[] = []
   const leaderOf = new Map<string, Site>()
@@ -47,7 +34,7 @@ export function clusterLeaders(
       a.site.inserted - b.site.inserted,
   )
   for (const { site } of mostCarriedFirst) {
-    const leader = leaders.find(l => near(l, site, offsets, tolerance, deleted))
+    const leader = leaders.find(l => near(l, site, threshold))
     leaderOf.set(siteKey(site), leader ?? site)
     if (leader === undefined) {
       leaders.push(site)

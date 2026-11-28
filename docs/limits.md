@@ -3,8 +3,8 @@
 - **Driven by steps, or runs, and by ends only where given.** The fold reads the
   tracks handed to the layout, so it folds a graph from any source. Without
   [`ends`](runs.md#open-ends), a walk whose piece in the window starts or ends
-  inside it is listed as `walk starts inside the window` or
-  `walk ends inside the window`, whatever lies past that end
+  inside it is listed as a branch where it starts or ends, whatever lies past
+  that end
 - **An open end is not joined to the walk's other piece in the window.** A
   departure whose far end is inside the window leaves its two pieces as two
   walks. Given `ends`, neither is said to start or end there, and the departure

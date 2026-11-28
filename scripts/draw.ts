@@ -1,10 +1,29 @@
-import { bpLabel, branchLabel, variationLabel } from '../src/index.ts'
+import { bpLabel, variationLabel } from '../src/index.ts'
 import { curvePaths, nodeOutlinePath } from './tubemap.ts'
 
 import type { Branch, Folded } from '../src/index.ts'
 import type { layoutTubeMap } from '@jbrowse/tubemap-core'
 
 type Layout = NonNullable<ReturnType<typeof layoutTubeMap>>
+
+export const branchSize = ({
+  insertedBp,
+  deletedBp,
+  refStart,
+  refEnd,
+}: Branch) =>
+  insertedBp > 0 || deletedBp > 0
+    ? Math.max(insertedBp, deletedBp)
+    : refEnd - refStart
+
+export function branchCaption(branch: Branch) {
+  const { insertedBp, deletedBp, haplotypes } = branch
+  const size =
+    insertedBp > 0 && deletedBp > 0
+      ? `${bpLabel(insertedBp)} for ${bpLabel(deletedBp)}`
+      : bpLabel(branchSize(branch))
+  return `${size}, ${haplotypes} ${haplotypes === 1 ? 'haplotype' : 'haplotypes'}`
+}
 
 const kindColor = {
   insertion: '#1f77b4',
@@ -238,7 +257,6 @@ export function drawTubeMap(
   const { minX, maxX, minY, maxY } = layout.bounds
   const natural = maxX - minX + 20
   const scale = Math.min(1.5, (pictureWidth - 2 * margin) / natural)
-  const total = fold?.haplotypes ?? 0
   const toX = (x: number) => margin + (x - minX + 10) * scale
   const anchored = fold ? anchors(layout, fold) : []
   const labelled = [...anchored]
@@ -247,7 +265,7 @@ export function drawTubeMap(
     .sort((a, b) => a.x - b.x)
   const rows: number[] = []
   const labels = labelled.map(({ branch, x, y }) => {
-    const text = branchLabel(branch, total)
+    const text = branchCaption(branch)
     const width = text.length * 6.6 + 8
     const left = Math.min(
       Math.max(margin, toX(x) - width / 2),
@@ -271,9 +289,7 @@ export function drawTubeMap(
     ...tubes.map(({ folded }, i) => `tube ${i + 1}: ${variationLabel(folded)}`),
     ...unanchored
       .slice(0, 4)
-      .map(
-        branch => `no box or band of its own: ${branchLabel(branch, total)}`,
-      ),
+      .map(branch => `no box or band of its own: ${branchCaption(branch)}`),
     ...(unlabelled > 0
       ? [
           `${unlabelled} more ${unlabelled === 1 ? 'branch is' : 'branches are'} drawn and not labelled`,

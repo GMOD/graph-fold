@@ -4,11 +4,11 @@ import { describe, expect, test } from 'vitest'
 
 import {
   bpLabel,
-  branchLabel,
   foldGraph,
   foldProblems,
   variationLabel,
 } from '../src/index.ts'
+import { clusterProblems } from './cluster-check.ts'
 
 import type {
   FoldOptions,
@@ -119,8 +119,6 @@ describe('detours at or over the threshold', () => {
     expect(result.branches).toEqual([
       {
         kind: 'insertion',
-        description: 'insertion',
-        length: 50,
         insertedBp: 50,
         deletedBp: 0,
         refStart: 100,
@@ -146,7 +144,6 @@ describe('detours at or over the threshold', () => {
     expect(result.branches).toMatchObject([
       {
         kind: 'deletion',
-        length: 50,
         refStart: 100,
         refEnd: 150,
         haplotypes: 3,
@@ -185,7 +182,6 @@ describe('detours at or over the threshold', () => {
     expect(result.branches).toMatchObject([
       {
         kind: 'other',
-        description: 'replacement',
         insertedBp: 500,
         deletedBp: 300,
       },
@@ -264,8 +260,6 @@ describe('inversions', () => {
     expect(result.branches).toEqual([
       {
         kind: 'inversion',
-        description: 'inversion',
-        length: 100,
         insertedBp: 0,
         deletedBp: 0,
         refStart: 100,
@@ -302,7 +296,9 @@ describe('window edges', () => {
       threshold: 5000,
     })
     expect(sequences(result)).toEqual(['a b c', 'a -b c'])
-    expect(result.branches).toMatchObject([{ kind: 'inversion', length: 6000 }])
+    expect(result.branches).toMatchObject([
+      { kind: 'inversion', refStart: 20, refEnd: 6020 },
+    ])
   })
 
   test('an inversion the window cuts through is kept, and marked open', () => {
@@ -310,9 +306,7 @@ describe('window edges', () => {
       threshold: 5000,
     })
     expect(sequences(result)).toEqual(['a b~c', 'a -b~c'])
-    expect(result.branches).toMatchObject([
-      { kind: 'inversion', length: 50, open: true },
-    ])
+    expect(result.branches).toMatchObject([{ kind: 'inversion', open: true }])
   })
 
   test('a walk that starts or ends inside a merged node is clipped, not skipped', () => {
@@ -352,7 +346,7 @@ describe('window edges', () => {
       'off:3:5000',
       'off:4:5000',
     ])
-    expect(result.branches.map(b => b.description)).toEqual(['insertion'])
+    expect(result.branches.map(b => b.kind)).toEqual(['insertion'])
     expect(result.nodes.filter(n => n.name.startsWith('off:'))).toEqual([
       { name: 'off:2:5000', sequenceLength: 5000, kind: 'branch' },
       { name: 'off:3:5000', sequenceLength: 5000, kind: 'branch' },
@@ -377,11 +371,11 @@ describe('window edges', () => {
       { kind: 'other', insertedBp: 5 },
       {
         kind: 'other',
-        description: 'walk ends inside the window',
-        length: 7000,
         refStart: 200,
         refEnd: 200,
         haplotypes: 2,
+        nodes: [],
+        anchored: false,
       },
     ])
     expect(result.walks[1]).toMatchObject({ skippedBp: 0, clippedBp: 0 })
@@ -504,20 +498,33 @@ describe('what a consumer passed', () => {
 })
 
 describe('labels', () => {
-  test('a branch reads kind, size and carriers, and a cluster its range and count', () => {
+  test('a branch holds kind, sizes and carriers, and a cluster its range and count, and the fold writes no sentence for it', () => {
     const result = fold(
       { a: 500, b: 500, x: 1000, y: 1010, c: 30000, d: 500, z: 20000 },
       ['a b c d', 'a x b c d', 'a y b c d', 'a b d', 'a b z d'],
       { threshold: 50, cluster: true },
       [1, 5, 2, 4, 1],
     )
-    expect(result.branches.map(b => branchLabel(b, result.haplotypes))).toEqual(
+    expect(
+      result.branches.map(b => [
+        b.kind,
+        b.insertedBp,
+        b.deletedBp,
+        b.haplotypes,
+        b.cluster,
+      ]),
+    ).toEqual([
       [
-        'insertion about 1 kb (cluster of 2 lengths), 7 of 13',
-        'deletion 30 kb, 4 of 13',
-        'replacement 20 kb for 30 kb, 1 of 13',
+        'insertion',
+        1000,
+        0,
+        7,
+        { members: 2, minLength: 1000, maxLength: 1010, haplotypes: 7 },
       ],
-    )
+      ['deletion', 0, 30000, 4, undefined],
+      ['other', 20000, 30000, 1, undefined],
+    ])
+    expect(result.branches.some(b => 'description' in b)).toBe(false)
     expect(result.tracks.map(variationLabel)).toEqual([
       '1 haplotype, nothing folded away',
       '7 haplotypes, 0 bp to 10 bp folded away in each',
@@ -569,13 +576,13 @@ describe('what a tube stands for', () => {
     ])
   })
 
-  test('an inversion the window cuts through says so in its label', () => {
+  test('an inversion the window cuts through is marked open', () => {
     const result = fold({ a: 6000, b: 20, c: 30 }, ['a b c', 'a -c -b'], {
       threshold: 5000,
     })
-    expect(result.branches.map(b => branchLabel(b, result.haplotypes))).toEqual(
-      [expect.stringMatching(/, 1 of 2, continues past the window$/)],
-    )
+    expect(result.branches).toMatchObject([
+      { kind: 'inversion', haplotypes: 1, open: true },
+    ])
   })
 })
 
@@ -600,8 +607,6 @@ describe('where a branch is', () => {
     expect(result.branches).toEqual([
       {
         kind: 'other',
-        description: 'walk ends inside the window',
-        length: 7000,
         insertedBp: 0,
         deletedBp: 0,
         refStart: 200,
@@ -650,9 +655,8 @@ describe('a haplotype that walks reference twice', () => {
     expect(result.branches).toMatchObject([
       {
         kind: 'other',
-        description: 'reference walked twice',
-        length: 300,
         nodes: ['b'],
+        copies: [{ passes: 2, reversed: 0, haplotypes: 1, tracks: [1] }],
       },
     ])
   })
@@ -670,8 +674,6 @@ describe('a haplotype that walks reference twice', () => {
     expect(result.branches).toMatchObject([
       {
         kind: 'other',
-        description: 'reference walked 2 to 3 times',
-        length: 300,
         haplotypes: 7,
         nodes: ['b'],
         tracks: [1, 2],
@@ -681,9 +683,6 @@ describe('a haplotype that walks reference twice', () => {
         ],
       },
     ])
-    expect(branchLabel(result.branches[0]!, result.haplotypes)).toBe(
-      'reference walked 2 to 3 times 300 bp, 7 of 8',
-    )
   })
 
   test('three passes by every carrier read as three', () => {
@@ -692,8 +691,7 @@ describe('a haplotype that walks reference twice', () => {
     })
     expect(result.branches).toMatchObject([
       {
-        description: 'reference walked 3 times',
-        length: 900,
+        kind: 'other',
         haplotypes: 1,
         copies: [{ passes: 3, reversed: 0, haplotypes: 1, tracks: [1] }],
       },
@@ -708,8 +706,6 @@ describe('a haplotype that walks reference twice', () => {
     expect(result.branches).toMatchObject([
       {
         kind: 'other',
-        description: 'reference walked twice, once reversed',
-        length: 300,
         nodes: ['b'],
         copies: [{ passes: 2, reversed: 1, haplotypes: 1, tracks: [1] }],
       },
@@ -724,8 +720,9 @@ describe('a haplotype that walks reference twice', () => {
     expect(sequences(result)).toEqual(['a b c~e', 'a b inv:b c~e'])
     expect(result.branches).toMatchObject([
       {
-        description: 'reference walked twice, once reversed',
+        kind: 'other',
         nodes: ['b', 'inv:b'],
+        copies: [{ passes: 2, reversed: 1, haplotypes: 1, tracks: [1] }],
       },
     ])
   })
@@ -737,10 +734,11 @@ describe('a haplotype that walks reference twice', () => {
     expect(sequences(result)).toEqual(['a b c d~e', 'a b -c -b d~e'])
     expect(result.branches).toMatchObject([
       {
-        description: 'reference walked twice, once reversed',
+        kind: 'other',
         refStart: 100,
         refEnd: 400,
         nodes: ['b'],
+        copies: [{ passes: 2, reversed: 1, haplotypes: 1, tracks: [1] }],
       },
       {
         kind: 'inversion',
@@ -756,9 +754,9 @@ describe('a haplotype that walks reference twice', () => {
   test('a step back that repeats nothing is out of order, not walked twice', () => {
     const result = fold(blocks, ['a b c d e', 'a c d b e'], { threshold: 50 })
     expect(sequences(result)).toEqual(['a b c~d e', 'a c~d b e'])
-    expect(result.branches.map(b => b.description)).toEqual([
+    expect(result.branches.map(b => b.kind)).toEqual([
       'deletion',
-      'reference walked out of order',
+      'other',
       'deletion',
     ])
     expect(result.branches[1]).toMatchObject({
@@ -840,15 +838,20 @@ describe('reference left unwalked beside an inversion', () => {
     expect(result.branches.map(b => b.kind)).not.toContain('deletion')
   })
 
-  test('a clustered deletion counts the walk that leaves it unwalked', () => {
+  test('clustered, a deletion counts the walk that leaves its reference unwalked, and one a few bp off stays its own', () => {
     const result = fold(
       { ...lengths, c: 1000, d: 1000, s: 10 },
       ['a b c s d e', 'a -c -b e', 'a b c e', 'a b c s e'],
       { threshold: 50, cluster: true },
     )
-    const deletion = result.branches.find(b => b.kind === 'deletion')
-    expect(deletion).toMatchObject({ haplotypes: 3 })
-    expect(deletion?.cluster).toMatchObject({ haplotypes: 3 })
+    expect(
+      result.branches.flatMap(b =>
+        b.kind === 'deletion' ? [[b.deletedBp, b.haplotypes, b.cluster]] : [],
+      ),
+    ).toEqual([
+      [1010, 2, undefined],
+      [1000, 1, undefined],
+    ])
   })
 })
 
@@ -924,47 +927,109 @@ describe('clustering near-equal alleles', () => {
     expect(
       result.nodes.find(node => node.kind === 'branch')?.cluster,
     ).toMatchObject({ minLength: 927, maxLength: 935 })
-    expect(branchLabel(branch!, result.haplotypes)).toBe(
-      'replacement 927 bp to 935 bp for 3.9 kb (cluster of 2 lengths), 2 of 3',
-    )
+    expect(branch).toMatchObject({
+      kind: 'other',
+      insertedBp: 927,
+      deletedBp: 3852,
+      haplotypes: 2,
+    })
   })
 
-  test('the tolerance decides what joins', () => {
+  // chr18:20,853,563 at 1,000 bp drew HG00621#1 walking 2,552 bp it does not
+  // walk, and chr20:30,005,257 at 50 bp moved HG01123#2 877 bp, under slack of
+  // 5% of the event size
+  test.each([
+    { threshold: 50, shift: 80, size: 2000 },
+    { threshold: 1000, shift: 2552, size: 53_000 },
+  ])(
+    'at $threshold bp deletions whose breakpoints are $shift bp apart stay two',
+    ({ threshold, shift, size }) => {
+      const result = fold(
+        { a: 5000, b: shift, c: size, e: 5000 },
+        ['a b c e', 'a e', 'a b e'],
+        { threshold, cluster: true },
+        [1, 3, 1],
+      )
+      expect(sequences(result)).toEqual(['a b c e', 'a e', 'a b e'])
+      expect(
+        result.branches.map(b => [b.deletedBp, b.haplotypes, b.cluster]),
+      ).toEqual([
+        [shift + size, 3, undefined],
+        [size, 1, undefined],
+      ])
+    },
+  )
+
+  test('no allele joins one whose length differs by the threshold or more', () => {
     const result = fold(
-      lengths,
-      walks,
-      { threshold: 50, cluster: true, clusterTolerance: 0.001 },
-      freqs,
+      { a: 500, b: 500, x: 2000, y: 2080 },
+      ['a b', 'a x b', 'a y b'],
+      { threshold: 50, cluster: true },
+      [1, 3, 1],
     )
-    expect(result.branches).toHaveLength(3)
+    expect(sequences(result)).toEqual([
+      'a b',
+      'a ins:a:2000 b',
+      'a ins:a:2080 b',
+    ])
+    expect(
+      result.branches.map(b => [b.insertedBp, b.haplotypes, b.cluster]),
+    ).toEqual([
+      [2000, 3, undefined],
+      [2080, 1, undefined],
+    ])
   })
 
-  test('deletions whose breakpoints differ by a few percent join, and the walk reconciles', () => {
+  test('lengths at one site under the threshold apart join, however far apart as a share', () => {
+    const result = fold(
+      { a: 500, b: 500, x: 1000, y: 1900 },
+      ['a b', 'a x b', 'a x b', 'a y b'],
+      { threshold: 1000, cluster: true },
+    )
+    expect(
+      result.branches.map(b => [
+        b.insertedBp,
+        b.haplotypes,
+        b.cluster?.maxLength,
+      ]),
+    ).toEqual([[1000, 3, 1900]])
+  })
+
+  test('deletions whose breakpoints differ by a few bp do not join, so each walk is drawn where it rejoins', () => {
     const result = fold(
       { a: 500, b: 10, c: 1000, d: 500 },
       ['a b c d', 'a d', 'a b d'],
       { threshold: 50, cluster: true },
       [1, 6, 2],
     )
-    expect(sequences(result)).toEqual(['a b~c d', 'a d'])
-    expect(result.branches).toMatchObject([
-      {
-        kind: 'deletion',
-        deletedBp: 1010,
-        haplotypes: 8,
-        cluster: {
-          members: 2,
-          minLength: 1000,
-          maxLength: 1010,
-          haplotypes: 8,
-        },
-      },
+    expect(sequences(result)).toEqual(['a b c d', 'a d', 'a b d'])
+    expect(
+      result.branches.map(b => [b.kind, b.deletedBp, b.haplotypes, b.cluster]),
+    ).toEqual([
+      ['deletion', 1010, 6, undefined],
+      ['deletion', 1000, 2, undefined],
     ])
-    expect(result.walks[2]).toMatchObject({
-      originalBp: 1010,
-      foldedBp: 1000,
-      insertedBp: 10,
-    })
+  })
+
+  // a cap on breakpoint slack moved two sites of H's one run apart and drew H
+  // as a off f, off 1,998 bp of c and d it walks, over a link no walk takes
+  test('a walk between two clustered sites is drawn on the reference it walks', () => {
+    const lengths = { a: 5000, b: 30_000, c: 999, d: 999, e: 30_000, f: 5000 }
+    const walks = [
+      'a b c d e f',
+      'a c d f',
+      'a d e f',
+      'a d e f',
+      'a d e f',
+      'a b c f',
+      'a b c f',
+      'a b c f',
+    ]
+    const plain = fold(lengths, walks, { threshold: 1000 })
+    const clustered = fold(lengths, walks, { threshold: 1000, cluster: true })
+    expect(sequences(clustered)).toEqual(sequences(plain))
+    expect(sequences(clustered)[1]).toBe('a c d f')
+    expect(clusterProblems(plain, clustered, walks.length, 1000)).toEqual([])
   })
 })
 
@@ -996,7 +1061,7 @@ describe('chr15:92768150-92768700 of the HPRC v2.1 graph', () => {
     expect(result.tracks.map(t => t.freq)).toEqual([1, 151, 177, 2, 39, 92, 2])
     expect(
       result.branches.map(b => [
-        b.description,
+        b.kind,
         b.insertedBp,
         b.deletedBp,
         b.refStart,
@@ -1009,7 +1074,7 @@ describe('chr15:92768150-92768700 of the HPRC v2.1 graph', () => {
       ['deletion', 0, 74, 92768558, 310],
       ['deletion', 0, 156, 92768737, 39],
       ['deletion', 0, 80, 92768749, 271],
-      ['replacement', 159, 71, 92769429, 2],
+      ['other', 159, 71, 92769429, 2],
     ])
   })
 
@@ -1050,7 +1115,7 @@ describe("inversions: 'box'", () => {
     })
     expect(result.members['inv:b~d']).toEqual(['b', 'c', 'd'])
     expect(result.branches).toMatchObject([
-      { kind: 'inversion', length: 100, haplotypes: 9, nodes: ['inv:b~d'] },
+      { kind: 'inversion', haplotypes: 9, nodes: ['inv:b~d'] },
     ])
     expect(result.walks[1]).toMatchObject({ insertedBp: 0, skippedBp: 0 })
   })
@@ -1247,9 +1312,9 @@ describe('fragments of one haplotype', () => {
       ['S#1', 2, 1, ['S#1#contigA', 'S#1#contigB']],
       ['T#1#contigA', 1, 1, ['T#1#contigA']],
     ])
-    expect(result.branches.map(b => branchLabel(b, result.haplotypes))).toEqual(
-      ['deletion 5 kb, 1 of 3'],
-    )
+    expect(
+      result.branches.map(b => [b.kind, b.deletedBp, b.haplotypes]),
+    ).toEqual([['deletion', 5000, 1]])
     expect(variationLabel(result.tracks[1]!)).toBe(
       '1 haplotype, 10 bp folded away in each',
     )
@@ -1275,9 +1340,7 @@ describe('fragments of one haplotype', () => {
       ['T#1#contigA', 1],
     ])
     const deletion = result.branches.find(b => b.kind === 'deletion')!
-    expect(branchLabel(deletion, result.haplotypes)).toBe(
-      'deletion 5 kb, 2 of 3',
-    )
+    expect([deletion.deletedBp, deletion.haplotypes]).toEqual([5000, 2])
     expect(deletion.tracks).toEqual([1, 3])
   })
 
@@ -1295,9 +1358,7 @@ describe('fragments of one haplotype', () => {
     expect(result.branches).toMatchObject([
       { kind: 'insertion', haplotypes: 1, tracks: [1] },
     ])
-    expect(branchLabel(result.branches[0]!, result.haplotypes)).toBe(
-      'insertion 2 kb, 1 of 3',
-    )
+    expect(result.branches[0]!.insertedBp).toBe(2000)
     expect(result.tracks.map(t => [t.label, t.freq, t.haplotypes])).toEqual([
       ['ref', 1, 1],
       ['S#1#contigA', 1, 1],
@@ -1321,9 +1382,9 @@ describe('fragments of one haplotype', () => {
       freq: 2,
       haplotypes: 2,
     })
-    expect(branchLabel(result.branches[0]!, result.haplotypes)).toBe(
-      'deletion 5 kb, 2 of 3',
-    )
+    expect(result.branches).toMatchObject([
+      { kind: 'deletion', deletedBp: 5000, haplotypes: 2 },
+    ])
   })
 
   test('a cluster counts haplotypes, and the allele most haplotypes carry is drawn', () => {

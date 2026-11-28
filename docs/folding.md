@@ -126,9 +126,11 @@ One site of the chr1 window has insertions of 56 lengths from 8.9 to 9.5 kb on
 
 ![The chr1 window folded at 1000 bp without clustering: 57 insertion boxes in one column](chr1-deletion-fold-1000.png)
 
-- With `cluster: true`, alleles of one kind join when their breakpoints and
-  lengths each differ by at most `clusterTolerance` of the larger allele. The
-  most carried allele is drawn, the others take its node
+- With `cluster: true`, alleles join when their breakpoints are the same and
+  their lengths differ by less than the threshold. The most carried allele is
+  drawn and the others take its node, so every walk is drawn leaving and
+  rejoining the reference where it does, and only an inserted length moves.
+  Alleles whose breakpoints differ by any bp stay apart
 - Every clustered branch, and its node, carries
   `cluster: { members, minLength, maxLength, haplotypes }`, and the branch lists
   its `alleles`. `minLength` and `maxLength` are the shortest and longest

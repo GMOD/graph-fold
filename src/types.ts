@@ -62,7 +62,6 @@ export interface RunsInput<T extends WalkFields = WalkFields> {
 export interface FoldOptions {
   threshold?: number
   cluster?: boolean
-  clusterTolerance?: number
   reference?: number
   referenceRevisits?: number
   inversions?: 'walk' | 'box'
@@ -134,8 +133,6 @@ export interface BranchCopies {
 
 export interface Branch {
   kind: BranchKind
-  description: string
-  length: number
   insertedBp: number
   deletedBp: number
   refStart: number
@@ -172,6 +169,7 @@ export interface FoldedWalk {
   insertedBp: number
   skippedBp: number
   clippedBp: number
+  outerBp: number
   steps: FoldedStep[]
 }
 
