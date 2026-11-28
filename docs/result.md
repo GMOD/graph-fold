@@ -32,10 +32,10 @@
 ### Folded
 
 - `nodes`:
-  `{ name, sequenceLength, kind, refStart, refEnd, cluster, invertedOf, replaces }`,
+  `{ name, sequenceLength, kind, refStart, refEnd, cluster, invertedOf, replaces, site, arms }`,
   `kind` being `reference` for a backbone node and `branch` for any other.
-  `replaces` is on a branch node whose every carrier leaves the reference at
-  the same base and rejoins it at the same base: `{ refStart, refEnd }`, the
+  `replaces` is on a branch node whose every carrier leaves the reference at the
+  same base and rejoins it at the same base: `{ refStart, refEnd }`, the
   reference between, empty where they rejoin where they left, and for a branch
   past the window its breakpoint to its far end. It is there however little
   reference that is, below the threshold too, and absent where carriers differ

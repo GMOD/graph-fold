@@ -51,6 +51,7 @@ export function clusterProblems(
   clustered: Fold,
   walks: number,
   threshold: number,
+  by: 'length' | 'breakpoints' = 'length',
 ) {
   const problems: string[] = []
   for (let walk = 0; walk < walks; walk++) {
@@ -76,7 +77,8 @@ export function clusterProblems(
         (size < branch.cluster.minLength || size > branch.cluster.maxLength)
       if (
         outside ||
-        Math.abs(allele.insertedBp - branch.insertedBp) >= threshold
+        (by === 'length' &&
+          Math.abs(allele.insertedBp - branch.insertedBp) >= threshold)
       ) {
         problems.push(
           `${site(branch)} is drawn ${branch.insertedBp} bp and holds an allele of ${allele.insertedBp} bp`,

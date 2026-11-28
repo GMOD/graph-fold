@@ -150,6 +150,74 @@ function foldedProblems(
       )
     }
   })
+  for (const branch of result.branches) {
+    const where = `the branch at ${branch.refStart}-${branch.refEnd}`
+    const arms = branch.arms ?? []
+    const sizes = (branch.alleles ?? []).flatMap(a =>
+      a.insertedBp > 0 ? [a.insertedBp] : [],
+    )
+    if (
+      branch.cluster !== undefined &&
+      branch.cluster.haplotypes !== branch.haplotypes
+    ) {
+      problems.push(
+        `${where} counts ${branch.haplotypes} haplotypes and its cluster ${branch.cluster.haplotypes}`,
+      )
+    }
+    if (arms.length > 0) {
+      const armTracks = [...new Set(arms.flatMap(arm => arm.tracks))]
+      const held = haplotypesOn(armTracks)
+      if (held !== branch.haplotypes) {
+        problems.push(
+          `${where} counts ${branch.haplotypes} haplotypes and its arms hold ${held}`,
+        )
+      }
+      const least = arms.reduce(
+        (m, arm) => Math.min(m, arm.minLength),
+        Infinity,
+      )
+      const most = arms.reduce(
+        (m, arm) => Math.max(m, arm.maxLength),
+        -Infinity,
+      )
+      if (
+        branch.cluster === undefined ||
+        least !== branch.cluster.minLength ||
+        most !== branch.cluster.maxLength
+      ) {
+        problems.push(
+          `${where} spans ${branch.cluster?.minLength}-${branch.cluster?.maxLength} bp and its arms ${least}-${most} bp`,
+        )
+      }
+    }
+    if (
+      branch.cluster !== undefined &&
+      sizes.length === branch.alleles?.length
+    ) {
+      const least = sizes.reduce((m, n) => Math.min(m, n), Infinity)
+      const most = sizes.reduce((m, n) => Math.max(m, n), -Infinity)
+      if (
+        least !== branch.cluster.minLength ||
+        most !== branch.cluster.maxLength
+      ) {
+        problems.push(
+          `${where} spans ${branch.cluster.minLength}-${branch.cluster.maxLength} bp and its alleles ${least}-${most} bp`,
+        )
+      }
+    }
+    if (branch.site !== undefined && branch.open !== true) {
+      for (const allele of branch.alleles ?? []) {
+        if (
+          allele.refStart !== branch.site.leaves ||
+          allele.refEnd !== branch.site.rejoins
+        ) {
+          problems.push(
+            `${where} holds an allele at ${allele.refStart}-${allele.refEnd}, off its site ${branch.site.leaves}-${branch.site.rejoins}`,
+          )
+        }
+      }
+    }
+  }
   if (result.walks.length !== tracks.length) {
     problems.push(
       `${tracks.length} tracks went in and ${result.walks.length} walks came out`,

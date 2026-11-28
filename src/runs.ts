@@ -185,6 +185,8 @@ export function foldRuns<T extends WalkFields>(
     cluster = false,
     referenceRevisits,
     inversions = 'walk',
+    clusterBy,
+    openSites,
   } = options
   const index = referenceIndex(input)
   const reason = whyRunsUnreadable(input, index, threshold, referenceRevisits)
@@ -196,6 +198,8 @@ export function foldRuns<T extends WalkFields>(
           cluster,
           inversions === 'box',
           input.ends,
+          clusterBy,
+          openSites,
         )
       : unfolded(
           input.reference.nodes,

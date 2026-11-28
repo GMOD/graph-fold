@@ -22,12 +22,12 @@
   inversion over the reference it alone walks
 - Reference a walk leaves unwalked between two of its runs, as beside an
   inversion in `A -C -B E`, is a deletion when it reaches the threshold
-- A run that spans less reference than the threshold is not a run when both
-  its ends were read: another run of the walk follows it, or the
-  [ends](runs.md#open-ends) say the walk ends there (`nowhere`) or departs
-  whole (`beyond` or `elsewhere` with `missingBp` 0). Its bp count as the
-  walk's own sequence there, or the departure's. A repeat of reference shorter
-  than the threshold folds the same way. A walk's only run is kept
+- A run that spans less reference than the threshold is not a run when both its
+  ends were read: another run of the walk follows it, or the
+  [ends](runs.md#open-ends) say the walk ends there (`nowhere`) or departs whole
+  (`beyond` or `elsewhere` with `missingBp` 0). Its bp count as the walk's own
+  sequence there, or the departure's. A repeat of reference shorter than the
+  threshold folds the same way. A walk's only run is kept
 - A first or last run whose outer end was not read is never dropped, so an
   inversion whose flanks are shorter than the threshold survives. Where fewer
   than the threshold bp of such a run were read, the inversion beside it is
@@ -143,6 +143,28 @@ One site of the chr1 window has insertions of 56 lengths from 8.9 to 9.5 kb on
 - A walk drawn through a cluster keeps the difference in its `steps`, so its bp
   still reconcile
 - Inversions are not clustered
+
+### Sites
+
+- Every branch of a detour or a departure past the window, and its node, has
+  `site: { leaves, rejoins }`: where its walks leave the reference and rejoin
+  it, in reference bp. A departure past the window fills the side past it with
+  its far position, so a site has the same `site` in a narrow read as in a wide
+  one
+- With `clusterBy: 'breakpoints'`, every allele of a site that carries sequence
+  of its own joins the most carried of them, at any length: one branch whose
+  `cluster` ranges over all of them and counts each haplotype once. An allele
+  with no sequence of its own, a deletion, stays apart, and so do departures
+  past the window to different far positions
+- Such a branch, and its node, lists its `arms`: the length clusters within it,
+  each `{ minLength, maxLength, haplotypes, tracks }`, the most carried first. A
+  haplotype in two pieces on two arms counts once on the branch and once on each
+  arm
+- A site in `openSites` clusters by length, so with every site open the fold is
+  the fold by length
+- foldProblems holds a band's count to the haplotypes of its tracks and its
+  cluster, its range to its alleles' and its arms' extremes, and every allele to
+  the band's site
 
 ## The gate
 

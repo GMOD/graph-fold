@@ -43,9 +43,10 @@ interface Shape {
     refEnd: number
     insertedBp: number
     alleles?: { refStart: number; refEnd: number; insertedBp: number }[]
+    site?: unknown
   }[]
   walks: { outerBp?: number }[]
-  nodes?: { replaces?: unknown }[]
+  nodes?: { replaces?: unknown; site?: unknown }[]
 }
 
 const nameOf = (step: string) => step.replace(/^-/, '')
@@ -82,8 +83,20 @@ const allowances: Record<string, Allowance> = {
           ? found
           : {
               ...found,
-              nodes: found.nodes.map(({ replaces: _, ...node }) => node),
+              nodes: found.nodes.map(
+                ({ replaces: _, site: __, ...node }) => node,
+              ),
             },
+        expected,
+      ],
+    },
+  "a branch's site, where its walks leave and rejoin the reference, which the oracle does not have":
+    {
+      results: (found, expected) => [
+        {
+          ...found,
+          branches: found.branches.map(({ site: _, ...branch }) => branch),
+        },
         expected,
       ],
     },

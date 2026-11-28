@@ -1,10 +1,10 @@
 import { chain, endStep, firstRef, lastRef, runBounds, runBp } from './chain.ts'
-import { clusterLeaders, siteKey } from './cluster.ts'
+import { alleleKey, clusterLeaders } from './cluster.ts'
 import { haplotypeCounter, haplotypeKey } from './haplotypes.ts'
 import { referenceLabel, trackLabel } from './labels.ts'
 
 import type { Anchor } from './chain.ts'
-import type { Site } from './cluster.ts'
+import type { Allele, ClusterBy } from './cluster.ts'
 import type {
   BpSpread,
   EndTable,
@@ -21,6 +21,8 @@ import type {
   InputNode,
   InputTrack,
   TrackVariation,
+  SiteArm,
+  SiteRef,
   Unfolded,
   WalkEnds,
   WalkFields,
@@ -28,7 +30,7 @@ import type {
 
 type BranchDraft = Omit<Branch, 'tracks' | 'anchored' | 'haplotypes'>
 
-interface Detour extends Site {
+interface Detour extends Allele {
   pair: number
   rejoins: number
 }
@@ -58,7 +60,7 @@ interface OpenEnd {
   own: number
   beyond: number
   replaced: number
-  site: Site
+  site: Allele
   emitted: boolean
 }
 
@@ -277,6 +279,8 @@ export function foldWindow<T extends WalkFields>(
   cluster: boolean,
   boxed: boolean,
   ends: WalkEnds | undefined,
+  by: ClusterBy = 'length',
+  openSites: readonly SiteRef[] = [],
 ) {
   const haplotypesIn = haplotypeCounter(tracks)
   const refTrack = tracks[reference]!
@@ -287,6 +291,15 @@ export function foldWindow<T extends WalkFields>(
   }
   const refPos = (boundary: number) => refBase + offsets[boundary]!
   const refBp = (from: number, to: number) => offsets[to]! - offsets[from]!
+  const siteOf = ({ left, right, beyond }: Allele): SiteRef =>
+    beyond === undefined
+      ? { leaves: refPos(left), rejoins: refPos(right) }
+      : beyond < refPos(left)
+        ? { leaves: beyond, rejoins: refPos(left) }
+        : { leaves: refPos(left), rejoins: beyond }
+  const siteKeyOf = ({ leaves, rejoins }: SiteRef) => `${leaves}:${rejoins}`
+  const opened = new Set(openSites.map(siteKeyOf))
+  const isOpen = (allele: Allele) => opened.has(siteKeyOf(siteOf(allele)))
 
   const openEnd = (
     index: number,
@@ -396,10 +409,10 @@ export function foldWindow<T extends WalkFields>(
     }
   })
 
-  const siteWalks = new Map<string, { site: Site; walks: Set<number> }>()
-  const tallySite = (site: Site, index: number) => {
-    const seen = siteWalks.get(siteKey(site)) ?? { site, walks: new Set() }
-    siteWalks.set(siteKey(site), { site, walks: seen.walks.add(index) })
+  const siteWalks = new Map<string, { site: Allele; walks: Set<number> }>()
+  const tallySite = (site: Allele, index: number) => {
+    const seen = siteWalks.get(alleleKey(site)) ?? { site, walks: new Set() }
+    siteWalks.set(alleleKey(site), { site, walks: seen.walks.add(index) })
   }
   for (const { runs, index, opens } of walks) {
     for (const { detours } of runs) {
@@ -416,12 +429,12 @@ export function foldWindow<T extends WalkFields>(
   const siteTally = new Map(
     [...siteWalks].map(([key, { site, walks: carried }]) => [
       key,
-      { site, haplotypes: haplotypesIn(carried) },
+      { allele: site, haplotypes: haplotypesIn(carried) },
     ]),
   )
   const leaderOf = cluster
-    ? clusterLeaders(siteTally, threshold)
-    : new Map<string, Site>()
+    ? clusterLeaders(siteTally, threshold, by, isOpen)
+    : new Map<string, Allele>()
 
   const inRefOrder = <T>(run: ChainedRun, items: T[]) =>
     run.reversed ? [...items].reverse() : items
@@ -429,7 +442,7 @@ export function foldWindow<T extends WalkFields>(
   const drawnDetours = (run: ChainedRun) =>
     run.detours.map(detour => ({
       ...detour,
-      ...leaderOf.get(siteKey(detour)),
+      ...leaderOf.get(alleleKey(detour)),
       pair: detour.pair,
     }))
 
@@ -510,7 +523,7 @@ export function foldWindow<T extends WalkFields>(
       unlike.add(name)
     }
   }
-  const branchNode = (name: string, length: number, at?: Site) => {
+  const branchNode = (name: string, length: number, at?: Allele) => {
     if (!foldedNodes.has(name)) {
       foldedNodes.set(name, {
         name,
@@ -518,7 +531,11 @@ export function foldWindow<T extends WalkFields>(
         kind: 'branch',
         ...(at === undefined
           ? {}
-          : { refStart: refPos(at.left), refEnd: refPos(at.right) }),
+          : {
+              refStart: refPos(at.left),
+              refEnd: refPos(at.right),
+              site: siteOf(at),
+            }),
       })
       members.set(name, new Set())
     }
@@ -541,7 +558,7 @@ export function foldWindow<T extends WalkFields>(
     }
     return copy
   }
-  const insideInversion = (name: string, length: number, at: Site) =>
+  const insideInversion = (name: string, length: number, at: Allele) =>
     branchNode(unusedName(`inv:${name}`), length, at)
 
   const branches = new Map<string, BranchDraft>()
@@ -690,8 +707,12 @@ export function foldWindow<T extends WalkFields>(
         }
       }
     }
-    const reportDetour = (drawnSite: Site, original: Site, node?: string) => {
-      const key = `detour:${siteKey(drawnSite)}`
+    const reportDetour = (
+      drawnSite: Allele,
+      original: Allele,
+      node?: string,
+    ) => {
+      const key = `detour:${alleleKey(drawnSite)}`
       const deletedBp = refBp(drawnSite.left, drawnSite.right)
       const listed = branches.get(key)
       if (
@@ -712,6 +733,7 @@ export function foldWindow<T extends WalkFields>(
         deletedBp,
         refStart: refPos(drawnSite.left),
         refEnd: refPos(drawnSite.right),
+        site: siteOf(drawnSite),
         nodes: node === undefined ? [] : [node],
         from: segments[segmentOf[drawnSite.left - 1]!]!.name,
         to: segments[segmentOf[drawnSite.right]!]!.name,
@@ -720,7 +742,7 @@ export function foldWindow<T extends WalkFields>(
         walks: new Set(),
         alleles: new Map(),
       }
-      const seen = tally.alleles.get(siteKey(original)) ?? {
+      const seen = tally.alleles.get(alleleKey(original)) ?? {
         allele: {
           refStart: refPos(original.left),
           refEnd: refPos(original.right),
@@ -730,7 +752,7 @@ export function foldWindow<T extends WalkFields>(
         walks: new Set(),
       }
       tally.walks.add(walk.index)
-      tally.alleles.set(siteKey(original), {
+      tally.alleles.set(alleleKey(original), {
         ...seen,
         walks: seen.walks.add(walk.index),
       })
@@ -738,11 +760,11 @@ export function foldWindow<T extends WalkFields>(
     }
 
     const reportOpen = (open: OpenEnd) => {
-      const drawnSite = leaderOf.get(siteKey(open.site)) ?? open.site
+      const drawnSite = leaderOf.get(alleleKey(open.site)) ?? open.site
       const inserted = drawnSite.inserted
       const deletedBp = open.replaced >= threshold ? open.replaced : 0
       const at = refPos(open.boundary)
-      const key = `open:${siteKey(drawnSite)}`
+      const key = `open:${alleleKey(drawnSite)}`
       const inside = refNameAt(
         open.outsideLeft ? open.boundary : open.boundary - 1,
       )
@@ -755,6 +777,7 @@ export function foldWindow<T extends WalkFields>(
           : undefined
       if (node !== undefined && open.emitted) {
         replaces(node, Math.min(at, open.beyond), Math.max(at, open.beyond))
+        foldedNodes.get(node)!.site = siteOf(drawnSite)
       }
       const span = open.outsideLeft
         ? { refStart: refPos(0), refEnd: at }
@@ -772,6 +795,7 @@ export function foldWindow<T extends WalkFields>(
           deletedBp,
           ...(deletedBp > 0 ? span : { refStart: at, refEnd: at }),
           nodes: node === undefined ? [] : [node],
+          site: siteOf(drawnSite),
           ...(open.outsideLeft
             ? { to: segments[segmentOf[open.boundary]!]!.name }
             : { from: segments[segmentOf[open.boundary - 1]!]!.name }),
@@ -783,7 +807,7 @@ export function foldWindow<T extends WalkFields>(
             walks: new Set(),
             alleles: new Map(),
           }
-          const original = siteKey(open.site)
+          const original = alleleKey(open.site)
           const seen = tally.alleles.get(original) ?? {
             allele: {
               ...(open.replaced >= threshold
@@ -1139,6 +1163,41 @@ export function foldWindow<T extends WalkFields>(
     }
   })
 
+  const armsOf = (tally: BranchTally) => {
+    const byLength = new Map(
+      [...tally.alleles.values()].map(({ allele, walks: carried }) => {
+        const own = { left: 0, right: 0, inserted: allele.insertedBp }
+        return [
+          alleleKey(own),
+          { allele: own, haplotypes: haplotypesIn(carried), walks: carried },
+        ]
+      }),
+    )
+    const leaders = clusterLeaders(byLength, threshold)
+    const armOf = new Map<string, { sizes: number[]; walks: Set<number> }>()
+    for (const [key, { allele, walks: carried }] of byLength) {
+      const leader = alleleKey(leaders.get(key) ?? allele)
+      const arm = armOf.get(leader) ?? { sizes: [], walks: new Set() }
+      arm.sizes.push(allele.inserted)
+      for (const w of carried) {
+        arm.walks.add(w)
+      }
+      armOf.set(leader, arm)
+    }
+    return [...armOf.values()]
+      .map(({ sizes, walks: carried }) => {
+        const arm: SiteArm = {
+          minLength: sizes.reduce((a, b) => Math.min(a, b), Infinity),
+          maxLength: sizes.reduce((a, b) => Math.max(a, b), -Infinity),
+          haplotypes: haplotypesIn(carried),
+          tracks: [
+            ...new Set([...carried].map(w => trackOfWalk.get(w) ?? 0)),
+          ].sort((a, b) => a - b),
+        }
+        return arm
+      })
+      .sort((a, b) => b.haplotypes - a.haplotypes || a.minLength - b.minLength)
+  }
   const clusterOf = (key: string) => {
     const tally = tallies.get(key)
     const alleles = [...(tally?.alleles.values() ?? [])].map(
@@ -1159,10 +1218,12 @@ export function foldWindow<T extends WalkFields>(
             haplotypes: haplotypesIn(tally.walks),
           }
         : undefined
+    const arms = by === 'breakpoints' && tally ? armsOf(tally) : []
     return info === undefined
       ? undefined
       : {
           cluster: info,
+          ...(arms.length > 1 ? { arms } : {}),
           alleles: alleles.sort(
             (a, b) =>
               b.haplotypes - a.haplotypes ||
@@ -1306,6 +1367,9 @@ export function foldWindow<T extends WalkFields>(
         const node = foldedNodes.get(name)
         if (node !== undefined) {
           node.cluster = clustered.cluster
+          if (clustered.arms !== undefined) {
+            node.arms = clustered.arms
+          }
         }
       }
     }
@@ -1436,6 +1500,8 @@ export function foldGraph<N extends InputNode, T extends InputTrack>(
     referenceRevisits,
     inversions = 'walk',
     ends,
+    clusterBy,
+    openSites,
   } = options
   const { window, missing } = stepsWindow(nodes, tracks, reference)
   const reason =
@@ -1451,6 +1517,14 @@ export function foldGraph<N extends InputNode, T extends InputTrack>(
           window.refNames.length - new Set(window.refNames).size,
         ))
   return reason === undefined
-    ? foldWindow(window, threshold, cluster, inversions === 'box', ends)
+    ? foldWindow(
+        window,
+        threshold,
+        cluster,
+        inversions === 'box',
+        ends,
+        clusterBy,
+        openSites,
+      )
     : unfolded(nodes, tracks, threshold, reason)
 }

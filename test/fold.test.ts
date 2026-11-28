@@ -123,6 +123,7 @@ describe('detours at or over the threshold', () => {
         deletedBp: 0,
         refStart: 100,
         refEnd: 100,
+        site: { leaves: 100, rejoins: 100 },
         haplotypes: 7,
         nodes: ['ins:a:50'],
         from: 'a',

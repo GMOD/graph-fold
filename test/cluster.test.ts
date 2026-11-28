@@ -24,6 +24,7 @@ function problems(
     fold(nodes, tracks, { ...options, cluster: true }),
     tracks.length,
     threshold,
+    options.clusterBy,
   )
 }
 
@@ -63,12 +64,19 @@ describe('a clustered fold draws each walk where its own fold does', () => {
     )
   })
 
-  test('on 3,000 seeded random graphs', () => {
-    for (let seed = 1; seed <= 3000; seed++) {
-      const { nodes, tracks, options } = randomGraph(seed)
-      expect([seed, problems(nodes, tracks, options)]).toEqual([seed, []])
-    }
-  }, 60_000)
+  test.each(['length', 'breakpoints'] as const)(
+    'on 3,000 seeded random graphs, by %s',
+    clusterBy => {
+      for (let seed = 1; seed <= 3000; seed++) {
+        const { nodes, tracks, options } = randomGraph(seed)
+        expect([
+          seed,
+          problems(nodes, tracks, { ...options, clusterBy }),
+        ]).toEqual([seed, []])
+      }
+    },
+    60_000,
+  )
 
   test('the seven-walk window, which the released rule draws a walk off reference it walks', () => {
     expect(problems(seven.nodes, seven.tracks, { threshold: 1000 })).toEqual([])
