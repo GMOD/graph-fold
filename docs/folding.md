@@ -134,11 +134,14 @@ One site of the chr1 window has insertions of 56 lengths from 8.9 to 9.5 kb on
 
 ![The chr1 window folded at 1000 bp without clustering: 57 insertion boxes in one column](chr1-deletion-fold-1000.png)
 
-- With `cluster: true`, alleles join when their breakpoints are the same and
-  their lengths differ by less than the threshold. The most carried allele is
-  drawn and the others take its node, so every walk is drawn leaving and
-  rejoining the reference where it does, and only an inserted length moves.
-  Alleles whose breakpoints differ by any bp stay apart
+- With `cluster: true`, every allele of a site that carries sequence of its own
+  joins the most carried of them, at any length: one branch whose `cluster`
+  ranges over all of them and counts each haplotype once. Every walk is drawn
+  leaving and rejoining the reference where it does, and only an inserted length
+  moves. Alleles whose breakpoints differ by any bp stay apart, and so do
+  departures past the window to different far positions. An allele with no
+  sequence of its own, a deletion, joins only other deletions of its
+  breakpoints, which are the same allele
 - Every clustered branch, and its node, carries
   `cluster: { members, minLength, maxLength, haplotypes }`, and the branch lists
   its `alleles`. `minLength` and `maxLength` are the shortest and longest
@@ -154,20 +157,13 @@ One site of the chr1 window has insertions of 56 lengths from 8.9 to 9.5 kb on
   it, in reference bp. A departure past the window fills the side past it with
   its far position, so a site has the same `site` in a narrow read as in a wide
   one
-- With `clusterBy: 'breakpoints'`, every allele of a site that carries sequence
-  of its own joins the most carried of them, at any length: one branch whose
-  `cluster` ranges over all of them and counts each haplotype once. An allele
-  with no sequence of its own, a deletion, stays apart, and so do departures
-  past the window to different far positions
-- Such a branch, and its node, lists its `arms`: the length clusters within it,
-  each `{ minLength, maxLength, haplotypes, tracks }`, the most carried first. A
-  haplotype in two pieces on two arms counts once on the branch and once on each
-  arm
-- A site in `openSites` clusters by length, so with every site open the fold is
-  the fold by length
+- A site in `openSites`, or every site where it is `'all'`, is drawn open: its
+  alleles join only where their lengths differ by less than the threshold, the
+  most carried leading. A length cluster is no fact of the data and moves with
+  the threshold; the band of a closed site does not
 - foldProblems holds a band's count to the haplotypes of its tracks and its
-  cluster, its range to its alleles' and its arms' extremes, and every allele to
-  the band's site
+  cluster, its range to its alleles' extremes, and every allele to the band's
+  site
 
 ## The gate
 

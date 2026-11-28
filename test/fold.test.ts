@@ -876,8 +876,30 @@ describe('clustering near-equal alleles', () => {
     expect(result.nodes.some(n => n.cluster !== undefined)).toBe(false)
   })
 
-  test('when on, a merged branch and its node say they are a cluster', () => {
+  test('when on, every length at a site that carries sequence is one band', () => {
     const result = fold(lengths, walks, { threshold: 50, cluster: true }, freqs)
+    expect(sequences(result)).toEqual(['a b', 'a ins:a:1000 b'])
+    expect(result.branches).toMatchObject([
+      {
+        insertedBp: 1000,
+        haplotypes: 11,
+        cluster: {
+          members: 3,
+          minLength: 1000,
+          maxLength: 2000,
+          haplotypes: 11,
+        },
+      },
+    ])
+  })
+
+  test('when on with the site open, a merged branch and its node say they are a cluster', () => {
+    const result = fold(
+      lengths,
+      walks,
+      { threshold: 50, cluster: true, openSites: 'all' },
+      freqs,
+    )
     const cluster = {
       members: 2,
       minLength: 1000,
@@ -965,11 +987,11 @@ describe('clustering near-equal alleles', () => {
     },
   )
 
-  test('no allele joins one whose length differs by the threshold or more', () => {
+  test('with the site open, no allele joins one whose length differs by the threshold or more', () => {
     const result = fold(
       { a: 500, b: 500, x: 2000, y: 2080 },
       ['a b', 'a x b', 'a y b'],
-      { threshold: 50, cluster: true },
+      { threshold: 50, cluster: true, openSites: 'all' },
       [1, 3, 1],
     )
     expect(sequences(result)).toEqual([
@@ -1567,12 +1589,13 @@ describe('foldProblems on 3,000 seeded random graphs', () => {
     })
   }
 
-  test.each(['length', 'breakpoints'] as const)(
-    'finds nothing, clustered by %s, without ends and with ends whose departures hold the bp past each walk, where every reference node has a base',
-    clusterBy => {
+  test.each([[], 'all'] as const)(
+    'finds nothing, open sites %j, without ends and with ends whose departures hold the bp past each walk, where every reference node has a base',
+    open => {
+      const openSites = open === 'all' ? open : [...open]
       for (let seed = 1; seed <= 3000; seed++) {
         const { nodes, tracks, options } = randomGraph(seed, true)
-        const plain = foldGraph(nodes, tracks, { ...options, clusterBy })
+        const plain = foldGraph(nodes, tracks, { ...options, openSites })
         const held = ownBp(nodes, tracks, options.reference)
         const random = randomEnds(seed, tracks.length, 0, 100_000)
         const ends = {
@@ -1589,7 +1612,7 @@ describe('foldProblems on 3,000 seeded random graphs', () => {
             ),
           },
         }
-        const read = foldGraph(nodes, tracks, { ...options, clusterBy, ends })
+        const read = foldGraph(nodes, tracks, { ...options, openSites, ends })
         expect([seed, foldProblems(nodes, tracks, plain)]).toEqual([seed, []])
         expect([seed, foldProblems(nodes, tracks, read, ends)]).toEqual([
           seed,

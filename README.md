@@ -51,16 +51,15 @@ if (fold.folded) {
 
 ## Options
 
-| Option              | Default  | Effect                                                                                                                             |
-| ------------------- | -------- | ---------------------------------------------------------------------------------------------------------------------------------- |
-| `threshold`         | 50       | Smallest difference, in bp, kept as a branch; 1 or more                                                                            |
-| `cluster`           | false    | Draw alleles of one site whose lengths differ by less than `threshold` as one branch                                               |
-| `clusterBy`         | 'length' | With `cluster`, 'breakpoints' draws every allele of a site that carries sequence as one branch, see [Sites](docs/folding.md#sites) |
-| `openSites`         | none     | Sites `{ leaves, rejoins }` that 'breakpoints' leaves clustered by length                                                          |
-| `reference`         | 0        | Index of the reference track                                                                                                       |
-| `referenceRevisits` | none     | Nodes the reference passes twice in the whole graph; above 0 it won't fold, see [the gate](docs/folding.md#the-gate)               |
-| `inversions`        | 'walk'   | How an inversion is drawn, see [Inversions](docs/folding.md#inversions)                                                            |
-| `ends`              | none     | What lies past each walk's ends, see [Open ends](docs/runs.md#open-ends)                                                           |
+| Option              | Default | Effect                                                                                                               |
+| ------------------- | ------- | -------------------------------------------------------------------------------------------------------------------- |
+| `threshold`         | 50      | Smallest difference, in bp, kept as a branch; 1 or more                                                              |
+| `cluster`           | false   | Draw every allele of one site that carries sequence as one branch, see [Sites](docs/folding.md#sites)                |
+| `openSites`         | none    | Sites `{ leaves, rejoins }`, or `'all'`, whose alleles join only where their lengths differ by less than `threshold` |
+| `reference`         | 0       | Index of the reference track                                                                                         |
+| `referenceRevisits` | none    | Nodes the reference passes twice in the whole graph; above 0 it won't fold, see [the gate](docs/folding.md#the-gate) |
+| `inversions`        | 'walk'  | How an inversion is drawn, see [Inversions](docs/folding.md#inversions)                                              |
+| `ends`              | none    | What lies past each walk's ends, see [Open ends](docs/runs.md#open-ends)                                             |
 
 ## Docs
 

@@ -152,7 +152,6 @@ function foldedProblems(
   })
   for (const branch of result.branches) {
     const where = `the branch at ${branch.refStart}-${branch.refEnd}`
-    const arms = branch.arms ?? []
     const sizes = (branch.alleles ?? []).flatMap(a =>
       a.insertedBp > 0 ? [a.insertedBp] : [],
     )
@@ -163,32 +162,6 @@ function foldedProblems(
       problems.push(
         `${where} counts ${branch.haplotypes} haplotypes and its cluster ${branch.cluster.haplotypes}`,
       )
-    }
-    if (arms.length > 0) {
-      const armTracks = [...new Set(arms.flatMap(arm => arm.tracks))]
-      const held = haplotypesOn(armTracks)
-      if (held !== branch.haplotypes) {
-        problems.push(
-          `${where} counts ${branch.haplotypes} haplotypes and its arms hold ${held}`,
-        )
-      }
-      const least = arms.reduce(
-        (m, arm) => Math.min(m, arm.minLength),
-        Infinity,
-      )
-      const most = arms.reduce(
-        (m, arm) => Math.max(m, arm.maxLength),
-        -Infinity,
-      )
-      if (
-        branch.cluster === undefined ||
-        least !== branch.cluster.minLength ||
-        most !== branch.cluster.maxLength
-      ) {
-        problems.push(
-          `${where} spans ${branch.cluster?.minLength}-${branch.cluster?.maxLength} bp and its arms ${least}-${most} bp`,
-        )
-      }
     }
     if (
       branch.cluster !== undefined &&

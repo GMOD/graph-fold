@@ -185,7 +185,6 @@ export function foldRuns<T extends WalkFields>(
     cluster = false,
     referenceRevisits,
     inversions = 'walk',
-    clusterBy,
     openSites,
   } = options
   const index = referenceIndex(input)
@@ -198,7 +197,6 @@ export function foldRuns<T extends WalkFields>(
           cluster,
           inversions === 'box',
           input.ends,
-          clusterBy,
           openSites,
         )
       : unfolded(

@@ -24,7 +24,7 @@ function problems(
     fold(nodes, tracks, { ...options, cluster: true }),
     tracks.length,
     threshold,
-    options.clusterBy,
+    options.openSites,
   )
 }
 
@@ -64,14 +64,17 @@ describe('a clustered fold draws each walk where its own fold does', () => {
     )
   })
 
-  test.each(['length', 'breakpoints'] as const)(
-    'on 3,000 seeded random graphs, by %s',
-    clusterBy => {
+  test.each([[], 'all'] as const)(
+    'on 3,000 seeded random graphs, open sites %j',
+    openSites => {
       for (let seed = 1; seed <= 3000; seed++) {
         const { nodes, tracks, options } = randomGraph(seed)
         expect([
           seed,
-          problems(nodes, tracks, { ...options, clusterBy }),
+          problems(nodes, tracks, {
+            ...options,
+            openSites: openSites === 'all' ? openSites : [...openSites],
+          }),
         ]).toEqual([seed, []])
       }
     },
@@ -87,7 +90,7 @@ describe('a clustered fold draws each walk where its own fold does', () => {
     )
   })
 
-  test('alleles at one pair of breakpoints whose lengths differ by the threshold or more are two nodes, and by less are one', () => {
+  test('alleles at one pair of breakpoints are one node at any lengths, and with the site open two where their lengths differ by the threshold or more', () => {
     const nodes = Object.entries({
       a: 500,
       b: 500,
@@ -95,7 +98,7 @@ describe('a clustered fold draws each walk where its own fold does', () => {
       y: 1049,
       z: 1050,
     }).map(([name, sequenceLength]) => ({ name, sequenceLength }))
-    const fold = (other: string) => {
+    const fold = (other: string, openSites: 'all' | [] = 'all') => {
       const result = foldGraph(
         nodes,
         [
@@ -103,7 +106,7 @@ describe('a clustered fold draws each walk where its own fold does', () => {
           { name: 'h1', sequence: ['a', 'x', 'b'] },
           { name: 'h2', sequence: ['a', other, 'b'] },
         ],
-        { threshold: 50, cluster: true },
+        { threshold: 50, cluster: true, openSites },
       )
       return result.folded
         ? result.nodes.filter(node => node.kind === 'branch')
@@ -111,5 +114,6 @@ describe('a clustered fold draws each walk where its own fold does', () => {
     }
     expect(fold('y')).toHaveLength(1)
     expect(fold('z')).toHaveLength(2)
+    expect(fold('z', [])).toHaveLength(1)
   })
 })

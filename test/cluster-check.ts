@@ -44,14 +44,14 @@ function carried(fold: Fold, walk: number) {
 
 // What a clustered fold draws that a walk's own fold does not: a reference node
 // the walk is on where the unclustered fold does not put it, a branch on its
-// route at breakpoints not its own, or an allele outside its box's range or
-// the threshold or more from the length drawn
+// route at breakpoints not its own, or an allele outside its box's range or,
+// with every site open, the threshold or more from the length drawn
 export function clusterProblems(
   plain: Fold,
   clustered: Fold,
   walks: number,
   threshold: number,
-  by: 'length' | 'breakpoints' = 'length',
+  openSites: readonly unknown[] | 'all' = [],
 ) {
   const problems: string[] = []
   for (let walk = 0; walk < walks; walk++) {
@@ -77,7 +77,7 @@ export function clusterProblems(
         (size < branch.cluster.minLength || size > branch.cluster.maxLength)
       if (
         outside ||
-        (by === 'length' &&
+        (openSites === 'all' &&
           Math.abs(allele.insertedBp - branch.insertedBp) >= threshold)
       ) {
         problems.push(

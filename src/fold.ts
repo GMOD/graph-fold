@@ -4,7 +4,7 @@ import { haplotypeCounter, haplotypeKey } from './haplotypes.ts'
 import { referenceLabel, trackLabel } from './labels.ts'
 
 import type { Anchor } from './chain.ts'
-import type { Allele, ClusterBy } from './cluster.ts'
+import type { Allele } from './cluster.ts'
 import type {
   BpSpread,
   EndTable,
@@ -21,7 +21,6 @@ import type {
   InputNode,
   InputTrack,
   TrackVariation,
-  SiteArm,
   SiteRef,
   Unfolded,
   WalkEnds,
@@ -279,8 +278,7 @@ export function foldWindow<T extends WalkFields>(
   cluster: boolean,
   boxed: boolean,
   ends: WalkEnds | undefined,
-  by: ClusterBy = 'length',
-  openSites: readonly SiteRef[] = [],
+  openSites: readonly SiteRef[] | 'all' = [],
 ) {
   const haplotypesIn = haplotypeCounter(tracks)
   const refTrack = tracks[reference]!
@@ -298,8 +296,9 @@ export function foldWindow<T extends WalkFields>(
         ? { leaves: beyond, rejoins: refPos(left) }
         : { leaves: refPos(left), rejoins: beyond }
   const siteKeyOf = ({ leaves, rejoins }: SiteRef) => `${leaves}:${rejoins}`
-  const opened = new Set(openSites.map(siteKeyOf))
-  const isOpen = (allele: Allele) => opened.has(siteKeyOf(siteOf(allele)))
+  const opened = new Set(openSites === 'all' ? [] : openSites.map(siteKeyOf))
+  const isOpen = (allele: Allele) =>
+    openSites === 'all' || opened.has(siteKeyOf(siteOf(allele)))
 
   const openEnd = (
     index: number,
@@ -432,7 +431,7 @@ export function foldWindow<T extends WalkFields>(
     ]),
   )
   const leaderOf = cluster
-    ? clusterLeaders(siteTally, threshold, by, isOpen)
+    ? clusterLeaders(siteTally, threshold, isOpen)
     : new Map<string, Allele>()
 
   const inRefOrder = <T>(run: ChainedRun, items: T[]) =>
@@ -1160,37 +1159,6 @@ export function foldWindow<T extends WalkFields>(
     }
   })
 
-  const armsOf = (tally: BranchTally) => {
-    const byLength = new Map<number, Set<number>>()
-    for (const { allele, walks: carried } of tally.alleles.values()) {
-      const held = byLength.get(allele.insertedBp) ?? new Set<number>()
-      for (const w of carried) {
-        held.add(w)
-      }
-      byLength.set(allele.insertedBp, held)
-    }
-    const groups: number[][] = []
-    for (const length of [...byLength.keys()].sort((a, b) => a - b)) {
-      const last = groups.at(-1)
-      if (last !== undefined && length - last.at(-1)! < threshold) {
-        last.push(length)
-      } else {
-        groups.push([length])
-      }
-    }
-    return groups.map(sizes => {
-      const carried = new Set(sizes.flatMap(size => [...byLength.get(size)!]))
-      const arm: SiteArm = {
-        minLength: sizes[0]!,
-        maxLength: sizes.at(-1)!,
-        haplotypes: haplotypesIn(carried),
-        tracks: [
-          ...new Set([...carried].map(w => trackOfWalk.get(w) ?? 0)),
-        ].sort((a, b) => a - b),
-      }
-      return arm
-    })
-  }
   const clusterOf = (key: string) => {
     const tally = tallies.get(key)
     const alleles = [...(tally?.alleles.values() ?? [])].map(
@@ -1211,12 +1179,10 @@ export function foldWindow<T extends WalkFields>(
             haplotypes: haplotypesIn(tally.walks),
           }
         : undefined
-    const arms = by === 'breakpoints' && tally ? armsOf(tally) : []
     return info === undefined
       ? undefined
       : {
           cluster: info,
-          ...(arms.length > 1 ? { arms } : {}),
           alleles: alleles.sort(
             (a, b) =>
               b.haplotypes - a.haplotypes ||
@@ -1360,9 +1326,6 @@ export function foldWindow<T extends WalkFields>(
         const node = foldedNodes.get(name)
         if (node !== undefined) {
           node.cluster = clustered.cluster
-          if (clustered.arms !== undefined) {
-            node.arms = clustered.arms
-          }
         }
       }
     }
@@ -1493,7 +1456,6 @@ export function foldGraph<N extends InputNode, T extends InputTrack>(
     referenceRevisits,
     inversions = 'walk',
     ends,
-    clusterBy,
     openSites,
   } = options
   const { window, missing } = stepsWindow(nodes, tracks, reference)
@@ -1516,7 +1478,6 @@ export function foldGraph<N extends InputNode, T extends InputTrack>(
         cluster,
         inversions === 'box',
         ends,
-        clusterBy,
         openSites,
       )
     : unfolded(nodes, tracks, threshold, reason)

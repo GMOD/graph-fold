@@ -59,30 +59,21 @@ export interface RunsInput<T extends WalkFields = WalkFields> {
   ends?: WalkEnds
 }
 
-// A site: where the walks of its arms leave the reference and rejoin it, in
+// A site: where the walks of its alleles leave the reference and rejoin it, in
 // reference bp, an open arm's far position filling the side past the window
 export interface SiteRef {
   leaves: number
   rejoins: number
 }
 
-// One arm of a collapsed site: its alleles' lengths sorted, joined while the
-// gap to the next is under the threshold, so a site's arms are disjoint ranges
-// in order of length
-export interface SiteArm {
-  minLength: number
-  maxLength: number
-  haplotypes: number
-  tracks: number[]
-}
-
 export interface FoldOptions {
   threshold?: number
+  // every allele of a site that carries sequence of its own is one band,
+  // whatever its length; those of a site in `openSites`, or of every site
+  // where it is 'all', join only where their lengths differ by less than the
+  // threshold
   cluster?: boolean
-  // 'breakpoints' clusters every allele of a site that carries sequence of
-  // its own into one band, whatever its length, but those of `openSites`
-  clusterBy?: 'length' | 'breakpoints'
-  openSites?: SiteRef[]
+  openSites?: SiteRef[] | 'all'
   reference?: number
   referenceRevisits?: number
   inversions?: 'walk' | 'box'
@@ -108,7 +99,6 @@ export interface FoldedNode {
   invertedOf?: string
   replaces?: { refStart: number; refEnd: number }
   site?: SiteRef
-  arms?: SiteArm[]
 }
 
 export interface BpSpread {
@@ -173,7 +163,6 @@ export interface Branch {
   alleles?: BranchAllele[]
   copies?: BranchCopies[]
   site?: SiteRef
-  arms?: SiteArm[]
 }
 
 export interface FoldedStep {
