@@ -15,8 +15,13 @@
   carry on in another contig
 - **A walk whose departure spans the whole window is not in it.** It has no
   piece there, so it is in no count of the window
-- **An insertion is its site and its length.** Two alleles of one length at one
-  site are one branch whatever their sequence; `members` lists the nodes of both
+- **A branch node says where and how long, not what.** It groups haplotypes by
+  where they leave the reference, where they rejoin it and how long their own
+  sequence is there. Their sequence inside it is never compared: two alleles of
+  one length at one site are one branch whatever their sequence, and a cluster
+  joins lengths within the threshold of each other, so two haplotypes in one
+  node can differ inside it by much more than the threshold, by kilobases in a
+  large repeat. `members` lists the nodes of every allele it holds
 - **A duplication the graph holds off the reference is an insertion.** C4 and
   the KIV-2 repeat fold as insertions and replacements; nothing says the
   inserted sequence is a copy

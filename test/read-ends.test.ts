@@ -11,13 +11,13 @@ const nodesOf = (lengths: Record<string, number>) =>
   }))
 
 const ends = (
-  rows: { kind: EndKind; pos?: number; reversed?: boolean }[][],
+  rows: { kind: EndKind; pos?: number; reversed?: boolean; ownBp?: number }[][],
 ): WalkEnds => {
   const table = (side: 0 | 1) => ({
     kinds: rows.map(row => row[side]!.kind),
     pos: rows.map(row => row[side]!.pos ?? Number.NaN),
     reversed: rows.map(row => Number(row[side]!.reversed ?? false)),
-    ownBp: rows.map(() => 0),
+    ownBp: rows.map(row => row[side]!.ownBp ?? 0),
     missingBp: rows.map(() => 0),
   })
   return { before: table(0), after: table(1) }
@@ -71,7 +71,7 @@ describe('the reference a branch node stands in place of', () => {
     })
   })
 
-  test('is not stated where the carriers of one node leave out different reference', () => {
+  test('is stated for each of two carriers that leave out different reference, as they are two nodes', () => {
     const fold = foldGraph(
       nodes,
       [
@@ -81,10 +81,10 @@ describe('the reference a branch node stands in place of', () => {
       ],
       { threshold: 1000, cluster: true },
     )
-    const branch = branchNodes(fold)
-    expect(branch).toHaveLength(1)
-    expect(branch[0]!.cluster?.haplotypes).toBe(2)
-    expect(branch[0]!.replaces).toBeUndefined()
+    expect(branchNodes(fold).map(node => node.replaces)).toEqual([
+      { refStart: 20_767_157, refEnd: 20_767_325 },
+      { refStart: 20_767_157, refEnd: 20_767_157 },
+    ])
   })
 
   test('of a branch past the window runs from its breakpoint to its far end', () => {
@@ -98,7 +98,7 @@ describe('the reference a branch node stands in place of', () => {
         threshold: 1000,
         ends: ends([
           [edge, edge],
-          [edge, { kind: 'beyond', pos: 13_000 }],
+          [edge, { kind: 'beyond', pos: 13_000, ownBp: 2040 }],
         ]),
       },
     )
@@ -149,15 +149,16 @@ describe('a run of a walk under the threshold', () => {
     }
   }
 
-  test('is dropped at the end of a piece that departs there, as it is between two runs of a wider read (A)', () => {
+  test('is kept at the end of a piece that goes on along the reference past the read, which cannot tell how far its run goes (A)', () => {
     const narrow = read(5, 'beyond')
-    const wide = read(9, 'edge')
     expect(narrow.problems).toEqual([])
+    expect(narrow.route.join(' ')).toMatch(/r2.*r2/)
+  })
+
+  test('is dropped between two runs of a wider read (A wide)', () => {
+    const wide = read(9, 'edge')
     expect(wide.problems).toEqual([])
-    const onNarrow = (route: string[]) =>
-      route.filter(step => !step.includes('r5') && !/r[6-9]/.test(step))
-    expect(narrow.route).toEqual(onNarrow(wide.route))
-    expect(narrow.route.join(' ')).not.toMatch(/r2.*r2/)
+    expect(wide.route.join(' ')).not.toMatch(/r2.*r2/)
   })
 
   test('is kept where it ends at the edge of what was read', () => {
@@ -213,5 +214,75 @@ describe('a run of a walk under the threshold', () => {
       ]),
     )
     expect(ended).toEqual([])
+  })
+})
+
+describe('a branch node between two reference stretches under the threshold', () => {
+  const nodes = nodesOf({ a: 100, b: 10, c: 10, d: 100, x: 200, y: 60 })
+  const tracks: InputTrack[] = [
+    { name: 'ref', sequence: ['a', 'b', 'c', 'd'] },
+    { name: 'h1', sequence: ['a', 'x', 'd'] },
+    { name: 'h2', sequence: ['a', 'b', 'y', 'c', 'd'] },
+  ]
+  const fold = foldGraph(nodes, tracks, { threshold: 50 })
+
+  test('leaves the reference where its walk leaves it and rejoins it where its walk rejoins it', () => {
+    const route = fold.tracks[fold.walks[1]!.track]!.sequence
+    expect(route).toEqual(['a', 'ins:a:200:d', 'd'])
+    const branch = branchNodes(fold).find(node => node.name === route[1])
+    expect(branch?.replaces).toEqual({ refStart: 100, refEnd: 120 })
+    expect(branch?.site).toEqual({ leaves: 100, rejoins: 120 })
+  })
+
+  test('is stepped to and from by walks with a base on both sides of each step, as foldProblems holds', () => {
+    expect(foldProblems(nodes, tracks, fold)).toEqual([])
+  })
+})
+
+// a walk that comes into a read reversed over its last 600 bp, read narrow (a
+// to c, the piece starting -c and departing to -d past the read) and wide (a
+// to e, the walk starting -e -d -c)
+describe('a run under the threshold at the edge of a read where the walk goes on along the reference', () => {
+  const lengths = { a: 2000, b: 2000, c: 600, d: 1000, e: 1000 }
+  const shared = new Set(['a', 'b', 'c'])
+  const nowhere = { kind: 'nowhere' as const }
+  const read = (names: string[], hap: string[], walkEnds: WalkEnds) => {
+    const nodes = nodesOf(lengths).filter(node => names.includes(node.name))
+    const tracks = [
+      { name: 'ref', sequence: names },
+      { name: 'hap', sequence: hap },
+    ]
+    const fold = foldGraph(nodes, tracks, { threshold: 1000, ends: walkEnds })
+    expect(foldProblems(nodes, tracks, fold, walkEnds)).toEqual([])
+    const members = fold.members
+    return fold.tracks[fold.walks[1]!.track]!.sequence.flatMap(step => {
+      const on = (members[step.replace('-', '')] ?? []).filter(name =>
+        shared.has(name),
+      )
+      return on.length === 0
+        ? []
+        : [`${step.startsWith('-') ? '-' : ''}${on.join(',')}`]
+    })
+  }
+
+  test('is drawn as the wider read draws it on the nodes both hold', () => {
+    const narrow = read(
+      ['a', 'b', 'c'],
+      ['-c', 'a', 'b'],
+      ends([
+        [edge, edge],
+        [{ kind: 'beyond', pos: 4600, reversed: true }, nowhere],
+      ]),
+    )
+    const wide = read(
+      ['a', 'b', 'c', 'd', 'e'],
+      ['-e', '-d', '-c', 'a', 'b'],
+      ends([
+        [edge, edge],
+        [nowhere, nowhere],
+      ]),
+    )
+    expect(narrow).toEqual(wide)
+    expect(narrow).toEqual(['-c', 'a,b'])
   })
 })

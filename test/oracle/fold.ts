@@ -261,7 +261,7 @@ function foldWindow<T extends InputTrack>(
             detours.push({
               pair,
               left,
-              right: deleted >= threshold ? right : left,
+              right,
               inserted: inserted >= threshold ? inserted : 0,
             })
           }

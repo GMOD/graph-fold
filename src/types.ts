@@ -66,8 +66,9 @@ export interface SiteRef {
   rejoins: number
 }
 
-// One length cluster of a collapsed site's arms: the alleles whose lengths
-// clustering by length puts together
+// One arm of a collapsed site: its alleles' lengths sorted, joined while the
+// gap to the next is under the threshold, so a site's arms are disjoint ranges
+// in order of length
 export interface SiteArm {
   minLength: number
   maxLength: number

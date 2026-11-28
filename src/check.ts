@@ -224,6 +224,60 @@ function foldedProblems(
     )
   }
 
+  const stepKey = (from: string, to: string) => {
+    const flip = (step: string) =>
+      step.startsWith('-') ? step.slice(1) : `-${step}`
+    const along = `${from} ${to}`
+    const against = `${flip(to)} ${flip(from)}`
+    return along < against ? along : against
+  }
+  const copyOf = new Map(
+    result.nodes.flatMap(n =>
+      n.invertedOf === undefined ? [] : [[n.name, n.invertedOf] as const],
+    ),
+  )
+  const pairKey = (a: string, b: string) => (a < b ? `${a} ${b}` : `${b} ${a}`)
+  const copied = (from: string, to: string) => {
+    const a = copyOf.get(nodeName(from))
+    const b = copyOf.get(nodeName(to))
+    return a === undefined || b === undefined ? undefined : pairKey(a, b)
+  }
+  const walkedSteps = new Set<string>()
+  const walkedPairs = new Set<string>()
+  for (const walk of result.walks) {
+    const sequence = result.tracks[walk.track]?.sequence ?? []
+    const differs = new Map(walk.steps.map(step => [step.step, step]))
+    const based = sequence.map((step, s) => {
+      const length = foldedLength.get(nodeName(step)) ?? 0
+      const differ = differs.get(s)
+      return (
+        length === 0 ||
+        length - (differ?.skippedBp ?? 0) + (differ?.insertedBp ?? 0) > 0
+      )
+    })
+    sequence.forEach((step, s) => {
+      if (s > 0 && based[s - 1] && based[s]) {
+        walkedSteps.add(stepKey(sequence[s - 1]!, step))
+        walkedPairs.add(pairKey(nodeName(sequence[s - 1]!), nodeName(step)))
+      }
+    })
+  }
+  for (const track of result.tracks) {
+    track.sequence.forEach((step, s) => {
+      const before = track.sequence[s - 1]
+      const copies = before === undefined ? undefined : copied(before, step)
+      if (
+        before !== undefined &&
+        !walkedSteps.has(stepKey(before, step)) &&
+        !(copies !== undefined && walkedPairs.has(copies))
+      ) {
+        problems.push(
+          `${track.name} steps from ${before} to ${step}, and no walk has a base on both`,
+        )
+      }
+    })
+  }
+
   result.walks.forEach((walk, i) => {
     const track = result.tracks[walk.track]
     const drawnBp = track ? bpOf(track.sequence, foldedLength) : Number.NaN
@@ -249,7 +303,25 @@ function foldedProblems(
         `${walk.name} is ${walk.originalBp} bp and reconciles to ${reconciled} bp`,
       )
     }
-    const bounds = outerBounds(ownEnds(i), ends, rowOf(i), walk.originalBp)
+    const own = ownEnds(i)
+    for (const [side, held] of [
+      ['before', own?.lead ?? 0],
+      ['after', own?.tail ?? 0],
+    ] as const) {
+      const table = ends?.[side]
+      const kind = table === undefined ? undefined : endKind(table, rowOf(i))
+      const stated = table?.ownBp[rowOf(i)] ?? Number.NaN
+      if (
+        (kind === 'beyond' || kind === 'elsewhere') &&
+        table?.missingBp[rowOf(i)] === 0 &&
+        stated < held
+      ) {
+        problems.push(
+          `${walk.name} holds ${held} bp of its own past its ${side === 'before' ? 'first' : 'last'} reference step, and its departure there is ${stated} bp`,
+        )
+      }
+    }
+    const bounds = outerBounds(own, ends, rowOf(i), walk.originalBp)
     if (walk.outerBp < bounds.least || walk.outerBp > bounds.most) {
       problems.push(
         `${walk.name} has ${walk.outerBp} bp past its first and last reference steps left out, and ${bounds.least} to ${bounds.most} bp are`,

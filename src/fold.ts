@@ -315,7 +315,7 @@ export function foldWindow<T extends WalkFields>(
     const outsideLeft = starts !== run.reversed
     const boundary = outsideLeft ? run.start : run.end
     const at = refPos(boundary)
-    const own = Math.max(table?.ownBp[index] ?? 0, held)
+    const own = table?.ownBp[index] ?? held
     const replaced = Math.abs(at - pos)
     const farReversed = (table?.reversed[index] !== 0) !== run.reversed
     const inOrder = outsideLeft ? pos <= at : pos >= at
@@ -338,8 +338,7 @@ export function foldWindow<T extends WalkFields>(
     const kind = table === undefined ? undefined : endKind(table, row)
     return (
       kind === 'nowhere' ||
-      ((kind === 'beyond' || kind === 'elsewhere') &&
-        table?.missingBp[row] === 0)
+      (kind === 'elsewhere' && table?.missingBp[row] === 0)
     )
   }
 
@@ -371,7 +370,7 @@ export function foldWindow<T extends WalkFields>(
               pair,
               rejoins: right,
               left,
-              right: deleted >= threshold ? right : left,
+              right,
               inserted: inserted >= threshold ? inserted : 0,
             })
           }
@@ -762,7 +761,7 @@ export function foldWindow<T extends WalkFields>(
     const reportOpen = (open: OpenEnd) => {
       const drawnSite = leaderOf.get(alleleKey(open.site)) ?? open.site
       const inserted = drawnSite.inserted
-      const deletedBp = open.replaced >= threshold ? open.replaced : 0
+      const deletedBp = open.replaced
       const at = refPos(open.boundary)
       const key = `open:${alleleKey(drawnSite)}`
       const inside = refNameAt(
@@ -810,11 +809,9 @@ export function foldWindow<T extends WalkFields>(
           const original = alleleKey(open.site)
           const seen = tally.alleles.get(original) ?? {
             allele: {
-              ...(open.replaced >= threshold
-                ? span
-                : { refStart: at, refEnd: at }),
+              ...(open.replaced > 0 ? span : { refStart: at, refEnd: at }),
               insertedBp: open.site.inserted,
-              deletedBp: open.replaced >= threshold ? open.replaced : 0,
+              deletedBp: open.replaced,
             },
             walks: new Set(),
           }
@@ -1164,39 +1161,35 @@ export function foldWindow<T extends WalkFields>(
   })
 
   const armsOf = (tally: BranchTally) => {
-    const byLength = new Map(
-      [...tally.alleles.values()].map(({ allele, walks: carried }) => {
-        const own = { left: 0, right: 0, inserted: allele.insertedBp }
-        return [
-          alleleKey(own),
-          { allele: own, haplotypes: haplotypesIn(carried), walks: carried },
-        ]
-      }),
-    )
-    const leaders = clusterLeaders(byLength, threshold)
-    const armOf = new Map<string, { sizes: number[]; walks: Set<number> }>()
-    for (const [key, { allele, walks: carried }] of byLength) {
-      const leader = alleleKey(leaders.get(key) ?? allele)
-      const arm = armOf.get(leader) ?? { sizes: [], walks: new Set() }
-      arm.sizes.push(allele.inserted)
+    const byLength = new Map<number, Set<number>>()
+    for (const { allele, walks: carried } of tally.alleles.values()) {
+      const held = byLength.get(allele.insertedBp) ?? new Set<number>()
       for (const w of carried) {
-        arm.walks.add(w)
+        held.add(w)
       }
-      armOf.set(leader, arm)
+      byLength.set(allele.insertedBp, held)
     }
-    return [...armOf.values()]
-      .map(({ sizes, walks: carried }) => {
-        const arm: SiteArm = {
-          minLength: sizes.reduce((a, b) => Math.min(a, b), Infinity),
-          maxLength: sizes.reduce((a, b) => Math.max(a, b), -Infinity),
-          haplotypes: haplotypesIn(carried),
-          tracks: [
-            ...new Set([...carried].map(w => trackOfWalk.get(w) ?? 0)),
-          ].sort((a, b) => a - b),
-        }
-        return arm
-      })
-      .sort((a, b) => b.haplotypes - a.haplotypes || a.minLength - b.minLength)
+    const groups: number[][] = []
+    for (const length of [...byLength.keys()].sort((a, b) => a - b)) {
+      const last = groups.at(-1)
+      if (last !== undefined && length - last.at(-1)! < threshold) {
+        last.push(length)
+      } else {
+        groups.push([length])
+      }
+    }
+    return groups.map(sizes => {
+      const carried = new Set(sizes.flatMap(size => [...byLength.get(size)!]))
+      const arm: SiteArm = {
+        minLength: sizes[0]!,
+        maxLength: sizes.at(-1)!,
+        haplotypes: haplotypesIn(carried),
+        tracks: [
+          ...new Set([...carried].map(w => trackOfWalk.get(w) ?? 0)),
+        ].sort((a, b) => a - b),
+      }
+      return arm
+    })
   }
   const clusterOf = (key: string) => {
     const tally = tallies.get(key)

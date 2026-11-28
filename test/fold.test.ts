@@ -9,6 +9,7 @@ import {
   variationLabel,
 } from '../src/index.ts'
 import { clusterProblems } from './cluster-check.ts'
+import { randomEnds, randomGraph } from './random.ts'
 
 import type {
   FoldOptions,
@@ -165,12 +166,15 @@ describe('detours at or over the threshold', () => {
     expect(result.walks[1]).toMatchObject({ insertedBp: 5, skippedBp: 0 })
   })
 
-  test('a large allele over a few reference bp is an insertion, and the walk passes that reference', () => {
+  test('a large allele over a few reference bp replaces them, and the walk goes round them', () => {
     const result = fold({ a: 100, b: 5, c: 100, x: 500 }, ['a b c', 'a x c'], {
       threshold: 50,
     })
-    expect(sequences(result)).toEqual(['a b~c', 'a ins:a:500 b~c'])
-    expect(result.walks[1]).toMatchObject({ insertedBp: 0, skippedBp: 5 })
+    expect(sequences(result)).toEqual(['a b c', 'a ins:a:500:c c'])
+    expect(result.branches).toMatchObject([
+      { kind: 'other', insertedBp: 500, deletedBp: 5, refStart: 100 },
+    ])
+    expect(result.walks[1]).toMatchObject({ insertedBp: 0, skippedBp: 0 })
   })
 
   test('a large allele over a large stretch of reference is a replacement', () => {
@@ -1541,4 +1545,58 @@ describe('what a walk hides between two reference steps it keeps', () => {
       'hap1 hides a skip of 500 bp of the reference in a, not under the threshold of 472 bp',
     ])
   })
+})
+
+describe('foldProblems on 3,000 seeded random graphs', () => {
+  const ownBp = (nodes: InputNode[], tracks: InputTrack[], reference = 0) => {
+    const lengthOf = new Map(nodes.map(n => [n.name, n.sequenceLength ?? 0]))
+    const onReference = new Set(
+      tracks[reference]?.sequence.map(step => step.replace(/^-/, '')),
+    )
+    return tracks.map(({ sequence }) => {
+      const on = sequence.map(step => onReference.has(step.replace(/^-/, '')))
+      const bp = (steps: string[]) =>
+        steps.reduce(
+          (sum, step) => sum + (lengthOf.get(step.replace(/^-/, '')) ?? 0),
+          0,
+        )
+      return {
+        lead: bp(sequence.slice(0, Math.max(0, on.indexOf(true)))),
+        tail: bp(sequence.slice(on.lastIndexOf(true) + 1)),
+      }
+    })
+  }
+
+  test.each(['length', 'breakpoints'] as const)(
+    'finds nothing, clustered by %s, without ends and with ends whose departures hold the bp past each walk, where every reference node has a base',
+    clusterBy => {
+      for (let seed = 1; seed <= 3000; seed++) {
+        const { nodes, tracks, options } = randomGraph(seed, true)
+        const plain = foldGraph(nodes, tracks, { ...options, clusterBy })
+        const held = ownBp(nodes, tracks, options.reference)
+        const random = randomEnds(seed, tracks.length, 0, 100_000)
+        const ends = {
+          before: {
+            ...random.before,
+            ownBp: random.before.ownBp.map((bp, row) =>
+              Math.max(bp, held[row]!.lead),
+            ),
+          },
+          after: {
+            ...random.after,
+            ownBp: random.after.ownBp.map((bp, row) =>
+              Math.max(bp, held[row]!.tail),
+            ),
+          },
+        }
+        const read = foldGraph(nodes, tracks, { ...options, clusterBy, ends })
+        expect([seed, foldProblems(nodes, tracks, plain)]).toEqual([seed, []])
+        expect([seed, foldProblems(nodes, tracks, read, ends)]).toEqual([
+          seed,
+          [],
+        ])
+      }
+    },
+    120_000,
+  )
 })

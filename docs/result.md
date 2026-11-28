@@ -38,7 +38,15 @@
   same base and rejoins it at the same base: `{ refStart, refEnd }`, the
   reference between, empty where they rejoin where they left, and for a branch
   past the window its breakpoint to its far end. It is there however little
-  reference that is, below the threshold too, and absent where carriers differ
+  reference that is, below the threshold too, and absent where carriers differ.
+  `site`, on a branch node: `{ leaves, rejoins }`, where on the reference its
+  carriers leave it and rejoin it. A branch node groups haplotypes by those two
+  places and by the length of their own sequence between; that sequence is not
+  compared, so haplotypes in one node can differ inside it by more than the
+  threshold, see [Limits](limits.md). `arms`, on a site clustered by
+  breakpoints: its alleles' lengths in order, joined while the gap to the next
+  is under the threshold, each `{ minLength, maxLength, haplotypes, tracks }`,
+  so no two arms' ranges overlap
 - `tracks`: the reference first, then one per distinct folded walk. Each is its
   first input walk's own fields, `sourceTrackID` among them, with these set:
   - `id`: its index in `tracks`

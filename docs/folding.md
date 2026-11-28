@@ -8,11 +8,14 @@
 - Inside a run, a detour between two consecutive reference steps is big when its
   own length, or the reference it replaces, reaches the threshold. A big detour
   is kept; every other one is merged into the reference
-  - own length big, replaced reference small: an insertion, drawn at the left
-    breakpoint, and the walk passes the few replaced bp
+  - own length big, no reference replaced: an insertion
   - replaced reference big, own length small: a deletion, a jump between two
     backbone nodes
-  - both big: a replacement, kind `other`
+  - own length big and any reference replaced, however little: a replacement,
+    kind `other`
+  - a kept detour leaves the backbone where the walk leaves it and rejoins it
+    where the walk rejoins it, so the few bp an insertion replaces are a
+    backbone node of their own that its walks go round
 - A run in the other direction is an inversion. It stays a block the walk takes
   reversed, `A -B C`, and is never a deletion
 - Reference a walk passes more than once is a repeat, kind `other`, with the

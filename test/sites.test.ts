@@ -204,7 +204,7 @@ describe('a site past the window', () => {
   const edge = { kind: 'edge' as EndKind }
   const read = (
     tracks: InputTrack[],
-    after: { kind: EndKind; pos?: number }[],
+    after: { kind: EndKind; pos?: number; ownBp?: number }[],
   ): WalkEnds => {
     const table = (side: 'before' | 'after') => ({
       kinds: tracks.map((_, i) =>
@@ -216,7 +216,9 @@ describe('a site past the window', () => {
           : Number.NaN,
       ),
       reversed: tracks.map(() => 0),
-      ownBp: tracks.map(() => 0),
+      ownBp: tracks.map((_, i) =>
+        side === 'after' && i > 0 ? (after[i - 1]!.ownBp ?? 0) : 0,
+      ),
       missingBp: tracks.map(() => 0),
     })
     return { before: table('before'), after: table('after') }
@@ -230,9 +232,9 @@ describe('a site past the window', () => {
       { name: 'h3#1#c', haplotype: 'h3#1', sequence: ['a', 'z'] },
     ]
     const ends = read(narrow, [
-      { kind: 'beyond', pos: 13_000 },
-      { kind: 'beyond', pos: 13_000 },
-      { kind: 'beyond', pos: 14_000 },
+      { kind: 'beyond', pos: 13_000, ownBp: 2040 },
+      { kind: 'beyond', pos: 13_000, ownBp: 2900 },
+      { kind: 'beyond', pos: 14_000, ownBp: 2045 },
     ])
     const open = foldGraph(nodes, narrow, {
       threshold: 50,
@@ -270,4 +272,67 @@ describe('a site past the window', () => {
       { leaves: 10_500, rejoins: 14_000 },
     ])
   })
+})
+
+// chr7:102,503,825-102,520,471: 138 haplotypes replace 16,646 bp of GRCh38
+// with 206.4 to 215.6 kb, each listed here as its length less 200 kb
+const chr7Lengths = [
+  6438, 6618, 8620, 8772, 8773, 8785, 8787, 8791, 8808, 8829, 8840, 8905, 8947,
+  8951, 8958, 8962, 9015, 9466, 11850, 11891, 11896, 11906, 11910, 11929, 11932,
+  11933, 11936, 11944, 11948, 11965, 11973, 11981, 11983, 11985, 11987, 11993,
+  12027, 12041, 12067, 12074, 12086, 12098, 12114, 12170, 13073, 13076, 14103,
+  14144, 14167, 14573, 14573, 14653, 14682, 14687, 14692, 14710, 14718, 14755,
+  14757, 14757, 14763, 14767, 14770, 14836, 14836, 14866, 14905, 14939, 14958,
+  14977, 14988, 15001, 15057, 15061, 15067, 15075, 15077, 15097, 15098, 15107,
+  15118, 15124, 15133, 15133, 15139, 15140, 15141, 15143, 15145, 15146, 15152,
+  15154, 15155, 15156, 15162, 15162, 15163, 15167, 15168, 15171, 15178, 15181,
+  15189, 15192, 15195, 15204, 15207, 15212, 15218, 15219, 15219, 15221, 15224,
+  15230, 15231, 15232, 15244, 15245, 15246, 15254, 15256, 15264, 15266, 15272,
+  15272, 15273, 15274, 15276, 15277, 15279, 15284, 15301, 15305, 15309, 15313,
+  15322, 15359, 15589,
+].map(bp => 200_000 + bp)
+
+describe('the arms of a site', () => {
+  const nodes = nodesOf({
+    a: 5000,
+    b: 16_646,
+    c: 5000,
+    ...Object.fromEntries(chr7Lengths.map(bp => [`x${bp}`, bp])),
+  })
+  const tracks: InputTrack[] = [
+    { name: 'ref', sequence: ['a', 'b', 'c'] },
+    ...chr7Lengths.map((bp, h) => ({
+      name: `h${h}#1#chr7`,
+      haplotype: `h${h}#1`,
+      sequence: ['a', `x${bp}`, 'c'],
+    })),
+  ]
+
+  test.each([334, 1000])(
+    'are disjoint ranges in order of length, each the threshold or more from the next, on chr7 at %i bp',
+    threshold => {
+      const fold = foldGraph(nodes, tracks, {
+        threshold,
+        cluster: true,
+        clusterBy: 'breakpoints',
+      })
+      expect(foldProblems(nodes, tracks, fold)).toEqual([])
+      const arms = branchNodes(fold)[0]?.arms ?? []
+      expect(arms.length).toBeGreaterThan(1)
+      expect(arms.reduce((sum, arm) => sum + arm.haplotypes, 0)).toBe(138)
+      arms.forEach((arm, k) => {
+        const next = arms[k + 1]
+        expect(arm.minLength).toBeLessThanOrEqual(arm.maxLength)
+        if (next !== undefined) {
+          expect(next.minLength - arm.maxLength).toBeGreaterThanOrEqual(
+            threshold,
+          )
+        }
+        const inside = chr7Lengths.filter(
+          bp => bp >= arm.minLength && bp <= arm.maxLength,
+        )
+        expect(inside).toHaveLength(arm.haplotypes)
+      })
+    },
+  )
 })
