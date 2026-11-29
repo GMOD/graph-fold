@@ -20,6 +20,7 @@ import type {
   FoldedWalk,
   InputNode,
   InputTrack,
+  LengthGroup,
   TrackVariation,
   SiteRef,
   Unfolded,
@@ -76,6 +77,7 @@ interface Visit {
 }
 
 interface BranchTally {
+  open: boolean
   walks: Set<number>
   alleles: Map<
     string,
@@ -433,6 +435,9 @@ export function foldWindow<T extends WalkFields>(
   const leaderOf = cluster
     ? clusterLeaders(siteTally, threshold, isOpen)
     : new Map<string, Allele>()
+  const openLeaderOf = cluster
+    ? clusterLeaders(siteTally, threshold, () => true)
+    : new Map<string, Allele>()
 
   const inRefOrder = <T>(run: ChainedRun, items: T[]) =>
     run.reversed ? [...items].reverse() : items
@@ -737,6 +742,7 @@ export function foldWindow<T extends WalkFields>(
         to: segments[segmentOf[drawnSite.right]!]!.name,
       }))
       const tally = tallies.get(key) ?? {
+        open: isOpen(drawnSite),
         walks: new Set(),
         alleles: new Map(),
       }
@@ -802,6 +808,7 @@ export function foldWindow<T extends WalkFields>(
         }))
         {
           const tally = tallies.get(key) ?? {
+            open: isOpen(drawnSite),
             walks: new Set(),
             alleles: new Map(),
           }
@@ -1159,6 +1166,21 @@ export function foldWindow<T extends WalkFields>(
     }
   })
 
+  const lengthGroupsOf = (tally: BranchTally) => {
+    const groups = new Map<string, LengthGroup>()
+    for (const [key, { allele }] of tally.alleles) {
+      const leader = openLeaderOf.get(key)
+      const length = leader?.inserted ?? allele.insertedBp
+      const at = leader === undefined ? key : alleleKey(leader)
+      const group = groups.get(at)
+      groups.set(at, {
+        length,
+        minLength: Math.min(group?.minLength ?? Infinity, allele.insertedBp),
+        maxLength: Math.max(group?.maxLength ?? -Infinity, allele.insertedBp),
+      })
+    }
+    return [...groups.values()].sort((a, b) => a.length - b.length)
+  }
   const clusterOf = (key: string) => {
     const tally = tallies.get(key)
     const alleles = [...(tally?.alleles.values() ?? [])].map(
@@ -1177,6 +1199,7 @@ export function foldWindow<T extends WalkFields>(
             minLength: sizes.reduce((a, b) => Math.min(a, b), Infinity),
             maxLength: sizes.reduce((a, b) => Math.max(a, b), -Infinity),
             haplotypes: haplotypesIn(tally.walks),
+            ...(tally.open ? {} : { groups: lengthGroupsOf(tally) }),
           }
         : undefined
     return info === undefined

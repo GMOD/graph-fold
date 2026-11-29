@@ -524,7 +524,13 @@ describe('labels', () => {
         1000,
         0,
         7,
-        { members: 2, minLength: 1000, maxLength: 1010, haplotypes: 7 },
+        {
+          members: 2,
+          minLength: 1000,
+          maxLength: 1010,
+          haplotypes: 7,
+          groups: [{ length: 1000, minLength: 1000, maxLength: 1010 }],
+        },
       ],
       ['deletion', 0, 30000, 4, undefined],
       ['other', 20000, 30000, 1, undefined],
@@ -950,6 +956,7 @@ describe('clustering near-equal alleles', () => {
       minLength: 927,
       maxLength: 935,
       haplotypes: 2,
+      groups: [{ length: 927, minLength: 927, maxLength: 935 }],
     })
     expect(
       result.nodes.find(node => node.kind === 'branch')?.cluster,

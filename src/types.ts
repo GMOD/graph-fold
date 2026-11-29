@@ -82,11 +82,21 @@ export interface FoldOptions {
 
 export type RunsFoldOptions = Omit<FoldOptions, 'reference' | 'ends'>
 
+export interface LengthGroup {
+  length: number
+  minLength: number
+  maxLength: number
+}
+
 export interface ClusterInfo {
   members: number
   minLength: number
   maxLength: number
   haplotypes: number
+  // on a site drawn closed: the nodes the site draws open, each at its most
+  // carried length, with the least and most own sequence of the alleles it
+  // holds, shortest first
+  groups?: LengthGroup[]
 }
 
 export interface FoldedNode {

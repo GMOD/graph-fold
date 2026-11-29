@@ -143,9 +143,10 @@ One site of the chr1 window has insertions of 56 lengths from 8.9 to 9.5 kb on
   sequence of its own, a deletion, joins only other deletions of its
   breakpoints, which are the same allele
 - Every clustered branch, and its node, carries
-  `cluster: { members, minLength, maxLength, haplotypes }`, and the branch lists
-  its `alleles`. `minLength` and `maxLength` are the shortest and longest
-  allele's own bp: what it inserts, or what it deletes where it inserts nothing
+  `cluster: { members, minLength, maxLength, haplotypes, groups }`, and the
+  branch lists its `alleles`. `minLength` and `maxLength` are the shortest and
+  longest allele's own bp: what it inserts, or what it deletes where it inserts
+  nothing
 - A walk drawn through a cluster keeps the difference in its `steps`, so its bp
   still reconcile
 - Inversions are not clustered
@@ -161,6 +162,11 @@ One site of the chr1 window has insertions of 56 lengths from 8.9 to 9.5 kb on
   alleles join only where their lengths differ by less than the threshold, the
   most carried leading. A length cluster is no fact of the data and moves with
   the threshold; the band of a closed site does not
+- A closed band's `cluster.groups` lists the nodes the site would draw open,
+  shortest first: each at its most carried length, with the least and most own
+  bp of the alleles it holds, all within the threshold of that length. Opening
+  the site draws a node for each group longer than 0 bp, at its length, and
+  changes no other node
 - foldProblems holds a band's count to the haplotypes of its tracks and its
   cluster, its range to its alleles' extremes, and every allele to the band's
   site

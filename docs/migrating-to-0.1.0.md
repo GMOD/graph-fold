@@ -1,9 +1,9 @@
 # From 0.0.0 to 0.1.0
 
 What changed in `foldGraph`'s result since the 0.0.0 tarball. No option was
-renamed: `threshold`, `cluster`, `clusterTolerance`, `reference`,
-`referenceRevisits` and `inversions` are as they were, and so are `invertedOf`,
-`members`, `cluster` and `alleles`.
+renamed: `threshold`, `cluster`, `reference`, `referenceRevisits` and
+`inversions` are as they were, and so are `invertedOf`, `members`, `cluster` and
+`alleles`.
 
 ## Changed
 
@@ -35,8 +35,8 @@ renamed: `threshold`, `cluster`, `clusterTolerance`, `reference`,
   `variation.foldedAwayBp`
 - On each branch: `tracks`, the ids of the folded tracks that carry it, and
   `anchored`
-- Exports `branchLabel`, `variationLabel`, `bpLabel` and `trackLabel`, and the
-  types `Folded`, `Unfolded` and `FoldedTrackFields`. `FoldResult` and
+- Exports `variationLabel`, `bpLabel`, `trackLabel` and `referenceLabel`, and
+  the types `Folded`, `Unfolded` and `FoldedTrackFields`. `FoldResult` and
   `FoldedTrack` take the caller's node and track types
 
 ## Removed from a consumer
@@ -44,4 +44,4 @@ renamed: `threshold`, `cluster`, `clusterTolerance`, `reference`,
 - The remap of `sourceTrackID` through `walks[i].track`
 - A per-tube table counted from `walks`: read `tracks[].variation`
 - A haplotype total summed from `tracks`: read `haplotypes`
-- Label text for a branch or a tube: call `branchLabel` and `variationLabel`
+- Label text for a tube: call `variationLabel`

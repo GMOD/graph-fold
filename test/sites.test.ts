@@ -1,12 +1,16 @@
 import { describe, expect, test } from 'vitest'
 
 import { foldGraph, foldProblems } from '../src/index.ts'
+import { randomGraph } from './random.ts'
 
 import type {
   EndKind,
   FoldOptions,
   FoldResult,
+  FoldedNode,
+  InputNode,
   InputTrack,
+  SiteRef,
   WalkEnds,
 } from '../src/index.ts'
 
@@ -19,9 +23,72 @@ const nodesOf = (lengths: Record<string, number>) =>
 const branchNodes = (fold: FoldResult) =>
   fold.folded ? fold.nodes.filter(node => node.kind === 'branch') : []
 
+const sameSite = (a: SiteRef | undefined, b: SiteRef) =>
+  a?.leaves === b.leaves && a.rejoins === b.rejoins
+
+const drawn = (node: FoldedNode) => `${node.name} ${node.sequenceLength}`
+
+// Where a fold with a site closed and one with it open disagree on what its
+// groups claim: the open fold draws a branch node at the site per group of a
+// length above 0, at that length, and every other node as the closed fold does
+export function groupProblems(
+  nodes: InputNode[],
+  tracks: InputTrack[],
+  options: FoldOptions,
+) {
+  const closed = foldGraph(nodes, tracks, options)
+  const sites = closed.folded
+    ? closed.nodes.flatMap(node =>
+        node.site !== undefined && node.cluster?.groups !== undefined
+          ? [node.site]
+          : [],
+      )
+    : []
+  return sites.flatMap(site => {
+    const open = foldGraph(nodes, tracks, { ...options, openSites: [site] })
+    const at = (fold: FoldResult) =>
+      fold.folded
+        ? fold.nodes.filter(
+            node => node.kind === 'branch' && sameSite(node.site, site),
+          )
+        : []
+    const away = (fold: FoldResult) =>
+      fold.folded
+        ? fold.nodes
+            .filter(
+              node => !(node.kind === 'branch' && sameSite(node.site, site)),
+            )
+            .map(drawn)
+            .sort()
+        : []
+    const claimed = at(closed)
+      .flatMap(node =>
+        (node.cluster?.groups ?? [{ length: node.sequenceLength }]).map(
+          group => group.length,
+        ),
+      )
+      .filter(length => length > 0)
+      .sort((a, b) => a - b)
+    const opened = at(open)
+      .map(node => node.sequenceLength)
+      .sort((a, b) => a - b)
+    const where = `site ${site.leaves}-${site.rejoins}`
+    return [
+      ...(claimed.join() === opened.join()
+        ? []
+        : [
+            `${where} claims ${claimed.join()} and draws ${opened.join()} open`,
+          ]),
+      ...(away(closed).join() === away(open).join()
+        ? []
+        : [`${where} opened changes another node`]),
+    ]
+  })
+}
+
 // chr7:102,503,825: one site whose alleles carry 206 to 216 kb, which a
 // fold with the site open draws as four nodes
-const arms = {
+const lengths = {
   a: 5000,
   b: 5000,
   c: 5000,
@@ -52,7 +119,7 @@ const fourGroups: InputTrack[] = [
   })),
 ]
 const fold = (tracks: InputTrack[], options: FoldOptions = {}) =>
-  foldGraph(nodesOf(arms), tracks, {
+  foldGraph(nodesOf(lengths), tracks, {
     threshold: 500,
     cluster: true,
     ...options,
@@ -71,9 +138,15 @@ describe('a site folded by its breakpoints', () => {
       minLength: 1000,
       maxLength: 4000,
       haplotypes: 7,
+      groups: [
+        { length: 1000, minLength: 1000, maxLength: 1010 },
+        { length: 2000, minLength: 2000, maxLength: 2020 },
+        { length: 3000, minLength: 3000, maxLength: 3000 },
+        { length: 4000, minLength: 4000, maxLength: 4000 },
+      ],
     })
     expect(band!.site).toEqual({ leaves: 5000, rejoins: 5000 })
-    expect(foldProblems(nodesOf(arms), fourGroups, bySite)).toEqual([])
+    expect(foldProblems(nodesOf(lengths), fourGroups, bySite)).toEqual([])
   })
 
   test('draws every walk on the reference where its own fold does', () => {
@@ -139,7 +212,7 @@ describe('a site folded by its breakpoints', () => {
     const bySite = fold(tracks)
     const band = bySite.branches.find(b => b.cluster !== undefined)!
     expect(band.haplotypes).toBe(7)
-    expect(foldProblems(nodesOf(arms), tracks, bySite)).toEqual([])
+    expect(foldProblems(nodesOf(lengths), tracks, bySite)).toEqual([])
     const summed = bySite.folded
       ? {
           ...bySite,
@@ -156,7 +229,7 @@ describe('a site folded by its breakpoints', () => {
           ),
         }
       : bySite
-    expect(foldProblems(nodesOf(arms), tracks, summed)).toEqual([
+    expect(foldProblems(nodesOf(lengths), tracks, summed)).toEqual([
       'insertion at 5000 counts 8 haplotypes and its tracks hold 7',
     ])
     expect(fold(tracks, { referenceRevisits: 1 }).folded).toBe(false)
@@ -174,10 +247,62 @@ describe('a site folded by its breakpoints', () => {
           ),
         }
       : bySite
-    expect(foldProblems(nodesOf(arms), fourGroups, widened)).toEqual([
+    expect(foldProblems(nodesOf(lengths), fourGroups, widened)).toEqual([
       'the branch at 5000-5000 spans 1000-4001 bp and its alleles 1000-4000 bp',
     ])
   })
+})
+
+describe("a closed site's groups", () => {
+  const nodes = nodesOf({
+    a: 5000,
+    b: 5000,
+    p: 1000,
+    q: 1400,
+    r: 1800,
+    s: 2200,
+  })
+  const carriers = [
+    ...Array.from({ length: 10 }, () => 'p'),
+    'q',
+    'r',
+    ...Array.from({ length: 5 }, () => 's'),
+  ]
+  const tracks: InputTrack[] = [
+    { name: 'ref', sequence: ['a', 'b'] },
+    ...carriers.map((own, i) => ({
+      name: `h${i}#1#chr`,
+      haplotype: `h${i}#1`,
+      sequence: ['a', own, 'b'],
+    })),
+  ]
+
+  test('join each length to the most carried one within the threshold, not to its neighbour', () => {
+    const [band] = branchNodes(
+      foldGraph(nodes, tracks, { threshold: 500, cluster: true }),
+    )
+    expect(band?.cluster?.groups).toEqual([
+      { length: 1000, minLength: 1000, maxLength: 1400 },
+      { length: 2200, minLength: 1800, maxLength: 2200 },
+    ])
+    expect(
+      groupProblems(nodes, tracks, { threshold: 500, cluster: true }),
+    ).toEqual([])
+  })
+
+  test('are the nodes the site draws open, on 3,000 seeded random graphs', () => {
+    let checked = 0
+    for (let seed = 1; seed <= 3000; seed++) {
+      const { nodes: random, tracks: walks, options } = randomGraph(seed)
+      const closed = { ...options, cluster: true, inversions: 'walk' as const }
+      const folded = foldGraph(random, walks, closed)
+      checked += folded.folded
+        ? folded.nodes.filter(node => node.cluster?.groups !== undefined).length
+        : 0
+      expect([seed, groupProblems(random, walks, closed)]).toEqual([seed, []])
+    }
+    expect(checked).toBeGreaterThan(100)
+  }, 120_000)
 })
 
 describe('a site past the window', () => {
