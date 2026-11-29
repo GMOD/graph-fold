@@ -1,3 +1,21 @@
+## [2.0.0](https://github.com/GMOD/graph-fold/compare/v1.3.0...v2.0.0) (2026-11-29)
+
+### Bug Fixes
+
+- **BREAKING** Clustering joins only alleles of identical breakpoints whose lengths differ by less than the fold threshold, so every walk is drawn leaving and rejoining the reference where it does; a piece's own bp past its first and last reference steps, at any end the fold draws no open branch for, are its walk's outerBp, in no node's members and no folded-away amount, and foldProblems holds outerBp to them; and the fold writes no sentence and no length for a branch, so branchLabel, Branch.description, Branch.length and clusterTolerance are gone ([16bd317](https://github.com/GMOD/graph-fold/commit/16bd317acd7317de9928b448a75915100a920d43))
+- **BREAKING** A branch node states the reference its carriers replace, and a short run is dropped only where both its ends were read ([6068a6a](https://github.com/GMOD/graph-fold/commit/6068a6a266a7fc18de2543ac78024ccd6ca95109))
+- **BREAKING** A branch leaves and rejoins the reference where its walks do, however few bp it replaces, and an open branch states the reference it replaces to its far end however little; a run at the edge of a read whose walk goes on along the reference is kept, as the read cannot tell how far it goes; a departure's own bp short of what its piece holds is a problem foldProblems finds, not a silent max; foldProblems finds a step of a track that no walk has a base on both sides of; a site's arms are its sorted lengths joined while the gap is under the threshold, so no two overlap; the docs say a branch node does not compare its haplotypes' sequence ([3742beb](https://github.com/GMOD/graph-fold/commit/3742beb7c17ff3b874150e2e45dfa1a93dfbe64e))
+- A node that runs on past the read is walked on its carrier's strand, so carriers that walk it reversed join the reference at the same end as the rest, one link for all of them, not one at each end ([7c43875](https://github.com/GMOD/graph-fold/commit/7c43875ae23a128d7cc0a2223166b38b3ac3838a))
+
+### Features
+
+- **BREAKING** A branch names its site, where its walks leave and rejoin the reference, and clusterBy 'breakpoints' folds every allele of a site that carries sequence into one band with its arms ([a1a1698](https://github.com/GMOD/graph-fold/commit/a1a1698de0d81e74550f79d0e718e4b700b4277e))
+- **BREAKING** With cluster on, every allele of a site that carries sequence of its own is one band, at any length, and clusterBy and a site's arms are gone; openSites, a list or 'all', draws a site open, its alleles joined only where their lengths differ by less than the threshold ([5eb5840](https://github.com/GMOD/graph-fold/commit/5eb584027d94eaac83f076fad717185d756e6b3a))
+
+### Other Changes
+
+- A closed band's cluster.groups lists the nodes its site draws open: each at its most carried length, with its alleles' least and most own bp, shortest first; a check on 3,000 random graphs holds that opening the site draws a node per group above 0 bp at its length and changes no other node; the migration note names no clusterTolerance or branchLabel ([17c61b6](https://github.com/GMOD/graph-fold/commit/17c61b64d7635691aa2c6dc658335e3aac68816f))
+
 ## [1.3.0](https://github.com/GMOD/graph-fold/compare/v1.2.0...v1.3.0) (2026-11-26)
 
 ### Bug Fixes
