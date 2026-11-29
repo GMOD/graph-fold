@@ -177,7 +177,43 @@ describe('a walk that leaves the reference outside the window', () => {
       [10_000, 12_000, 9000],
       [12_000, 14_000, 15_000],
     ])
-    expect(sequences).toEqual(['a~b c~d', '-a~b', '-c~d open:c:left:600:9000'])
+    expect(sequences).toEqual(['a~b c~d', '-a~b', '-c~d -open:c:left:600:9000'])
+  })
+
+  test('an open end walked on both strands is one node its carriers enter by one link', () => {
+    const { labels, sequences } = foldEnds([
+      {
+        sequence: 'a b',
+        before: { kind: 'beyond', pos: 8000, ownBp: 600 },
+      },
+      {
+        sequence: '-b -a',
+        after: { kind: 'beyond', pos: 8000, reversed: true, ownBp: 600 },
+      },
+    ])
+    const flip = (step: string) =>
+      step.startsWith('-') ? step.slice(1) : `-${step}`
+    const links = new Set(
+      sequences.slice(1).flatMap(sequence => {
+        const steps = sequence.split(' ')
+        return steps.slice(1).flatMap((to, i) => {
+          const from = steps[i]!
+          const forward = `${from} ${to}`
+          const backward = `${flip(to)} ${flip(from)}`
+          return from.includes('open:') || to.includes('open:')
+            ? [forward < backward ? forward : backward]
+            : []
+        })
+      }),
+    )
+    expect([
+      labels.filter(label => label.endsWith(' open')),
+      sequences.slice(1),
+    ]).toEqual([
+      ['other (+600 -2000) x2 open'],
+      ['open:a:left:600:8000 a~b', '-a~b -open:a:left:600:8000'],
+    ])
+    expect([...links]).toHaveLength(1)
   })
 
   test('a far step against the walk, or on the wrong side, draws and says nothing', () => {

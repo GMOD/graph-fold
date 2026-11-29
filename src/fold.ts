@@ -834,11 +834,16 @@ export function foldWindow<T extends WalkFields>(
     const openVisit = (
       open: OpenEnd,
       node: string,
+      reversed: boolean,
       from: number,
       to: number,
       bp: number,
     ) => {
-      const visit = ownVisit(node, foldedNodes.get(node)!.sequenceLength, false)
+      const visit = ownVisit(
+        node,
+        foldedNodes.get(node)!.sequenceLength,
+        reversed,
+      )
       absorb(visit, from, to, bp)
       visit.clipped = Math.max(0, open.own - bp)
       visits.push(visit)
@@ -918,7 +923,7 @@ export function foldWindow<T extends WalkFields>(
             undefined,
           )
         } else if (leadOpen !== undefined && leadNode !== undefined) {
-          openVisit(leadOpen, leadNode, 0, first.at, first.bp)
+          openVisit(leadOpen, leadNode, run.reversed, 0, first.at, first.bp)
         }
       } else {
         const reached = before.reversed ? before.start : before.end
@@ -1100,6 +1105,7 @@ export function foldWindow<T extends WalkFields>(
           openVisit(
             tailOpen,
             tailNode,
+            run.reversed,
             endStep(last),
             walk.steps,
             walk.bp - endBp(last),
