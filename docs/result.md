@@ -13,6 +13,20 @@
 - `fold.nodes` and `fold.tracks` are `layoutTubeMap` input whether the window
   folded or not
 - Reads are not folded. Lay a folded window out without its reads
+- The reference is the first track
+- The package reads node lengths, never a base, and has no dependencies
+
+## Options
+
+| Option              | Default | Effect                                                                                                               |
+| ------------------- | ------- | -------------------------------------------------------------------------------------------------------------------- |
+| `threshold`         | 50      | Smallest difference, in bp, kept as a branch; 1 or more                                                              |
+| `cluster`           | false   | Draw every allele of one site that carries sequence as one branch, see [Sites](folding.md#sites)                     |
+| `openSites`         | none    | Sites `{ leaves, rejoins }`, or `'all'`, whose alleles join only where their lengths differ by less than `threshold` |
+| `reference`         | 0       | Index of the reference track                                                                                         |
+| `referenceRevisits` | none    | Nodes the reference passes twice in the whole graph; above 0 it won't fold, see [the gate](folding.md#the-gate)      |
+| `inversions`        | 'walk'  | How an inversion is drawn, see [Inversions](folding.md#inversions)                                                   |
+| `ends`              | none    | What lies past each walk's ends, see [Open ends](runs.md#open-ends)                                                  |
 
 ## Result
 
