@@ -1,12 +1,29 @@
 {
   "$schema": "./node_modules/oxfmt/configuration_schema.json",
   "semi": false,
-  "trailingComma": "all",
   "singleQuote": true,
+  "trailingComma": "all",
   "arrowParens": "avoid",
   "proseWrap": "always",
   "printWidth": 80,
   "sortPackageJson": false,
+  "sortImports": {
+    "ignoreCase": false,
+    "groups": [
+      "builtin",
+      ["external", "internal"],
+      ["parent", "sibling", "index"],
+      "type"
+    ]
+  },
+  "overrides": [
+    {
+      "files": ["scripts/**", "*.mjs"],
+      "options": {
+        "sortImports": false
+      }
+    }
+  ],
   "ignorePatterns": [
     "pnpm-lock.yaml",
     "coverage",
@@ -14,17 +31,5 @@
     ".claude",
     "test/fixtures",
     "data"
-  ],
-  "sortImports": {
-    "groups": [
-      ["side_effect", "side_effect_style"],
-      "value-builtin",
-      "value-external",
-      ["value-parent", "value-sibling", "value-index"],
-      "type",
-      "unknown"
-    ],
-    "newlinesBetween": true,
-    "ignoreCase": false
-  }
+  ]
 }
