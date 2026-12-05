@@ -51,17 +51,17 @@
   `{ name, sequenceLength, kind, refStart, refEnd, cluster, invertedOf, replaces, site, lengthOnly }`,
   `kind` being `reference` for a backbone node and `branch` for any other.
   `lengthOnly` is on an input node marked so, which comes back as itself, under
-  its own name and length, and is never in a `cluster`. `replaces` is on a
-  branch node whose every carrier leaves the reference at the same base and
-  rejoins it at the same base: `{ refStart, refEnd }`, the reference between,
-  empty where they rejoin where they left, and for a branch past the window its
-  breakpoint to its far end. It is there however little reference that is, below
-  the threshold too, and absent where carriers differ. `site`, on a branch node:
-  `{ leaves, rejoins }`, where on the reference its carriers leave it and rejoin
-  it. A branch node groups haplotypes by those two places and by the length of
-  their own sequence between; that sequence is not compared, so haplotypes in
-  one node can differ inside it by more than the threshold, see
-  [Limits](limits.md)
+  its own name and length, wherever the fold keeps its stretch, and is never in
+  a `cluster`. `replaces` is on a branch node whose every carrier leaves the
+  reference at the same base and rejoins it at the same base:
+  `{ refStart, refEnd }`, the reference between, empty where they rejoin where
+  they left, and for a branch past the window its breakpoint to its far end. It
+  is there however little reference that is, below the threshold too, and absent
+  where carriers differ. `site`, on a branch node: `{ leaves, rejoins }`, where
+  on the reference its carriers leave it and rejoin it. A branch node groups
+  haplotypes by those two places and by the length of their own sequence
+  between; that sequence is not compared, so haplotypes in one node can differ
+  inside it by more than the threshold, see [Limits](limits.md)
 - `tracks`: the reference first, then one per distinct folded walk. Each is its
   first input walk's own fields, `sourceTrackID` among them, with these set:
   - `id`: its index in `tracks`

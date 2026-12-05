@@ -384,21 +384,18 @@ export function foldWindow<T extends WalkFields>(
           const left = Math.min(lastRef(before), firstRef(anchor)) + 1
           const right = Math.max(lastRef(before), firstRef(anchor))
           const deleted = refBp(left, right)
-          const lengthOnly = walk.lengthOnly(endStep(before), anchor.at)
-          if (
-            inserted >= threshold ||
-            deleted >= threshold ||
-            lengthOnly.length > 0
-          ) {
+          if (inserted >= threshold || deleted >= threshold) {
             detours.push({
               pair,
               rejoins: right,
               left,
               right,
-              inserted:
-                inserted >= threshold || lengthOnly.length > 0 ? inserted : 0,
+              inserted: inserted >= threshold ? inserted : 0,
               held: { from: endStep(before), to: anchor.at },
-              lengthOnly,
+              lengthOnly:
+                inserted >= threshold
+                  ? walk.lengthOnly(endStep(before), anchor.at)
+                  : [],
             })
           }
         }
@@ -738,7 +735,10 @@ export function foldWindow<T extends WalkFields>(
       fallback: Visit | undefined,
     ) => {
       const lengthOnly = walk.lengthOnly(from, to)
-      if (lengthOnly.length > 0) {
+      if (
+        lengthOnly.length > 0 &&
+        (bp >= threshold || fallback === undefined)
+      ) {
         const own = lengthOnlyVisits(lengthOnly, from, to, bp)
         visits.push(...own)
         lengthOnlyBranch(own, {

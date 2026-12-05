@@ -298,31 +298,41 @@ describe('a length-only node, a stretch whose length the caller knows and whose 
     ])
   })
 
-  test('under the threshold is kept, and not merged into the reference', () => {
+  test('under the threshold folds into the reference, as loaded sequence of its length would', () => {
     const result = foldMarked(
       { r1: 100, r2: 100, p: 5 },
       ['p'],
       ['r1 r2', 'r1 p r2'],
       { threshold: 1000 },
     )
-    expect(sequences(result)).toEqual(['r1 r2', 'r1 p r2'])
-    expect(result.walks[1]).toMatchObject({
-      originalBp: 205,
-      foldedBp: 205,
-      insertedBp: 0,
-    })
+    expect(sequences(result)).toEqual(['r1~r2', 'r1~r2'])
+    expect(result.members['r1~r2']).toEqual(['r1', 'r2', 'p'])
+    expect(result.walks[1]).toMatchObject({ foldedBp: 200, insertedBp: 5 })
   })
 
-  test('in place of reference keeps the walk off the reference it replaces', () => {
+  test('under the threshold in place of a kept deletion folds into the reference beside it', () => {
     const result = foldMarked(
-      { r1: 100, r2: 20, r3: 100, p: 5 },
+      { r1: 100, r2: 2000, r3: 100, p: 5 },
+      ['p'],
+      ['r1 r2 r3', 'r1 p r3'],
+      { threshold: 1000 },
+    )
+    expect(sequences(result)).toEqual(['r1 r2 r3', 'r1 r3'])
+    expect(result.branches).toMatchObject([
+      { kind: 'deletion', deletedBp: 2000, from: 'r1', to: 'r3' },
+    ])
+  })
+
+  test('at or over the threshold in place of reference keeps the walk off the reference it replaces', () => {
+    const result = foldMarked(
+      { r1: 100, r2: 20, r3: 100, p: 5000 },
       ['p'],
       ['r1 r2 r3', 'r1 p r3'],
       { threshold: 1000 },
     )
     expect(sequences(result)).toEqual(['r1 r2 r3', 'r1 p r3'])
     expect(result.branches).toMatchObject([
-      { kind: 'other', insertedBp: 5, deletedBp: 20, from: 'r1', to: 'r3' },
+      { kind: 'other', insertedBp: 5000, deletedBp: 20, from: 'r1', to: 'r3' },
     ])
   })
 
@@ -354,7 +364,7 @@ describe('a length-only node, a stretch whose length the caller knows and whose 
 
   test('before the first reference step, between runs and on a walk with no reference step, is itself', () => {
     const result = foldMarked(
-      { r1: 100, r2: 100, r3: 100, p: 20, q: 30, s: 40 },
+      { r1: 100, r2: 100, r3: 100, p: 20, q: 3000, s: 40 },
       ['p', 'q', 's'],
       ['r1 r2 r3', 'p r1 r2', 'r3 q -r1', 's'],
       { threshold: 1000 },
@@ -1747,7 +1757,7 @@ describe('foldProblems on 3,000 seeded random graphs', () => {
     120_000,
   )
 
-  test('finds nothing where some nodes off the reference are length only, and draws each one walked as itself, in no cluster, holding no other', () => {
+  test('finds nothing where some nodes off the reference are length only, and draws each one walked as itself, in no cluster, or folds it into the reference', () => {
     for (let seed = 1; seed <= 3000; seed++) {
       const graph = randomGraph(seed, true)
       const nodes = graph.nodes.map((node, i) =>
@@ -1796,17 +1806,27 @@ describe('foldProblems on 3,000 seeded random graphs', () => {
       if (result.folded) {
         const drawn = new Map(result.nodes.map(node => [node.name, node]))
         for (const { name, sequenceLength } of lengthOnly) {
-          expect([seed, drawn.get(name)]).toEqual([
-            seed,
-            expect.objectContaining({ sequenceLength, lengthOnly: true }),
-          ])
-          expect([seed, drawn.get(name)?.cluster]).toEqual([seed, undefined])
+          const holders = Object.entries(result.members).flatMap(
+            ([holder, held]) => (held.includes(name) ? [holder] : []),
+          )
+          const itself = drawn.get(name)
+          expect([seed, itself?.cluster]).toEqual([seed, undefined])
           expect([
             seed,
-            Object.entries(result.members).flatMap(([holder, held]) =>
-              held.includes(name) ? [holder] : [],
+            itself === undefined
+              ? undefined
+              : [itself.sequenceLength, itself.lengthOnly],
+            holders.filter(
+              holder =>
+                holder !== name &&
+                drawn.get(holder)?.kind !== 'reference' &&
+                drawn.get(holder)?.invertedOf === undefined,
             ),
-          ]).toEqual([seed, [name]])
+          ]).toEqual([
+            seed,
+            itself === undefined ? undefined : [sequenceLength, true],
+            [],
+          ])
         }
       }
     }

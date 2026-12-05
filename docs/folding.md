@@ -58,12 +58,17 @@ walk unread and stand one node in for each, with the stretch's length. Mark such
 a node `lengthOnly: true`. Its sequence is unknown, so the fold cannot say it
 matches any other walk's allele, and it keeps the stretch to its own walk:
 
-- It comes back as itself, its name and its length, with `lengthOnly: true`,
-  never merged into the reference, into another walk's allele of its length at
-  its site, or into a cluster, whatever the threshold
+- Where the fold keeps the stretch, as it would keep loaded sequence of its
+  length there, it comes back as itself, its name and its length, with
+  `lengthOnly: true`, never merged into another walk's allele of its length at
+  its site or into a cluster
 - Its walk leaves the reference where it does and rejoins it where it does, and
   the branch that reports it lists it alone in `nodes`, with one walk's
   haplotypes
+- Where loaded sequence of its length would fold into the reference, under the
+  threshold between two reference steps, so does the stretch. A window of a
+  repeat array can hold thousands of short stretches not read, and kept, each
+  would be a box of its own
 - Loaded steps between the same two reference steps count as sequence the walk
   inserts into the first length-only node there, in its `members`
 - Past a walk's first or last reference step, where `ends` are given, the fold

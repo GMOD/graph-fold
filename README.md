@@ -36,7 +36,8 @@ if (fold.folded) {
 - `nodes` and `tracks` are what `layoutTubeMap` takes, the reference track
   first, and `fold.nodes` and `fold.tracks` go straight back into it
 - A node marked `lengthOnly: true`, a stretch whose sequence the caller did not
-  read, comes back as itself on its own walk, never merged, see
+  read, comes back as itself on its own walk wherever the fold keeps it, never
+  merged with another walk's, see
   [Length-only nodes](docs/folding.md#length-only-nodes)
 - `tables` is the cut's tables from
   [@gmod/gfa-tabix](https://github.com/GMOD/gfa-tabix-js)
