@@ -1,3 +1,9 @@
+## [2.2.0](https://github.com/GMOD/graph-fold/compare/v2.1.1...v2.2.0) (2026-12-05)
+
+### Features
+
+- Between two reference steps a fold judges the loaded steps and the length-only stretches apart, where one stretch not read made the whole detour that stretch: the loaded steps fold as an allele of their own length, which merges with other walks that carry it, and a stretch at or over the threshold sits beside it in walk order, so r1, 5 kb loaded and 2 bp not read, r2, at 1 kb draws the 5 kb allele where it drew a 2 bp length-only box. Short stretches between the same two reference steps join into one length-only node, first~last, where together they reach the threshold; those that stay under it fold away, and each walk states their bp as lengthOnlyBp, its track the spread as variation.lengthOnlyBp, and a walk that folds some away never shares a track with one that folds none. A walk with no reference step draws its loaded steps beside its length-only nodes, and where ends are given an end that holds a length-only node draws it, its loaded bp there being outerBp, where it drew nothing. At the LPA KIV-2 window at 1 kb the fold draws 447 nodes, 420 of them length only, on 312 tracks, and states 291 walks folding away 20,556 bp not read ([479d876](https://github.com/GMOD/graph-fold/commit/479d8761c8bf178cf6b7cbec22041be7fac05401))
+
 ## [2.1.1](https://github.com/GMOD/graph-fold/compare/v2.1.0...v2.1.1) (2026-12-05)
 
 ### Bug Fixes
