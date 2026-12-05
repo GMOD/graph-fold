@@ -42,15 +42,15 @@
     "postversion": "git push --follow-tags"
   },
   "devDependencies": {
-    "@gmod/gfa-tabix": "^10.1.0",
-    "@jbrowse/tubemap-core": "^2.2.0",
+    "@gmod/gfa-tabix": "^10.2.0",
+    "@jbrowse/tubemap-core": "^4.0.0",
     "@types/node": "^26.6.11",
     "git-cliff": "^2.14.2",
     "oxfmt": "^0.81.0",
-    "oxlint": "^1.95.0",
+    "oxlint": "^1.96.0",
     "oxlint-tsgolint": "7.0.2009",
     "rimraf": "^6.1.4",
-    "tsrs": "7.1.0-beta.tsrs5",
+    "tsrs": "7.1.0-beta.tsrs7",
     "typescript": "^7.0.2",
     "vitest": "^5.1.2"
   },
