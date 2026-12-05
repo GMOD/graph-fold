@@ -1,3 +1,16 @@
+## [2.1.0](https://github.com/GMOD/graph-fold/compare/v2.0.0...v2.1.0) (2026-12-05)
+
+### Features
+
+- A node marked lengthOnly, a stretch whose length the caller knows and whose sequence it did not read, comes back as itself, its name, its length and lengthOnly true, on its own walk's track, where it folded as the loaded allele of its length at its site: it is never merged into the reference at any threshold, into another walk's allele or into a cluster, the branch that reports it lists it alone, loaded steps beside it between the same two reference steps count as sequence inserted into it, and an end that holds one draws no open branch. A check on 3,000 random graphs with some nodes marked holds that each is drawn as itself, in no cluster, holding no other ([c7ea837](https://github.com/GMOD/graph-fold/commit/c7ea837a42e79fd42e6807cd1c61d25a53d9bb58))
+
+### Other Changes
+
+- Dev dependencies are at their latest releases past the three-day quarantine: oxlint 1.95.0, oxfmt 0.80.0, oxlint-tsgolint 7.0.2009, tsrs 7.1.0-beta.tsrs5, vitest 5.1.2, @types/node 26.6.11 and @gmod/gfa-tabix 10.1.0 ([3d81473](https://github.com/GMOD/graph-fold/commit/3d81473ae508aa3bd8f14c3771effa09742640fa))
+- Simplify the README: intro prose in place of In/Out bullets, and the options table moved to docs/result.md ([3cab1e5](https://github.com/GMOD/graph-fold/commit/3cab1e59649079fa35f78c4b38998a97684e6d45))
+- Format with the oxfmt config the GMOD graph repos share: oxfmt 0.81.0, prose wrapped at 80, imports sorted with scripts left as written ([309519a](https://github.com/GMOD/graph-fold/commit/309519afd5e8e6bc47bcf181d5b98eda283c5d3d))
+- Update dependencies to their latest versions ([1656264](https://github.com/GMOD/graph-fold/commit/16562649e0c926cf8029b60953cffbcbefbc0f32))
+
 ## [2.0.0](https://github.com/GMOD/graph-fold/compare/v1.3.0...v2.0.0) (2026-11-29)
 
 ### Bug Fixes
