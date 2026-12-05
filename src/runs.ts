@@ -161,6 +161,7 @@ function runsWindow<T extends WalkFields>(
       steps: step,
       bp,
       hold: namesBetween(names, held),
+      lengthOnly: () => [],
     }
     return walk
   })

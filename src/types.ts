@@ -2,6 +2,7 @@ export interface InputNode {
   name: string
   sequenceLength?: number
   seq?: string
+  lengthOnly?: boolean
 }
 
 export interface WalkFields {
@@ -109,6 +110,7 @@ export interface FoldedNode {
   invertedOf?: string
   replaces?: { refStart: number; refEnd: number }
   site?: SiteRef
+  lengthOnly?: boolean
 }
 
 export interface BpSpread {

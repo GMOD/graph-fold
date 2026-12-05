@@ -30,9 +30,18 @@ import type {
 
 type BranchDraft = Omit<Branch, 'tracks' | 'anchored' | 'haplotypes'>
 
+interface LengthOnlyStep {
+  at: number
+  name: string
+  reversed: boolean
+  length: number
+}
+
 interface Detour extends Allele {
   pair: number
   rejoins: number
+  held: { from: number; to: number }
+  lengthOnly: LengthOnlyStep[]
 }
 
 export interface CoreWalk {
@@ -44,6 +53,7 @@ export interface CoreWalk {
   steps: number
   bp: number
   hold: (from: number, to: number) => Iterable<string>
+  lengthOnly: (from: number, to: number) => LengthOnlyStep[]
 }
 
 interface ChainedRun {
@@ -115,6 +125,14 @@ function stepText(name: string, reversed: boolean) {
 
 function lengthOfNode({ sequenceLength, seq }: InputNode) {
   return sequenceLength ?? seq?.length ?? 0
+}
+
+function kindOf(insertedBp: number, deletedBp: number) {
+  return insertedBp > 0 && deletedBp > 0
+    ? 'other'
+    : insertedBp > 0
+      ? 'insertion'
+      : 'deletion'
 }
 
 function trackName(track: WalkFields, index: number) {
@@ -366,13 +384,21 @@ export function foldWindow<T extends WalkFields>(
           const left = Math.min(lastRef(before), firstRef(anchor)) + 1
           const right = Math.max(lastRef(before), firstRef(anchor))
           const deleted = refBp(left, right)
-          if (inserted >= threshold || deleted >= threshold) {
+          const lengthOnly = walk.lengthOnly(endStep(before), anchor.at)
+          if (
+            inserted >= threshold ||
+            deleted >= threshold ||
+            lengthOnly.length > 0
+          ) {
             detours.push({
               pair,
               rejoins: right,
               left,
               right,
-              inserted: inserted >= threshold ? inserted : 0,
+              inserted:
+                inserted >= threshold || lengthOnly.length > 0 ? inserted : 0,
+              held: { from: endStep(before), to: anchor.at },
+              lengthOnly,
             })
           }
         }
@@ -382,6 +408,7 @@ export function foldWindow<T extends WalkFields>(
     })
     const firstRun = runs[0]
     const lastRun = runs.at(-1)
+    const lastAnchor = lastRun?.anchors.at(-1)
     const kinds = [
       ends === undefined ? undefined : endKind(ends.before, walk.row),
       ends === undefined ? undefined : endKind(ends.after, walk.row),
@@ -394,10 +421,13 @@ export function foldWindow<T extends WalkFields>(
       read: kinds.map(kind => kind !== undefined),
       nowhere: kinds.map(kind => kind === 'nowhere'),
       opens: [
-        firstRun === undefined
+        firstRun === undefined ||
+        walk.lengthOnly(0, firstRun.anchors[0]?.at ?? 0).length > 0
           ? undefined
           : openEnd(walk.row, true, firstRun, firstRun.anchors[0]!.bp),
-        lastRun === undefined
+        lastRun === undefined ||
+        lastAnchor === undefined ||
+        walk.lengthOnly(endStep(lastAnchor), walk.steps).length > 0
           ? undefined
           : openEnd(
               walk.row,
@@ -416,8 +446,10 @@ export function foldWindow<T extends WalkFields>(
   }
   for (const { runs, index, opens } of walks) {
     for (const { detours } of runs) {
-      for (const { left, right, inserted } of detours) {
-        tallySite({ left, right, inserted }, index)
+      for (const { left, right, inserted, lengthOnly } of detours) {
+        if (lengthOnly.length === 0) {
+          tallySite({ left, right, inserted }, index)
+        }
       }
     }
     for (const open of opens) {
@@ -443,11 +475,15 @@ export function foldWindow<T extends WalkFields>(
     run.reversed ? [...items].reverse() : items
 
   const drawnDetours = (run: ChainedRun) =>
-    run.detours.map(detour => ({
-      ...detour,
-      ...leaderOf.get(alleleKey(detour)),
-      pair: detour.pair,
-    }))
+    run.detours.map(detour =>
+      detour.lengthOnly.length > 0
+        ? detour
+        : {
+            ...detour,
+            ...leaderOf.get(alleleKey(detour)),
+            pair: detour.pair,
+          },
+    )
 
   const drawn = walks.map(walk => ({
     ...walk,
@@ -526,7 +562,12 @@ export function foldWindow<T extends WalkFields>(
       unlike.add(name)
     }
   }
-  const branchNode = (name: string, length: number, at?: Allele) => {
+  const branchNode = (
+    name: string,
+    length: number,
+    at?: Allele,
+    lengthOnly = false,
+  ) => {
     if (!foldedNodes.has(name)) {
       foldedNodes.set(name, {
         name,
@@ -539,6 +580,7 @@ export function foldWindow<T extends WalkFields>(
               refEnd: refPos(at.right),
               site: siteOf(at),
             }),
+        ...(lengthOnly ? { lengthOnly } : {}),
       })
       members.set(name, new Set())
     }
@@ -604,6 +646,10 @@ export function foldWindow<T extends WalkFields>(
         detour: detours[k],
       }))
   }
+  const segmentNamed = (side: 'from' | 'to', segment: number | undefined) => {
+    const name = segment === undefined ? undefined : segments[segment]?.name
+    return name === undefined ? {} : { [side]: name }
+  }
   const segmentsIn = (from: number, to: number) =>
     from < to
       ? segments
@@ -647,6 +693,42 @@ export function foldWindow<T extends WalkFields>(
       }
       return visit
     }
+    const lengthOnlyVisits = (
+      steps: LengthOnlyStep[],
+      from: number,
+      to: number,
+      bp: number,
+      at?: Allele,
+    ) => {
+      const own = steps.map(step => {
+        const node = branchNode(step.name, step.length, at, true)
+        if (at !== undefined) {
+          replaces(node, refPos(at.left), refPos(at.right))
+        }
+        const visit = ownVisit(node, step.length, step.reversed)
+        absorb(visit, step.at, step.at + 1, step.length)
+        return visit
+      })
+      const ownBp = steps.reduce((sum, step) => sum + step.length, 0)
+      const loaded = [...steps, undefined].map((step, k) => ({
+        from: k === 0 ? from : (steps[k - 1]?.at ?? from) + 1,
+        to: step?.at ?? to,
+      }))
+      const [first] = own
+      if (first !== undefined) {
+        loaded.forEach((range, k) => {
+          absorb(first, range.from, range.to, k === 0 ? bp - ownBp : 0)
+        })
+      }
+      return own
+    }
+    const lengthOnlyBranch = (
+      visited: Visit[],
+      draft: Omit<BranchDraft, 'nodes'>,
+    ) => {
+      const nodes = visited.map(visit => visit.node)
+      carry(`length-only:${nodes.join()}`, walk, () => ({ ...draft, nodes }))
+    }
     const stretch = (
       label: string,
       from: number,
@@ -655,7 +737,18 @@ export function foldWindow<T extends WalkFields>(
       boundary: number,
       fallback: Visit | undefined,
     ) => {
-      if (bp >= threshold || (fallback === undefined && bp > 0)) {
+      const lengthOnly = walk.lengthOnly(from, to)
+      if (lengthOnly.length > 0) {
+        const own = lengthOnlyVisits(lengthOnly, from, to, bp)
+        visits.push(...own)
+        lengthOnlyBranch(own, {
+          kind: 'other',
+          insertedBp: bp,
+          deletedBp: 0,
+          refStart: refPos(boundary),
+          refEnd: refPos(boundary),
+        })
+      } else if (bp >= threshold || (fallback === undefined && bp > 0)) {
         const node = branchNode(`${label}:${bp}`, bp)
         const visit = ownVisit(node, bp, false)
         absorb(visit, from, to, bp)
@@ -726,12 +819,7 @@ export function foldWindow<T extends WalkFields>(
         listed.nodes.push(node)
       }
       carry(key, walk, () => ({
-        kind:
-          drawnSite.inserted > 0 && deletedBp > 0
-            ? 'other'
-            : drawnSite.inserted > 0
-              ? 'insertion'
-              : 'deletion',
+        kind: kindOf(drawnSite.inserted, deletedBp),
         insertedBp: drawnSite.inserted,
         deletedBp,
         refStart: refPos(drawnSite.left),
@@ -786,15 +874,9 @@ export function foldWindow<T extends WalkFields>(
       const span = open.outsideLeft
         ? { refStart: refPos(0), refEnd: at }
         : { refStart: at, refEnd: refPos(refNames.length) }
-      const kind =
-        inserted > 0 && deletedBp > 0
-          ? 'other'
-          : inserted > 0
-            ? 'insertion'
-            : 'deletion'
       if (open.emitted) {
         carry(key, walk, () => ({
-          kind,
+          kind: kindOf(inserted, deletedBp),
           insertedBp: inserted,
           deletedBp,
           ...(deletedBp > 0 ? span : { refStart: at, refEnd: at }),
@@ -985,6 +1067,7 @@ export function foldWindow<T extends WalkFields>(
       const bySegment = new Map<number, Visit>()
       const byPair = new Map<number, Visit>()
       const elements: Visit[] = []
+      const lengthOnlyAt = new Map<number, Visit[]>()
       for (const { from, to, detour } of pieces) {
         for (const s of segmentsIn(from, to)) {
           const segment = segments[s]!
@@ -1003,7 +1086,17 @@ export function foldWindow<T extends WalkFields>(
           bySegment.set(s, visit)
           elements.push(visit)
         }
-        if (detour !== undefined && detour.inserted > 0) {
+        if (detour !== undefined && detour.lengthOnly.length > 0) {
+          const own = lengthOnlyVisits(
+            detour.lengthOnly,
+            detour.held.from,
+            detour.held.to,
+            detour.inserted,
+            detour,
+          )
+          lengthOnlyAt.set(detour.pair, own)
+          elements.push(...inRefOrder(run, own))
+        } else if (detour !== undefined && detour.inserted > 0) {
           const name =
             detour.right > detour.left
               ? `ins:${refNameAt(detour.left - 1)}:${detour.inserted}:${refNameAt(detour.right)}`
@@ -1043,10 +1136,12 @@ export function foldWindow<T extends WalkFields>(
           const before = run.anchors[pair - 1]!
           const drawnAs = byPair.get(pair)
           const gapBp = anchor.bp - endBp(before)
-          if (drawnAs === undefined) {
-            hide(home, endStep(before), anchor.at, gapBp)
-          } else {
-            absorb(drawnAs, endStep(before), anchor.at, gapBp)
+          if (!lengthOnlyAt.has(pair)) {
+            if (drawnAs === undefined) {
+              hide(home, endStep(before), anchor.at, gapBp)
+            } else {
+              absorb(drawnAs, endStep(before), anchor.at, gapBp)
+            }
           }
           const left = Math.min(lastRef(before), firstRef(anchor)) + 1
           const right = Math.max(lastRef(before), firstRef(anchor))
@@ -1080,7 +1175,22 @@ export function foldWindow<T extends WalkFields>(
       })
 
       run.drawn.forEach((detour, k) => {
-        reportDetour(detour, run.detours[k]!, byPair.get(detour.pair)?.node)
+        const own = lengthOnlyAt.get(detour.pair)
+        const deletedBp = refBp(detour.left, detour.right)
+        if (own === undefined) {
+          reportDetour(detour, run.detours[k]!, byPair.get(detour.pair)?.node)
+        } else {
+          lengthOnlyBranch(own, {
+            kind: kindOf(detour.inserted, deletedBp),
+            insertedBp: detour.inserted,
+            deletedBp,
+            refStart: refPos(detour.left),
+            refEnd: refPos(detour.right),
+            site: siteOf(detour),
+            ...segmentNamed('from', segmentOf[detour.left - 1]),
+            ...segmentNamed('to', segmentOf[detour.right]),
+          })
+        }
       })
 
       if (r === runs.length - 1) {
@@ -1121,11 +1231,16 @@ export function foldWindow<T extends WalkFields>(
       }
     })
 
-    if (runs.length === 0 && walk.bp > 0) {
-      const node = branchNode(`off:${walk.index}:${walk.bp}`, walk.bp)
-      const visit = ownVisit(node, walk.bp, false)
-      absorb(visit, 0, walk.steps, walk.bp)
-      visits.push(visit)
+    if (runs.length === 0) {
+      const lengthOnly = walk.lengthOnly(0, walk.steps)
+      if (lengthOnly.length > 0) {
+        visits.push(...lengthOnlyVisits(lengthOnly, 0, walk.steps, walk.bp))
+      } else if (walk.bp > 0) {
+        const node = branchNode(`off:${walk.index}:${walk.bp}`, walk.bp)
+        const visit = ownVisit(node, walk.bp, false)
+        absorb(visit, 0, walk.steps, walk.bp)
+        visits.push(visit)
+      }
     }
 
     const foldedSteps: FoldedStep[] = visits.flatMap((visit, step) => {
@@ -1406,7 +1521,12 @@ function stepsWindow<T extends InputTrack>(
   const known = new Map(
     nodes.map(n => [
       n.name,
-      { length: lengthOfNode(n), ref: -1, reversed: false },
+      {
+        length: lengthOfNode(n),
+        ref: -1,
+        reversed: false,
+        lengthOnly: n.lengthOnly === true,
+      },
     ]),
   )
   refSequence.forEach((step, ref) => {
@@ -1419,6 +1539,7 @@ function stepsWindow<T extends InputTrack>(
   const missing: string[] = []
   const walks = tracks.flatMap((track, index) => {
     const anchors: Anchor[] = []
+    const lengthOnly: LengthOnlyStep[] = []
     let bp = 0
     track.sequence.forEach((step, at) => {
       const name = nodeName(step)
@@ -1445,6 +1566,13 @@ function stepsWindow<T extends InputTrack>(
           } else {
             anchors.push({ from: ref, to: ref + 1, reversed, at, bp })
           }
+        } else if (node.lengthOnly && node.ref < 0) {
+          lengthOnly.push({
+            at,
+            name,
+            reversed: step.charCodeAt(0) === 45,
+            length: node.length,
+          })
         }
         bp += node.length
       }
@@ -1458,6 +1586,8 @@ function stepsWindow<T extends InputTrack>(
       steps: track.sequence.length,
       bp,
       hold: (from, to) => track.sequence.slice(from, to).map(nodeName),
+      lengthOnly: (from, to) =>
+        lengthOnly.filter(step => step.at >= from && step.at < to),
     }
     return index === reference ? [] : [walk]
   })

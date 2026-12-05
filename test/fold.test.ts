@@ -13,6 +13,7 @@ import { randomEnds, randomGraph } from './random.ts'
 
 import type {
   FoldOptions,
+  FoldedNode,
   FoldedStep,
   InputNode,
   InputTrack,
@@ -223,31 +224,147 @@ describe('detours at or over the threshold', () => {
   })
 })
 
-// H-AMY1 and HLA-II: a stretch a cut did not load was kept as one walk's own
-// node, so the fold drew each such site twice and the host dropped thickness
-describe('a stretch the caller did not load', () => {
-  test('folds as the loaded allele of its length at its site, one branch of two walks', () => {
-    const { nodes, tracks } = graph({ r1: 100, r2: 100, x: 300, p: 300 }, [
-      'r1 r2',
-      'r1 x r2',
-      'r1 p r2',
-    ])
+describe('a length-only node, a stretch whose length the caller knows and whose sequence it did not read', () => {
+  const foldMarked = (
+    lengths: Record<string, number>,
+    lengthOnly: string[],
+    walks: string[],
+    options: FoldOptions,
+  ) => {
+    const { nodes, tracks } = graph(lengths, walks)
     const marked = nodes.map(node =>
-      node.name === 'p' ? { ...node, placeholder: true } : node,
+      lengthOnly.includes(node.name) ? { ...node, lengthOnly: true } : node,
     )
-    const result = foldGraph(marked, tracks, { threshold: 50 })
+    const result = foldGraph(marked, tracks, options)
     expect(foldProblems(marked, tracks, result)).toEqual([])
-    expect(
-      result.folded
-        ? result.nodes.filter(node => node.kind === 'branch')
-        : result.reason,
-    ).toEqual([
-      expect.objectContaining({ name: 'ins:r1:300', sequenceLength: 300 }),
+    if (!result.folded) {
+      throw new Error(result.reason)
+    }
+    return result
+  }
+  const branchNodes = (result: { nodes: FoldedNode[] }) =>
+    result.nodes.filter(node => node.kind === 'branch')
+
+  test('passes through as itself, apart from a loaded allele of its length at its site, and clusters with none', () => {
+    const result = foldMarked(
+      { r1: 100, r2: 100, x: 300, y: 310, p: 300 },
+      ['p'],
+      ['r1 r2', 'r1 x r2', 'r1 y r2', 'r1 p r2'],
+      { threshold: 50, cluster: true },
+    )
+    expect(sequences(result)).toEqual(['r1 r2', 'r1 ins:r1:300 r2', 'r1 p r2'])
+    expect(branchNodes(result)).toEqual([
+      expect.objectContaining({
+        name: 'ins:r1:300',
+        cluster: expect.objectContaining({ members: 2 }),
+      }),
+      {
+        name: 'p',
+        sequenceLength: 300,
+        kind: 'branch',
+        refStart: 100,
+        refEnd: 100,
+        site: { leaves: 100, rejoins: 100 },
+        lengthOnly: true,
+        replaces: { refStart: 100, refEnd: 100 },
+      },
     ])
-    expect(result.folded && result.branches).toMatchObject([
-      { insertedBp: 300, haplotypes: 2 },
+    expect(result.members.p).toEqual(['p'])
+    expect(result.branches).toMatchObject([
+      { kind: 'insertion', insertedBp: 300, haplotypes: 2 },
+      {
+        kind: 'insertion',
+        insertedBp: 300,
+        haplotypes: 1,
+        nodes: ['p'],
+        from: 'r1',
+        to: 'r2',
+        tracks: [2],
+      },
     ])
-    expect(sequences(result)).toEqual(['r1 r2', 'r1 ins:r1:300 r2'])
+  })
+
+  test('of two walks, of one length at one site, is two nodes on two tracks', () => {
+    const result = foldMarked(
+      { r1: 100, r2: 100, p: 90_000, q: 90_000 },
+      ['p', 'q'],
+      ['r1 r2', 'r1 p r2', 'r1 q r2'],
+      { threshold: 1000, cluster: true },
+    )
+    expect(sequences(result)).toEqual(['r1 r2', 'r1 p r2', 'r1 q r2'])
+    expect(branchNodes(result).map(node => node.cluster)).toEqual([
+      undefined,
+      undefined,
+    ])
+  })
+
+  test('under the threshold is kept, and not merged into the reference', () => {
+    const result = foldMarked(
+      { r1: 100, r2: 100, p: 5 },
+      ['p'],
+      ['r1 r2', 'r1 p r2'],
+      { threshold: 1000 },
+    )
+    expect(sequences(result)).toEqual(['r1 r2', 'r1 p r2'])
+    expect(result.walks[1]).toMatchObject({
+      originalBp: 205,
+      foldedBp: 205,
+      insertedBp: 0,
+    })
+  })
+
+  test('in place of reference keeps the walk off the reference it replaces', () => {
+    const result = foldMarked(
+      { r1: 100, r2: 20, r3: 100, p: 5 },
+      ['p'],
+      ['r1 r2 r3', 'r1 p r3'],
+      { threshold: 1000 },
+    )
+    expect(sequences(result)).toEqual(['r1 r2 r3', 'r1 p r3'])
+    expect(result.branches).toMatchObject([
+      { kind: 'other', insertedBp: 5, deletedBp: 20, from: 'r1', to: 'r3' },
+    ])
+  })
+
+  test('carries the loaded steps of its detour as sequence inserted into it', () => {
+    const result = foldMarked(
+      { r1: 100, r2: 100, y: 7, p: 400, z: 3 },
+      ['p'],
+      ['r1 r2', 'r1 y p z r2'],
+      { threshold: 50 },
+    )
+    expect(sequences(result)).toEqual(['r1 r2', 'r1 p r2'])
+    expect(result.members.p).toEqual(['p', 'y', 'z'])
+    expect(result.walks[1]).toMatchObject({
+      foldedBp: 600,
+      insertedBp: 10,
+      steps: [expect.objectContaining({ step: 1, node: 'p', insertedBp: 10 })],
+    })
+  })
+
+  test('keeps its own direction on a walk that runs reversed', () => {
+    const result = foldMarked(
+      { r1: 100, r2: 100, r3: 100, p: 400, q: 500 },
+      ['p', 'q'],
+      ['r1 r2 r3', '-r3 -p -r2 q -r1'],
+      { threshold: 50 },
+    )
+    expect(sequences(result)).toEqual(['r1 r2 r3', '-r3 -p -r2 q -r1'])
+  })
+
+  test('before the first reference step, between runs and on a walk with no reference step, is itself', () => {
+    const result = foldMarked(
+      { r1: 100, r2: 100, r3: 100, p: 20, q: 30, s: 40 },
+      ['p', 'q', 's'],
+      ['r1 r2 r3', 'p r1 r2', 'r3 q -r1', 's'],
+      { threshold: 1000 },
+    )
+    expect(sequences(result)).toEqual([
+      'r1 r2~r3',
+      'p r1 r2~r3',
+      'r2~r3 q -r1',
+      's',
+    ])
   })
 })
 
@@ -1629,4 +1746,69 @@ describe('foldProblems on 3,000 seeded random graphs', () => {
     },
     120_000,
   )
+
+  test('finds nothing where some nodes off the reference are length only, and draws each one walked as itself, in no cluster, holding no other', () => {
+    for (let seed = 1; seed <= 3000; seed++) {
+      const graph = randomGraph(seed, true)
+      const nodes = graph.nodes.map((node, i) =>
+        node.name.startsWith('x') && (i + seed) % 2 === 0
+          ? { ...node, lengthOnly: true }
+          : node,
+      )
+      const { tracks, options } = graph
+      const result = foldGraph(nodes, tracks, options)
+      expect([seed, foldProblems(nodes, tracks, result)]).toEqual([seed, []])
+      const held = ownBp(nodes, tracks, options.reference)
+      const random = randomEnds(seed, tracks.length, 0, 100_000)
+      const ends = {
+        before: {
+          ...random.before,
+          ownBp: random.before.ownBp.map((bp, row) =>
+            Math.max(bp, held[row]!.lead),
+          ),
+        },
+        after: {
+          ...random.after,
+          ownBp: random.after.ownBp.map((bp, row) =>
+            Math.max(bp, held[row]!.tail),
+          ),
+        },
+      }
+      const read = foldGraph(nodes, tracks, { ...options, ends })
+      expect([seed, foldProblems(nodes, tracks, read, ends)]).toEqual([
+        seed,
+        [],
+      ])
+      expect([
+        seed,
+        read.folded
+          ? read.nodes.filter(
+              node => node.lengthOnly === true && node.cluster !== undefined,
+            )
+          : [],
+      ]).toEqual([seed, []])
+      const walked = new Set(
+        tracks.flatMap(track => track.sequence.map(s => s.replace(/^-/, ''))),
+      )
+      const lengthOnly = nodes.filter(
+        node => node.lengthOnly === true && walked.has(node.name),
+      )
+      if (result.folded) {
+        const drawn = new Map(result.nodes.map(node => [node.name, node]))
+        for (const { name, sequenceLength } of lengthOnly) {
+          expect([seed, drawn.get(name)]).toEqual([
+            seed,
+            expect.objectContaining({ sequenceLength, lengthOnly: true }),
+          ])
+          expect([seed, drawn.get(name)?.cluster]).toEqual([seed, undefined])
+          expect([
+            seed,
+            Object.entries(result.members).flatMap(([holder, held]) =>
+              held.includes(name) ? [holder] : [],
+            ),
+          ]).toEqual([seed, [name]])
+        }
+      }
+    }
+  }, 120_000)
 })

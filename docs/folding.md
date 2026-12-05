@@ -51,14 +51,24 @@
 - Walks that fold to the same steps become one track whose `freq` is their sum
   and whose `haplotypes` counts their distinct haplotypes
 
-## Stretches not loaded
+## Length-only nodes
 
 A caller that cuts a window from a larger file may leave some stretches of a
-walk unread and stand one node in for each, with the stretch's length. The fold
-names a branch by its site and its bp and never reads the nodes inside it, so
-such a node folds exactly as the loaded nodes it stands for would: the same
-branch, shared with any other walk of that length at that site, and the same
-cluster.
+walk unread and stand one node in for each, with the stretch's length. Mark such
+a node `lengthOnly: true`. Its sequence is unknown, so the fold cannot say it
+matches any other walk's allele, and it keeps the stretch to its own walk:
+
+- It comes back as itself, its name and its length, with `lengthOnly: true`,
+  never merged into the reference, into another walk's allele of its length at
+  its site, or into a cluster, whatever the threshold
+- Its walk leaves the reference where it does and rejoins it where it does, and
+  the branch that reports it lists it alone in `nodes`, with one walk's
+  haplotypes
+- Loaded steps between the same two reference steps count as sequence the walk
+  inserts into the first length-only node there, in its `members`
+- Past a walk's first or last reference step, where `ends` are given, the fold
+  draws no open branch for an end that holds a length-only node, and its bp
+  there are the walk's `outerBp`
 
 ## Fragments
 
