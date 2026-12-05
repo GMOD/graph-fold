@@ -37,11 +37,17 @@ interface LengthOnlyStep {
   length: number
 }
 
+interface HollowBox {
+  steps: LengthOnlyStep[]
+  bp: number
+}
+
 interface Detour extends Allele {
   pair: number
   rejoins: number
   held: { from: number; to: number }
-  lengthOnly: LengthOnlyStep[]
+  boxes: HollowBox[]
+  hollowOnly: boolean
 }
 
 export interface CoreWalk {
@@ -115,6 +121,63 @@ function stretchesOf(keys: (string | undefined)[]) {
   return stretches
 }
 
+function bpOf(items: { length: number }[]) {
+  return items.reduce((sum, item) => sum + item.length, 0)
+}
+
+function hollowBoxes(
+  steps: LengthOnlyStep[],
+  threshold: number,
+  keepAll: boolean,
+) {
+  const groups: LengthOnlyStep[][] = []
+  for (const step of steps) {
+    const last = groups.at(-1)
+    if (
+      last !== undefined &&
+      step.length < threshold &&
+      last[0]!.length < threshold
+    ) {
+      last.push(step)
+    } else {
+      groups.push([step])
+    }
+  }
+  return groups.flatMap(group => {
+    const box: HollowBox = { steps: group, bp: bpOf(group) }
+    return keepAll || box.bp >= threshold ? [box] : []
+  })
+}
+
+function firstLoaded(from: number, hollow: LengthOnlyStep[]) {
+  return hollow.reduce((at, step) => (step.at === at ? at + 1 : at), from)
+}
+
+function stepsBetween(steps: LengthOnlyStep[], from: number, to: number) {
+  let low = 0
+  let high = steps.length
+  while (low < high) {
+    const mid = (low + high) >>> 1
+    if (steps[mid]!.at < from) {
+      low = mid + 1
+    } else {
+      high = mid
+    }
+  }
+  let end = low
+  while (end < steps.length && steps[end]!.at < to) {
+    end += 1
+  }
+  return steps.slice(low, end)
+}
+
+function around(from: number, to: number, skipped: number[]) {
+  return [...skipped, to].map((end, k) => ({
+    from: k === 0 ? from : skipped[k - 1]! + 1,
+    to: end,
+  }))
+}
+
 function nodeName(step: string) {
   return step.charCodeAt(0) === 45 ? step.slice(1) : step
 }
@@ -160,20 +223,30 @@ function spread(amounts: { bp: number; freq: number }[]) {
   return result
 }
 
-function variationOf(
-  walks: { insertedBp: number; skippedBp: number; freq: number }[],
-) {
+interface WalkVariation {
+  insertedBp: number
+  skippedBp: number
+  lengthOnlyBp: number
+  freq: number
+}
+
+function variationOf(walks: WalkVariation[]) {
   const result: TrackVariation = {
     foldedAwayBp: spread(
       walks.map(w => ({ bp: w.insertedBp + w.skippedBp, freq: w.freq })),
     ),
     insertedBp: spread(walks.map(w => ({ bp: w.insertedBp, freq: w.freq }))),
     skippedBp: spread(walks.map(w => ({ bp: w.skippedBp, freq: w.freq }))),
+    lengthOnlyBp: spread(
+      walks.map(w => ({ bp: w.lengthOnlyBp, freq: w.freq })),
+    ),
   }
   return result
 }
 
-const noVariation = variationOf([{ insertedBp: 0, skippedBp: 0, freq: 1 }])
+const noVariation = variationOf([
+  { insertedBp: 0, skippedBp: 0, lengthOnlyBp: 0, freq: 1 },
+])
 
 function haplotypesOf(tracks: WalkFields[]) {
   return haplotypeCounter(tracks)(tracks.keys())
@@ -384,18 +457,21 @@ export function foldWindow<T extends WalkFields>(
           const left = Math.min(lastRef(before), firstRef(anchor)) + 1
           const right = Math.max(lastRef(before), firstRef(anchor))
           const deleted = refBp(left, right)
-          if (inserted >= threshold || deleted >= threshold) {
+          const held = { from: endStep(before), to: anchor.at }
+          const hollow = walk.lengthOnly(held.from, held.to)
+          const loaded = inserted - bpOf(hollow)
+          const boxes = hollowBoxes(hollow, threshold, false)
+          const allele = loaded >= threshold || deleted >= threshold
+          if (allele || boxes.length > 0) {
             detours.push({
               pair,
               rejoins: right,
               left,
               right,
-              inserted: inserted >= threshold ? inserted : 0,
-              held: { from: endStep(before), to: anchor.at },
-              lengthOnly:
-                inserted >= threshold
-                  ? walk.lengthOnly(endStep(before), anchor.at)
-                  : [],
+              inserted: loaded >= threshold ? loaded : 0,
+              held,
+              boxes,
+              hollowOnly: !allele,
             })
           }
         }
@@ -443,8 +519,8 @@ export function foldWindow<T extends WalkFields>(
   }
   for (const { runs, index, opens } of walks) {
     for (const { detours } of runs) {
-      for (const { left, right, inserted, lengthOnly } of detours) {
-        if (lengthOnly.length === 0) {
+      for (const { left, right, inserted, hollowOnly } of detours) {
+        if (!hollowOnly) {
           tallySite({ left, right, inserted }, index)
         }
       }
@@ -473,7 +549,7 @@ export function foldWindow<T extends WalkFields>(
 
   const drawnDetours = (run: ChainedRun) =>
     run.detours.map(detour =>
-      detour.lengthOnly.length > 0
+      detour.hollowOnly
         ? detour
         : {
             ...detour,
@@ -586,6 +662,18 @@ export function foldWindow<T extends WalkFields>(
 
   const unusedName = (name: string): string =>
     taken(name) ? unusedName(`${name}'`) : name
+  const joinedNames = new Map<string, string>()
+  const joinedTaken = new Set<string>()
+  const fresh = (name: string): string =>
+    taken(name) || joinedTaken.has(name) ? fresh(`${name}'`) : name
+  const joinedName = (steps: LengthOnlyStep[]) => {
+    const key = steps.map(step => step.name).join()
+    const name =
+      joinedNames.get(key) ?? fresh(`${steps[0]!.name}~${steps.at(-1)!.name}`)
+    joinedNames.set(key, name)
+    joinedTaken.add(name)
+    return name
+  }
   const invertedCopy = (name: string) => {
     const original = foldedNodes.get(name)!
     const copy = unusedName(`inv:${name}`)
@@ -672,9 +760,31 @@ export function foldWindow<T extends WalkFields>(
         visit.original += bp
       }
     }
-    const hide = (visit: Visit, from: number, to: number, bp: number) => {
-      absorb(visit, from, to, bp)
-      visit.largestHidden = Math.max(visit.largestHidden, bp)
+    const absorbAround = (
+      visit: Visit,
+      from: number,
+      to: number,
+      skipped: number[],
+      bp: number,
+    ) => {
+      around(from, to, skipped).forEach((range, k) => {
+        absorb(visit, range.from, range.to, k === 0 ? bp : 0)
+      })
+    }
+    const hide = (
+      visit: Visit,
+      from: number,
+      to: number,
+      skipped: number[],
+      bp: number,
+      loadedBp: number,
+    ) => {
+      absorbAround(visit, from, to, skipped, bp)
+      visit.largestHidden = Math.max(visit.largestHidden, loadedBp)
+    }
+    let lengthOnlyBp = 0
+    const hideLengthOnly = (bp: number) => {
+      lengthOnlyBp += bp
     }
     const ownVisit = (node: string, length: number, reversed: boolean) => {
       const visit: Visit = {
@@ -690,41 +800,53 @@ export function foldWindow<T extends WalkFields>(
       }
       return visit
     }
-    const lengthOnlyVisits = (
-      steps: LengthOnlyStep[],
-      from: number,
-      to: number,
-      bp: number,
-      at?: Allele,
-    ) => {
-      const own = steps.map(step => {
-        const node = branchNode(step.name, step.length, at, true)
+    const boxVisits = (boxes: HollowBox[], at?: Allele) =>
+      boxes.map(({ steps, bp }) => {
+        const first = steps[0]!
+        const node = branchNode(
+          steps.length === 1 ? first.name : joinedName(steps),
+          bp,
+          at,
+          true,
+        )
         if (at !== undefined) {
           replaces(node, refPos(at.left), refPos(at.right))
         }
-        const visit = ownVisit(node, step.length, step.reversed)
-        absorb(visit, step.at, step.at + 1, step.length)
-        return visit
+        const visit = ownVisit(
+          node,
+          bp,
+          steps.every(step => step.reversed),
+        )
+        for (const step of steps) {
+          absorb(visit, step.at, step.at + 1, step.length)
+        }
+        return { at: first.at, visit, steps: steps.map(step => step.at) }
       })
-      const ownBp = steps.reduce((sum, step) => sum + step.length, 0)
-      const loaded = [...steps, undefined].map((step, k) => ({
-        from: k === 0 ? from : (steps[k - 1]?.at ?? from) + 1,
-        to: step?.at ?? to,
-      }))
-      const [first] = own
-      if (first !== undefined) {
-        loaded.forEach((range, k) => {
-          absorb(first, range.from, range.to, k === 0 ? bp - ownBp : 0)
-        })
-      }
-      return own
-    }
+    const inWalkOrder = (placed: { at: number; visit: Visit }[]) =>
+      [...placed].sort((a, b) => a.at - b.at).map(({ visit }) => visit)
     const lengthOnlyBranch = (
       visited: Visit[],
       draft: Omit<BranchDraft, 'nodes'>,
     ) => {
       const nodes = visited.map(visit => visit.node)
       carry(`length-only:${nodes.join()}`, walk, () => ({ ...draft, nodes }))
+    }
+    const endBoxes = (from: number, to: number, boundary: number) => {
+      const boxes = boxVisits(
+        hollowBoxes(walk.lengthOnly(from, to), threshold, true),
+      )
+      const own = boxes.map(({ visit }) => visit)
+      visits.push(...own)
+      if (own.length > 0) {
+        lengthOnlyBranch(own, {
+          kind: 'other',
+          insertedBp: bpOf(own),
+          deletedBp: 0,
+          refStart: refPos(boundary),
+          refEnd: refPos(boundary),
+        })
+      }
+      return bpOf(own)
     }
     const stretch = (
       label: string,
@@ -734,37 +856,54 @@ export function foldWindow<T extends WalkFields>(
       boundary: number,
       fallback: Visit | undefined,
     ) => {
-      const lengthOnly = walk.lengthOnly(from, to)
-      if (
-        lengthOnly.length > 0 &&
-        (bp >= threshold || fallback === undefined)
-      ) {
-        const own = lengthOnlyVisits(lengthOnly, from, to, bp)
-        visits.push(...own)
-        lengthOnlyBranch(own, {
-          kind: 'other',
-          insertedBp: bp,
-          deletedBp: 0,
-          refStart: refPos(boundary),
-          refEnd: refPos(boundary),
-        })
-      } else if (bp >= threshold || (fallback === undefined && bp > 0)) {
-        const node = branchNode(`${label}:${bp}`, bp)
-        const visit = ownVisit(node, bp, false)
-        absorb(visit, from, to, bp)
-        visits.push(visit)
+      const hollow = walk.lengthOnly(from, to)
+      const loadedBp = bp - bpOf(hollow)
+      const boxes = boxVisits(
+        hollowBoxes(hollow, threshold, fallback === undefined),
+      )
+      const own = boxes.map(({ visit }) => visit)
+      const boxBp = bpOf(own)
+      const skipped = boxes.flatMap(box => box.steps)
+      const node =
+        loadedBp >= threshold || (fallback === undefined && loadedBp > 0)
+          ? branchNode(`${label}:${loadedBp}`, loadedBp)
+          : undefined
+      const loaded =
+        node === undefined ? undefined : ownVisit(node, loadedBp, false)
+      hideLengthOnly(bpOf(hollow) - boxBp)
+      if (loaded !== undefined) {
+        absorbAround(loaded, from, to, skipped, bp - boxBp)
+      } else if (fallback !== undefined && to > from) {
+        hide(fallback, from, to, skipped, bp - boxBp, loadedBp)
+      } else if (own[0] !== undefined) {
+        absorbAround(own[0], from, to, skipped, bp - boxBp)
+      }
+      visits.push(
+        ...inWalkOrder([
+          ...boxes,
+          ...(loaded === undefined
+            ? []
+            : [{ at: firstLoaded(from, hollow), visit: loaded }]),
+        ]),
+      )
+      if (node !== undefined) {
         carry(node, walk, () => ({
           kind: 'other',
-          insertedBp: bp,
+          insertedBp: loadedBp,
           deletedBp: 0,
           refStart: refPos(boundary),
           refEnd: refPos(boundary),
           nodes: [node],
         }))
-      } else {
-        if (fallback !== undefined && to > from) {
-          hide(fallback, from, to, bp)
-        }
+      }
+      if (own.length > 0) {
+        lengthOnlyBranch(own, {
+          kind: 'other',
+          insertedBp: boxBp,
+          deletedBp: 0,
+          refStart: refPos(boundary),
+          refEnd: refPos(boundary),
+        })
       }
     }
     const strandBp = [0, 0]
@@ -931,6 +1070,22 @@ export function foldWindow<T extends WalkFields>(
       visits.push(visit)
     }
 
+    const insertionVisit = (
+      detour: Detour,
+      boxing: boolean,
+      reversed: boolean,
+    ) => {
+      const name =
+        detour.right > detour.left
+          ? `ins:${refNameAt(detour.left - 1)}:${detour.inserted}:${refNameAt(detour.right)}`
+          : `ins:${refNameAt(detour.left - 1)}:${detour.inserted}`
+      const node = boxing
+        ? insideInversion(name, detour.inserted, detour)
+        : branchNode(name, detour.inserted, detour)
+      replaces(node, refPos(detour.left), refPos(detour.rejoins))
+      return ownVisit(node, detour.inserted, boxing ? mostlyReversed : reversed)
+    }
+
     for (const stretch of stretchesOf(
       passes.map(p => (p.total > 1 ? `${p.total}:${p.against}` : undefined)),
     )) {
@@ -991,6 +1146,7 @@ export function foldWindow<T extends WalkFields>(
       const entered = run.reversed ? run.end : run.start
       const leadOpen = before === undefined ? walk.opens[0] : undefined
       const leadNode = leadOpen === undefined ? undefined : reportOpen(leadOpen)
+      let leadBoxBp = 0
       if (before === undefined) {
         if (leadOpen === undefined && walk.told[0] === true) {
           walkEnd(entered, !run.reversed, true)
@@ -1006,6 +1162,8 @@ export function foldWindow<T extends WalkFields>(
           )
         } else if (leadOpen !== undefined && leadNode !== undefined) {
           openVisit(leadOpen, leadNode, run.reversed, 0, first.at, first.bp)
+        } else if (leadOpen === undefined) {
+          leadBoxBp = endBoxes(0, first.at, entered)
         }
       } else {
         const reached = before.reversed ? before.start : before.end
@@ -1067,7 +1225,7 @@ export function foldWindow<T extends WalkFields>(
       const bySegment = new Map<number, Visit>()
       const byPair = new Map<number, Visit>()
       const elements: Visit[] = []
-      const lengthOnlyAt = new Map<number, Visit[]>()
+      const boxedAt = new Map<number, { visit: Visit; steps: number[] }[]>()
       for (const { from, to, detour } of pieces) {
         for (const s of segmentsIn(from, to)) {
           const segment = segments[s]!
@@ -1086,32 +1244,33 @@ export function foldWindow<T extends WalkFields>(
           bySegment.set(s, visit)
           elements.push(visit)
         }
-        if (detour !== undefined && detour.lengthOnly.length > 0) {
-          const own = lengthOnlyVisits(
-            detour.lengthOnly,
-            detour.held.from,
-            detour.held.to,
-            detour.inserted,
-            detour,
+        if (detour !== undefined) {
+          const boxes = boxVisits(detour.boxes, detour)
+          boxedAt.set(detour.pair, boxes)
+          const allele =
+            detour.inserted > 0
+              ? insertionVisit(detour, boxing, run.reversed)
+              : undefined
+          if (allele !== undefined) {
+            byPair.set(detour.pair, allele)
+          }
+          const hollow = walk.lengthOnly(detour.held.from, detour.held.to)
+          elements.push(
+            ...inRefOrder(
+              run,
+              inWalkOrder([
+                ...boxes,
+                ...(allele === undefined
+                  ? []
+                  : [
+                      {
+                        at: firstLoaded(detour.held.from, hollow),
+                        visit: allele,
+                      },
+                    ]),
+              ]),
+            ),
           )
-          lengthOnlyAt.set(detour.pair, own)
-          elements.push(...inRefOrder(run, own))
-        } else if (detour !== undefined && detour.inserted > 0) {
-          const name =
-            detour.right > detour.left
-              ? `ins:${refNameAt(detour.left - 1)}:${detour.inserted}:${refNameAt(detour.right)}`
-              : `ins:${refNameAt(detour.left - 1)}:${detour.inserted}`
-          const node = boxing
-            ? insideInversion(name, detour.inserted, detour)
-            : branchNode(name, detour.inserted, detour)
-          const visit = ownVisit(
-            node,
-            detour.inserted,
-            boxing ? mostlyReversed : run.reversed,
-          )
-          replaces(node, refPos(detour.left), refPos(detour.rejoins))
-          byPair.set(detour.pair, visit)
-          elements.push(visit)
         }
       }
       const runVisits = inRefOrder(run, elements)
@@ -1124,7 +1283,7 @@ export function foldWindow<T extends WalkFields>(
         leadNode === undefined &&
         first.at > 0
       ) {
-        leave(first.bp)
+        leave(first.bp - leadBoxBp)
       }
 
       const skips = new Set(
@@ -1136,12 +1295,23 @@ export function foldWindow<T extends WalkFields>(
           const before = run.anchors[pair - 1]!
           const drawnAs = byPair.get(pair)
           const gapBp = anchor.bp - endBp(before)
-          if (!lengthOnlyAt.has(pair)) {
-            if (drawnAs === undefined) {
-              hide(home, endStep(before), anchor.at, gapBp)
-            } else {
-              absorb(drawnAs, endStep(before), anchor.at, gapBp)
-            }
+          const from = endStep(before)
+          const hollowBp = bpOf(walk.lengthOnly(from, anchor.at))
+          const boxes = boxedAt.get(pair) ?? []
+          const boxBp = bpOf(boxes.map(({ visit }) => visit))
+          const skipped = boxes.flatMap(box => box.steps)
+          hideLengthOnly(hollowBp - boxBp)
+          if (drawnAs === undefined) {
+            hide(
+              home,
+              from,
+              anchor.at,
+              skipped,
+              gapBp - boxBp,
+              gapBp - hollowBp,
+            )
+          } else {
+            absorbAround(drawnAs, from, anchor.at, skipped, gapBp - boxBp)
           }
           const left = Math.min(lastRef(before), firstRef(anchor)) + 1
           const right = Math.max(lastRef(before), firstRef(anchor))
@@ -1175,14 +1345,17 @@ export function foldWindow<T extends WalkFields>(
       })
 
       run.drawn.forEach((detour, k) => {
-        const own = lengthOnlyAt.get(detour.pair)
-        const deletedBp = refBp(detour.left, detour.right)
-        if (own === undefined) {
+        const own = (boxedAt.get(detour.pair) ?? []).map(({ visit }) => visit)
+        const deletedBp = detour.hollowOnly
+          ? refBp(detour.left, detour.right)
+          : 0
+        if (!detour.hollowOnly) {
           reportDetour(detour, run.detours[k]!, byPair.get(detour.pair)?.node)
-        } else {
+        }
+        if (own.length > 0) {
           lengthOnlyBranch(own, {
-            kind: kindOf(detour.inserted, deletedBp),
-            insertedBp: detour.inserted,
+            kind: kindOf(bpOf(own), deletedBp),
+            insertedBp: bpOf(own),
             deletedBp,
             refStart: refPos(detour.left),
             refEnd: refPos(detour.right),
@@ -1224,23 +1397,42 @@ export function foldWindow<T extends WalkFields>(
           if (tailOpen === undefined && walk.told[1] === true) {
             walkEnd(left, run.reversed, false)
           }
+          const tailBoxBp =
+            tailOpen === undefined
+              ? endBoxes(endStep(last), walk.steps, left)
+              : 0
           if (walk.steps > endStep(last)) {
-            leave(walk.bp - endBp(last))
+            leave(walk.bp - endBp(last) - tailBoxBp)
           }
         }
       }
     })
 
     if (runs.length === 0) {
-      const lengthOnly = walk.lengthOnly(0, walk.steps)
-      if (lengthOnly.length > 0) {
-        visits.push(...lengthOnlyVisits(lengthOnly, 0, walk.steps, walk.bp))
-      } else if (walk.bp > 0) {
-        const node = branchNode(`off:${walk.index}:${walk.bp}`, walk.bp)
-        const visit = ownVisit(node, walk.bp, false)
-        absorb(visit, 0, walk.steps, walk.bp)
-        visits.push(visit)
+      const hollow = walk.lengthOnly(0, walk.steps)
+      const loadedBp = walk.bp - bpOf(hollow)
+      const boxes = boxVisits(hollowBoxes(hollow, threshold, true))
+      const skipped = boxes.flatMap(box => box.steps)
+      const loaded =
+        loadedBp > 0
+          ? ownVisit(
+              branchNode(`off:${walk.index}:${loadedBp}`, loadedBp),
+              loadedBp,
+              false,
+            )
+          : undefined
+      const holder = loaded ?? boxes[0]?.visit
+      if (holder !== undefined) {
+        absorbAround(holder, 0, walk.steps, skipped, loadedBp)
       }
+      visits.push(
+        ...inWalkOrder([
+          ...boxes,
+          ...(loaded === undefined
+            ? []
+            : [{ at: firstLoaded(0, hollow), visit: loaded }]),
+        ]),
+      )
     }
 
     const foldedSteps: FoldedStep[] = visits.flatMap((visit, step) => {
@@ -1283,6 +1475,7 @@ export function foldWindow<T extends WalkFields>(
       skippedBp: total(s => s.skippedBp),
       clippedBp: total(s => s.clippedBp),
       outerBp,
+      lengthOnlyBp,
       steps: foldedSteps,
     }
   })
@@ -1336,8 +1529,12 @@ export function foldWindow<T extends WalkFields>(
         }
   }
   const groups = new Map<string, number[]>()
-  foldedWalks.forEach(({ walk, sequence }, w) => {
-    const key = [sequence.join(), ...(marked.get(walk.index) ?? [])].join('\n')
+  foldedWalks.forEach(({ walk, sequence, lengthOnlyBp }, w) => {
+    const key = [
+      sequence.join(),
+      lengthOnlyBp > 0 ? 'hides length only' : '',
+      ...(marked.get(walk.index) ?? []),
+    ].join('\n')
     const group = groups.get(key)
     if (group === undefined) {
       groups.set(key, [w])
@@ -1371,9 +1568,9 @@ export function foldWindow<T extends WalkFields>(
     const names = held.map(({ walk }) => walk.name)
     const byHaplotype = new Map<
       string | number,
-      { name: string; insertedBp: number; skippedBp: number; freq: number }
+      WalkVariation & { name: string }
     >()
-    for (const { walk, insertedBp, skippedBp } of held) {
+    for (const { walk, insertedBp, skippedBp, lengthOnlyBp } of held) {
       const key = haplotypeKey(tracks, walk.index)
       const seen = byHaplotype.get(key)
       byHaplotype.set(
@@ -1383,12 +1580,14 @@ export function foldWindow<T extends WalkFields>(
               name: tracks[walk.index]!.haplotype ?? walk.name,
               insertedBp,
               skippedBp,
+              lengthOnlyBp,
               freq: walk.freq,
             }
           : {
               ...seen,
               insertedBp: seen.insertedBp + insertedBp,
               skippedBp: seen.skippedBp + skippedBp,
+              lengthOnlyBp: seen.lengthOnlyBp + lengthOnlyBp,
               freq: Math.max(seen.freq, walk.freq),
             },
       )
@@ -1421,6 +1620,7 @@ export function foldWindow<T extends WalkFields>(
     skippedBp: 0,
     clippedBp: 0,
     outerBp: 0,
+    lengthOnlyBp: 0,
     steps: [],
   }
   const walkOfInput = new Map(
@@ -1586,8 +1786,7 @@ function stepsWindow<T extends InputTrack>(
       steps: track.sequence.length,
       bp,
       hold: (from, to) => track.sequence.slice(from, to).map(nodeName),
-      lengthOnly: (from, to) =>
-        lengthOnly.filter(step => step.at >= from && step.at < to),
+      lengthOnly: (from, to) => stepsBetween(lengthOnly, from, to),
     }
     return index === reference ? [] : [walk]
   })

@@ -12,6 +12,7 @@ import { clusterProblems } from './cluster-check.ts'
 import { randomEnds, randomGraph } from './random.ts'
 
 import type {
+  EndKind,
   FoldOptions,
   FoldedNode,
   FoldedStep,
@@ -236,7 +237,7 @@ describe('a length-only node, a stretch whose length the caller knows and whose 
       lengthOnly.includes(node.name) ? { ...node, lengthOnly: true } : node,
     )
     const result = foldGraph(marked, tracks, options)
-    expect(foldProblems(marked, tracks, result)).toEqual([])
+    expect(foldProblems(marked, tracks, result, options.ends)).toEqual([])
     if (!result.folded) {
       throw new Error(result.reason)
     }
@@ -336,20 +337,143 @@ describe('a length-only node, a stretch whose length the caller knows and whose 
     ])
   })
 
-  test('carries the loaded steps of its detour as sequence inserted into it', () => {
+  test('beside loaded steps of a detour leaves them their own allele, which merges with a walk that carries it loaded, and folds into it under the threshold', () => {
     const result = foldMarked(
-      { r1: 100, r2: 100, y: 7, p: 400, z: 3 },
+      { r1: 100, r2: 100, y: 5000, p: 2 },
       ['p'],
-      ['r1 r2', 'r1 y p z r2'],
-      { threshold: 50 },
+      ['r1 r2', 'r1 y r2', 'r1 y p r2'],
+      { threshold: 1000, cluster: true },
     )
-    expect(sequences(result)).toEqual(['r1 r2', 'r1 p r2'])
-    expect(result.members.p).toEqual(['p', 'y', 'z'])
+    expect(sequences(result)).toEqual([
+      'r1 r2',
+      'r1 ins:r1:5000 r2',
+      'r1 ins:r1:5000 r2',
+    ])
+    expect(branchNodes(result)).toEqual([
+      expect.objectContaining({ name: 'ins:r1:5000', sequenceLength: 5000 }),
+    ])
+    expect(result.members['ins:r1:5000']).toEqual(['y', 'p'])
+    expect(result.branches).toMatchObject([
+      { kind: 'insertion', insertedBp: 5000, haplotypes: 2, tracks: [1, 2] },
+    ])
+    expect(result.walks[2]).toMatchObject({ insertedBp: 2, lengthOnlyBp: 2 })
+  })
+
+  test('kept beside loaded steps of a detour sits beside their allele in walk order', () => {
+    const result = foldMarked(
+      { r1: 100, r2: 100, y: 5000, p: 3000 },
+      ['p'],
+      ['r1 r2', 'r1 y p r2', 'r1 p y r2'],
+      { threshold: 1000 },
+    )
+    expect(sequences(result)).toEqual([
+      'r1 r2',
+      'r1 ins:r1:5000 p r2',
+      'r1 p ins:r1:5000 r2',
+    ])
+    expect(result.branches).toMatchObject([
+      {
+        kind: 'insertion',
+        insertedBp: 5000,
+        haplotypes: 2,
+        nodes: ['ins:r1:5000'],
+      },
+      { kind: 'insertion', insertedBp: 3000, haplotypes: 2, nodes: ['p'] },
+    ])
+    expect(result.walks[1]).toMatchObject({ insertedBp: 0, lengthOnlyBp: 0 })
+  })
+
+  test('of short pieces between two reference steps joins into one node where together they pass the threshold', () => {
+    const result = foldMarked(
+      { r1: 100, r2: 100, r3: 100, p: 600, q: 600, y: 10, s: 300, t: 300 },
+      ['p', 'q', 's', 't'],
+      ['r1 r2 r3', 'r1 p y q r2 s t r3'],
+      { threshold: 1000 },
+    )
+    expect(sequences(result)).toEqual(['r1 r2~r3', 'r1 p~q r2~r3'])
+    expect(branchNodes(result)).toEqual([
+      {
+        name: 'p~q',
+        sequenceLength: 1200,
+        kind: 'branch',
+        refStart: 100,
+        refEnd: 100,
+        site: { leaves: 100, rejoins: 100 },
+        lengthOnly: true,
+        replaces: { refStart: 100, refEnd: 100 },
+      },
+    ])
+    expect(result.members['p~q']).toEqual(['p', 'q'])
     expect(result.walks[1]).toMatchObject({
-      foldedBp: 600,
-      insertedBp: 10,
-      steps: [expect.objectContaining({ step: 1, node: 'p', insertedBp: 10 })],
+      insertedBp: 610,
+      lengthOnlyBp: 600,
     })
+  })
+
+  test('folded away is stated on its walk, and keeps the walk off the track of one that hides none', () => {
+    const result = foldMarked(
+      { r1: 100, r2: 100, p: 5, q: 7 },
+      ['p', 'q'],
+      ['r1 r2', 'r1 r2', 'r1 p r2', 'r1 q r2'],
+      { threshold: 1000 },
+    )
+    expect(sequences(result)).toEqual(['r1~r2', 'r1~r2', 'r1~r2'])
+    expect(result.walks.map(walk => [walk.track, walk.lengthOnlyBp])).toEqual([
+      [0, 0],
+      [1, 0],
+      [2, 5],
+      [2, 7],
+    ])
+    expect(result.tracks[2]!.variation.lengthOnlyBp).toEqual({
+      min: 5,
+      median: 5,
+      max: 7,
+    })
+    expect(result.tracks[1]!.variation.lengthOnlyBp.max).toBe(0)
+  })
+
+  test('on a walk with no reference step is drawn whole, short pieces joined, beside its loaded steps', () => {
+    const result = foldMarked(
+      { r1: 100, p: 20, q: 30, y: 40 },
+      ['p', 'q'],
+      ['r1', 'p q', 'p y q'],
+      { threshold: 1000 },
+    )
+    expect(sequences(result)).toEqual(['r1', 'p~q', 'p~q off:2:40'])
+    expect(result.walks.map(walk => walk.lengthOnlyBp)).toEqual([0, 0, 0])
+  })
+
+  test('beside loaded steps on a walk that runs reversed keeps walk order', () => {
+    const result = foldMarked(
+      { r1: 100, r2: 100, r3: 100, y: 5000, p: 3000 },
+      ['p'],
+      ['r1 r2 r3', '-r3 -p -y -r2 -r1'],
+      { threshold: 1000 },
+    )
+    expect(sequences(result)).toEqual([
+      'r1~r2 r3',
+      '-r3 -p -ins:r2:5000 -r1~r2',
+    ])
+  })
+
+  test('at an end the caller read is drawn where ends are given, its loaded steps there left out', () => {
+    const kinds: EndKind[] = ['edge', 'edge']
+    const before = { kinds, pos: [0, 0], reversed: [0, 0] }
+    const after = { kinds, pos: [0, 0], reversed: [0, 0] }
+    const result = foldMarked(
+      { r1: 100, r2: 100, y: 40, p: 3000, q: 20 },
+      ['p', 'q'],
+      ['r1 r2', 'y p r1 r2 q'],
+      {
+        threshold: 1000,
+        ends: {
+          before: { ...before, ownBp: [0, 3040], missingBp: [0, 0] },
+          after: { ...after, ownBp: [0, 20], missingBp: [0, 0] },
+        },
+      },
+    )
+    expect(sequences(result)).toEqual(['r1~r2', 'p r1~r2 q'])
+    expect(result.walks[1]).toMatchObject({ outerBp: 40, lengthOnlyBp: 0 })
   })
 
   test('keeps its own direction on a walk that runs reversed', () => {
@@ -1420,6 +1544,7 @@ describe('what a track hides', () => {
       foldedAwayBp: { min: 0, median: 0, max: 0 },
       insertedBp: { min: 0, median: 0, max: 0 },
       skippedBp: { min: 0, median: 0, max: 0 },
+      lengthOnlyBp: { min: 0, median: 0, max: 0 },
     })
     expect(result.tracks[1]).toMatchObject({
       freq: 11,
@@ -1757,7 +1882,7 @@ describe('foldProblems on 3,000 seeded random graphs', () => {
     120_000,
   )
 
-  test('finds nothing where some nodes off the reference are length only, and draws each one walked as itself, in no cluster, or folds it into the reference', () => {
+  test('finds nothing where some nodes off the reference are length only, and draws each in a length-only node that holds no loaded sequence and is in no cluster, or states it on its walk as folded away', () => {
     for (let seed = 1; seed <= 3000; seed++) {
       const graph = randomGraph(seed, true)
       const nodes = graph.nodes.map((node, i) =>
@@ -1789,44 +1914,55 @@ describe('foldProblems on 3,000 seeded random graphs', () => {
         seed,
         [],
       ])
-      expect([
-        seed,
-        read.folded
-          ? read.nodes.filter(
-              node => node.lengthOnly === true && node.cluster !== undefined,
-            )
-          : [],
-      ]).toEqual([seed, []])
-      const walked = new Set(
-        tracks.flatMap(track => track.sequence.map(s => s.replace(/^-/, ''))),
+      const lengths = new Map(
+        nodes.map(node => [node.name, node.sequenceLength ?? 0]),
       )
-      const lengthOnly = nodes.filter(
-        node => node.lengthOnly === true && walked.has(node.name),
+      const hollow = new Map(
+        nodes.flatMap(node =>
+          node.lengthOnly === true
+            ? [[node.name, node.sequenceLength ?? 0] as const]
+            : [],
+        ),
       )
-      if (result.folded) {
-        const drawn = new Map(result.nodes.map(node => [node.name, node]))
-        for (const { name, sequenceLength } of lengthOnly) {
-          const holders = Object.entries(result.members).flatMap(
-            ([holder, held]) => (held.includes(name) ? [holder] : []),
-          )
-          const itself = drawn.get(name)
-          expect([seed, itself?.cluster]).toEqual([seed, undefined])
+      for (const fold of [result, read]) {
+        if (fold.folded) {
+          const boxes = fold.nodes.filter(node => node.lengthOnly === true)
           expect([
             seed,
-            itself === undefined
-              ? undefined
-              : [itself.sequenceLength, itself.lengthOnly],
-            holders.filter(
-              holder =>
-                holder !== name &&
-                drawn.get(holder)?.kind !== 'reference' &&
-                drawn.get(holder)?.invertedOf === undefined,
-            ),
-          ]).toEqual([
+            boxes.flatMap(box => {
+              const held = fold.members[box.name] ?? []
+              const own = held.filter(name => hollow.has(name))
+              const ownBp = own.reduce((bp, name) => bp + hollow.get(name)!, 0)
+              const loaded = held.filter(
+                name => !hollow.has(name) && lengths.get(name) !== 0,
+              )
+              return box.cluster === undefined &&
+                (own[0] === box.name
+                  ? ownBp === box.sequenceLength
+                  : ownBp <= box.sequenceLength) &&
+                loaded.length === 0 &&
+                own.length > 0
+                ? []
+                : [box.name]
+            }),
+          ]).toEqual([seed, []])
+          expect([
             seed,
-            itself === undefined ? undefined : [sequenceLength, true],
-            [],
-          ])
+            fold.walks.flatMap((walk, w) => {
+              const hollowBp = (tracks[w]?.sequence ?? []).reduce(
+                (bp, step) => bp + (hollow.get(step.replace(/^-/, '')) ?? 0),
+                0,
+              )
+              const drawnBp = (fold.tracks[walk.track]?.sequence ?? []).reduce(
+                (bp, step) =>
+                  bp +
+                  (boxes.find(box => box.name === step.replace(/^-/, ''))
+                    ?.sequenceLength ?? 0),
+                0,
+              )
+              return hollowBp === walk.lengthOnlyBp + drawnBp ? [] : [walk.name]
+            }),
+          ]).toEqual([seed, []])
         }
       }
     }

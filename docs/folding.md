@@ -58,22 +58,30 @@ walk unread and stand one node in for each, with the stretch's length. Mark such
 a node `lengthOnly: true`. Its sequence is unknown, so the fold cannot say it
 matches any other walk's allele, and it keeps the stretch to its own walk:
 
-- Where the fold keeps the stretch, as it would keep loaded sequence of its
-  length there, it comes back as itself, its name and its length, with
-  `lengthOnly: true`, never merged into another walk's allele of its length at
-  its site or into a cluster
-- Its walk leaves the reference where it does and rejoins it where it does, and
-  the branch that reports it lists it alone in `nodes`, with one walk's
-  haplotypes
-- Where loaded sequence of its length would fold into the reference, under the
-  threshold between two reference steps, so does the stretch. A window of a
-  repeat array can hold thousands of short stretches not read, and kept, each
-  would be a box of its own
-- Loaded steps between the same two reference steps count as sequence the walk
-  inserts into the first length-only node there, in its `members`
-- Past a walk's first or last reference step, where `ends` are given, the fold
-  draws no open branch for an end that holds a length-only node, and its bp
-  there are the walk's `outerBp`
+- Between two reference steps the fold judges the stretches not read apart from
+  the loaded steps beside them. The loaded steps fold as any allele of their
+  length would, so they merge with another walk that carries them, and the
+  stretches not read are judged on their own bp
+- A stretch at or over the threshold comes back as itself, its name and its
+  length, with `lengthOnly: true`, never merged into another walk's allele or
+  into a cluster. It sits beside the loaded allele there, in walk order
+- Short stretches between the same two reference steps, with no stretch at or
+  over the threshold between them, join into one length-only node,
+  `<first>~<last>`, where together they reach the threshold. Its `members` are
+  the stretches it joins
+- Short stretches that together stay under the threshold fold away, as loaded
+  sequence of their length would. A window of a repeat array can hold thousands
+  of them, and kept, each would be a box of its own. The fold states their bp as
+  the walk's `lengthOnlyBp`, and keeps such a walk off the track of any walk
+  that folds away none, so a renderer can mark it
+- The walk leaves the reference where it does and rejoins it where it does, and
+  the branch that reports the length-only nodes lists them alone in `nodes`,
+  with one walk's haplotypes
+- Where nothing loaded is there to fold into, on a walk with no reference step,
+  before its first reference step or after its last, every stretch not read is
+  drawn, short ones joined. Where `ends` are given, an end that holds a
+  length-only node draws no open branch: its length-only nodes are drawn and its
+  loaded bp there are the walk's `outerBp`
 
 ## Fragments
 

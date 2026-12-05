@@ -123,6 +123,7 @@ export interface TrackVariation {
   foldedAwayBp: BpSpread
   insertedBp: BpSpread
   skippedBp: BpSpread
+  lengthOnlyBp: BpSpread
 }
 
 export interface FoldedTrackFields {
@@ -197,6 +198,7 @@ export interface FoldedWalk {
   skippedBp: number
   clippedBp: number
   outerBp: number
+  lengthOnlyBp: number
   steps: FoldedStep[]
 }
 

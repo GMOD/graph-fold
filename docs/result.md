@@ -50,18 +50,20 @@
 - `nodes`:
   `{ name, sequenceLength, kind, refStart, refEnd, cluster, invertedOf, replaces, site, lengthOnly }`,
   `kind` being `reference` for a backbone node and `branch` for any other.
-  `lengthOnly` is on an input node marked so, which comes back as itself, under
-  its own name and length, wherever the fold keeps its stretch, and is never in
-  a `cluster`. `replaces` is on a branch node whose every carrier leaves the
-  reference at the same base and rejoins it at the same base:
-  `{ refStart, refEnd }`, the reference between, empty where they rejoin where
-  they left, and for a branch past the window its breakpoint to its far end. It
-  is there however little reference that is, below the threshold too, and absent
-  where carriers differ. `site`, on a branch node: `{ leaves, rejoins }`, where
-  on the reference its carriers leave it and rejoin it. A branch node groups
-  haplotypes by those two places and by the length of their own sequence
-  between; that sequence is not compared, so haplotypes in one node can differ
-  inside it by more than the threshold, see [Limits](limits.md)
+  `lengthOnly` is on a node that stands for sequence not read: an input node
+  marked so, which comes back as itself, under its own name and length, or short
+  ones joined into one node named `<first>~<last>`, and is never in a `cluster`,
+  see [Length-only nodes](folding.md#length-only-nodes). `replaces` is on a
+  branch node whose every carrier leaves the reference at the same base and
+  rejoins it at the same base: `{ refStart, refEnd }`, the reference between,
+  empty where they rejoin where they left, and for a branch past the window its
+  breakpoint to its far end. It is there however little reference that is, below
+  the threshold too, and absent where carriers differ. `site`, on a branch node:
+  `{ leaves, rejoins }`, where on the reference its carriers leave it and rejoin
+  it. A branch node groups haplotypes by those two places and by the length of
+  their own sequence between; that sequence is not compared, so haplotypes in
+  one node can differ inside it by more than the threshold, see
+  [Limits](limits.md)
 - `tracks`: the reference first, then one per distinct folded walk. Each is its
   first input walk's own fields, `sourceTrackID` among them, with these set:
   - `id`: its index in `tracks`
@@ -116,7 +118,9 @@
   end, and the largest single piece of each the fold hid there:
   `largestInsertedBp`, the most bp off the reference between two consecutive
   reference steps the walk keeps, and `largestSkippedBp`, the most reference
-  between two such steps. Both are under the threshold
+  between two such steps. Both are under the threshold, and count loaded
+  sequence only. `lengthOnlyBp` is the bp of the walk's length-only nodes that
+  the fold folded away and draws no node for, part of its `insertedBp`
 
 ### Labels
 
@@ -147,8 +151,9 @@ threshold separates them: at 50 bp the 439 are a track of 413 and a track of 26
 that carry a 584 bp deletion as well.
 
 - How many distinct walks a track stands for is not stated, and [runs](runs.md)
-  name no nodes to tell them apart. A walk with a length-only node is a track of
-  its own
+  name no nodes to tell them apart. A walk with a length-only node drawn is a
+  track of its own, and a walk whose length-only nodes the fold folded away
+  shares a track only with walks that also have some folded away
 - `variation.foldedAwayBp` is the `min`, `median` and `max`, over the track's
   haplotypes, of the bp each differs from the nodes drawn: what it has and they
   lack plus what they have and it skips, leaving out its `outerBp`, so the
@@ -157,6 +162,9 @@ that carry a 584 bp deletion as well.
 - `variation.insertedBp` and `variation.skippedBp` are the two halves, each with
   its own spread. Their sums are not `foldedAwayBp`'s, since the walk with the
   most inserted need not be the one with the most skipped
+- `variation.lengthOnlyBp` is the spread of the walks' `lengthOnlyBp`: how much
+  sequence not read the track folds away. A `max` over 0 marks a track whose
+  route is drawn without some of what its walks were not read for
 
 ## Drawing conventions
 

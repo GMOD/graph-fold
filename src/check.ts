@@ -32,6 +32,8 @@ function records(list: { freq?: number }[]) {
 interface OwnEnds {
   lead: number
   tail: number
+  hollowLead: number
+  hollowTail: number
 }
 
 function outerBounds(
@@ -50,7 +52,9 @@ function outerBounds(
   return ends === undefined || own === undefined
     ? { least: 0, most: 0 }
     : {
-        least: undrawn('before', own.lead) + undrawn('after', own.tail),
+        least:
+          undrawn('before', own.lead - own.hollowLead) +
+          undrawn('after', own.tail - own.hollowTail),
         most: originalBp,
       }
 }
@@ -351,6 +355,13 @@ export function foldProblems<N extends InputNode, T extends InputTrack>(
   const inputLength = new Map(
     nodes.map(n => [n.name, n.sequenceLength ?? n.seq?.length ?? 0]),
   )
+  const hollowLength = new Map(
+    nodes.flatMap(n =>
+      n.lengthOnly === true
+        ? [[n.name, inputLength.get(n.name) ?? 0] as const]
+        : [],
+    ),
+  )
   const reference = result.folded
     ? result.walks.findIndex(walk => walk.track === 0)
     : -1
@@ -365,6 +376,8 @@ export function foldProblems<N extends InputNode, T extends InputTrack>(
       : {
           lead: bpOf(steps.slice(0, first), inputLength),
           tail: bpOf(steps.slice(last + 1), inputLength),
+          hollowLead: bpOf(steps.slice(0, first), hollowLength),
+          hollowTail: bpOf(steps.slice(last + 1), hollowLength),
         }
   }
   return result.folded
@@ -400,7 +413,12 @@ export function foldRunsProblems<N extends InputNode, T extends WalkFields>(
   const ownEnds = (track: number) =>
     track === 0 || offsets[track - 1] === offsets[track]
       ? undefined
-      : { lead: leadBp[track - 1]!, tail: tailBp[track - 1]! }
+      : {
+          lead: leadBp[track - 1]!,
+          tail: tailBp[track - 1]!,
+          hollowLead: 0,
+          hollowTail: 0,
+        }
   return result.folded
     ? foldedProblems(
         [reference.track, ...tracks],

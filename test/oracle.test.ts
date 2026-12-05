@@ -35,7 +35,10 @@ interface Shape {
   folded: boolean
   threshold: number
   members?: Record<string, string[]>
-  tracks: { sequence: string[]; variation?: { walks?: number } }[]
+  tracks: {
+    sequence: string[]
+    variation?: { walks?: number; lengthOnlyBp?: unknown }
+  }[]
   branches: {
     description?: string
     length?: number
@@ -45,7 +48,7 @@ interface Shape {
     alleles?: { refStart: number; refEnd: number; insertedBp: number }[]
     site?: unknown
   }[]
-  walks: { outerBp?: number }[]
+  walks: { outerBp?: number; lengthOnlyBp?: number }[]
   nodes?: { replaces?: unknown; site?: unknown }[]
 }
 
@@ -70,8 +73,26 @@ const allowances: Record<string, Allowance> = {
         {
           ...found,
           walks: found.walks.map(({ outerBp, ...walk }) =>
-            outerBp === 0 ? walk : { outerBp, ...walk },
+            outerBp === 0 || outerBp === undefined
+              ? walk
+              : { outerBp, ...walk },
           ),
+        },
+        expected,
+      ],
+    },
+  "a walk's lengthOnlyBp and its track's spread of them, which the oracle does not have, as it is given no length-only node":
+    {
+      results: (found, expected) => [
+        {
+          ...found,
+          tracks: found.tracks.map(({ variation, ...track }) => {
+            const { lengthOnlyBp: _, ...rest } = variation ?? {}
+            return variation === undefined
+              ? track
+              : { ...track, variation: rest }
+          }),
+          walks: found.walks.map(({ lengthOnlyBp: _, ...walk }) => walk),
         },
         expected,
       ],

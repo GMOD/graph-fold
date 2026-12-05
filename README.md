@@ -37,8 +37,8 @@ if (fold.folded) {
   first, and `fold.nodes` and `fold.tracks` go straight back into it
 - A node marked `lengthOnly: true`, a stretch whose sequence the caller did not
   read, comes back as itself on its own walk wherever the fold keeps it, never
-  merged with another walk's, see
-  [Length-only nodes](docs/folding.md#length-only-nodes)
+  merged with another walk's, and the bp of those it folds away are the walk's
+  `lengthOnlyBp`, see [Length-only nodes](docs/folding.md#length-only-nodes)
 - `tables` is the cut's tables from
   [@gmod/gfa-tabix](https://github.com/GMOD/gfa-tabix-js)
 - `foldRuns` takes the same walks as stretches of the reference instead of node
