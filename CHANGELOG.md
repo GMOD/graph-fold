@@ -1,3 +1,9 @@
+## [2.1.1](https://github.com/GMOD/graph-fold/compare/v2.1.0...v2.1.1) (2026-12-05)
+
+### Bug Fixes
+
+- A length-only stretch folds into the reference where loaded sequence of its length would, under the threshold between two reference steps, and is itself only where the fold keeps it, where it was kept at any length: at the LPA KIV-2 window a fold at 1 kb drew 17,218 length-only boxes over 192,000 px, which hung the browser, and now draws 448 nodes, 420 of them length only ([2631446](https://github.com/GMOD/graph-fold/commit/26314460addc6a27f2341476361e1fdc4686d7b0))
+
 ## [2.1.0](https://github.com/GMOD/graph-fold/compare/v2.0.0...v2.1.0) (2026-12-05)
 
 ### Features
