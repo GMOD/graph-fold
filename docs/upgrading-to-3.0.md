@@ -18,9 +18,14 @@ below, and names the fold makes can differ, which is why they are
 - **`bpLabel` prints Mb** from 999,500 bp: `2.5 Mb` where it printed `2500 kb`,
   and `1 Mb` for 999,999 bp
 - **`foldProblems` checks more:** a branch whose fields are not those of its
-  `form`, and a branch whose carrier does not step its nodes between its `from`
-  and `to`. It no longer reports a step no walk has a base on where a walk's
-  only step on a backbone node is a 0 bp reference node
+  `form`; a branch whose carrier does not step its nodes between its `from` and
+  `to`; a track that steps a branch node no branch lists; a track whose
+  `variation` is not that of its walks; reference nodes that do not tile the
+  reference; a branch outside the reference or whose `deletedBp` is not its
+  span; two nodes of one name; a walk step that names another node than its
+  track steps there; and a stepped node no folded node holds. It no longer
+  reports a step no walk has a base on where a walk's only step on a backbone
+  node is a 0 bp reference node
 
 ## Changed
 
@@ -57,6 +62,11 @@ below, and names the fold makes can differ, which is why they are
   as any run.** Under the threshold it was dropped as a repeat: of `r1 r0`, `r1`
   40 bp and `r0` 20 bp at 100 bp, `r0` was `tail:r1:20`, and now the walk passes
   `r0~r1` twice. Where the backbone is cut there, the branch is `out-of-order`
+- **With `inversions: 'box'`, a copy marks only reversed reference a branch
+  reports.** Reversed reference a repeat covers, or that the walk alone takes
+  under the threshold, is drawn as the walk steps it, where it stepped `inv:`
+  copies no branch listed: `a b c -d -c -b`, `d` 40 bp at 50 bp, draws
+  `a b~c -d inv:b~c`, where it stepped `inv:d`
 - Length-only nodes and tracks whose names hold commas are no longer mistaken
   for others whose names join to the same text
 
