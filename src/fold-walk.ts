@@ -1,11 +1,11 @@
 import { hollowBoxes } from './length-only.ts'
+import { boxVisits, inWalkOrder, loadedAt } from './outside-runs.ts'
 import { foldRun } from './run-visits.ts'
 import { bpOf, stepText } from './steps.ts'
-import { boxVisits, inWalkOrder, loadedAt } from './stretches.ts'
 import { foldedSteps, ownVisit, walkScope } from './visits.ts'
 import { reportRepeats, reportUnwalked } from './walk-branches.ts'
 
-import type { Fold } from './fold-state.ts'
+import type { Fold } from './fold-window.ts'
 import type { DrawnWalk } from './sites.ts'
 import type { FoldedStep } from './types.ts'
 import type { WalkScope } from './visits.ts'

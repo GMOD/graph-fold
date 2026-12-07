@@ -4,12 +4,18 @@ import { branchRegistry } from './branches.ts'
 import { foldWalk } from './fold-walk.ts'
 import { haplotypeCounter, haplotypesOf } from './haplotypes.ts'
 import { nodeRegistry } from './node-registry.ts'
+import { prepareWalks } from './prepare-walks.ts'
 import { referenceFrame } from './reference.ts'
 import { drawnWalks, openSiteTest, siteLeaders } from './sites.ts'
 import { foldedTracks } from './tracks.ts'
-import { prepareWalks } from './walk-runs.ts'
 
-import type { Fold } from './fold-state.ts'
+import type { Backbone } from './backbone.ts'
+import type { BranchRegistry } from './branches.ts'
+import type { Anchor } from './chain.ts'
+import type { Allele } from './cluster.ts'
+import type { LengthOnlyStep } from './length-only.ts'
+import type { NodeRegistry } from './node-registry.ts'
+import type { ReferenceFrame } from './reference.ts'
 import type {
   Folded,
   FoldedWalk,
@@ -17,7 +23,39 @@ import type {
   WalkEnds,
   WalkFields,
 } from './types.ts'
-import type { FoldWindow } from './window.ts'
+
+export interface CoreWalk {
+  index: number
+  row: number
+  name: string
+  freq: number
+  anchors: Anchor[]
+  steps: number
+  bp: number
+  hold: (from: number, to: number) => Iterable<string>
+  lengthOnly: (from: number, to: number) => LengthOnlyStep[]
+}
+
+export interface FoldWindow<T extends WalkFields> {
+  tracks: T[]
+  reference: number
+  refNames: string[]
+  refLengths: number[]
+  refBase: number
+  walks: CoreWalk[]
+  taken: (name: string) => boolean
+}
+
+export interface Fold {
+  frame: ReferenceFrame
+  threshold: number
+  boxed: boolean
+  isOpen: (allele: Allele) => boolean
+  leaderOf: Map<string, Allele>
+  backbone: Backbone
+  nodes: NodeRegistry
+  branches: BranchRegistry
+}
 
 export function foldWindow<T extends WalkFields>(
   {

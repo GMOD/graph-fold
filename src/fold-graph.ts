@@ -7,9 +7,9 @@ import { trackName } from './tracks.ts'
 import { unfolded, whyRefused } from './unfolded.ts'
 
 import type { Anchor } from './chain.ts'
+import type { CoreWalk, FoldWindow } from './fold-window.ts'
 import type { LengthOnlyStep } from './length-only.ts'
 import type { FoldOptions, InputNode, InputTrack } from './types.ts'
-import type { CoreWalk, FoldWindow } from './window.ts'
 
 function lengthOfNode({ sequenceLength, seq }: InputNode) {
   return sequenceLength ?? seq?.length ?? 0

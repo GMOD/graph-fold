@@ -1,5 +1,4 @@
 import { endStep, firstRef, lastRef } from './chain.ts'
-import { bpOf } from './steps.ts'
 import {
   boxVisits,
   endBoxes,
@@ -8,7 +7,9 @@ import {
   joinPlace,
   loadedAt,
   stretch,
-} from './stretches.ts'
+} from './outside-runs.ts'
+import { inRefOrder, piecesOf } from './prepare-walks.ts'
+import { bpOf } from './steps.ts'
 import { ownVisit } from './visits.ts'
 import {
   openVisit,
@@ -18,12 +19,11 @@ import {
   reportRunDetours,
   walkEnd,
 } from './walk-branches.ts'
-import { inRefOrder, piecesOf } from './walk-runs.ts'
 
-import type { Fold } from './fold-state.ts'
-import type { BoxedVisit } from './stretches.ts'
+import type { Fold } from './fold-window.ts'
+import type { BoxedVisit } from './outside-runs.ts'
+import type { Detour, DrawnRun } from './prepare-walks.ts'
 import type { Visit, WalkScope } from './visits.ts'
-import type { Detour, DrawnRun } from './walk-runs.ts'
 
 function insertionVisit(
   { frame, nodes }: Fold,

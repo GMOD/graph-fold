@@ -1,8 +1,8 @@
 import { alleleKey, clusterLeaders } from './cluster.ts'
 
 import type { Allele } from './cluster.ts'
+import type { ChainedRun, PreparedWalk } from './prepare-walks.ts'
 import type { SiteRef } from './types.ts'
-import type { ChainedRun, PreparedWalk } from './walk-runs.ts'
 
 export function siteKeyOf({ leaves, rejoins }: SiteRef) {
   return `${leaves}:${rejoins}`

@@ -3,6 +3,7 @@ import { foldWindow } from './fold-window.ts'
 import { unfolded, whyRefused } from './unfolded.ts'
 
 import type { Anchor } from './chain.ts'
+import type { CoreWalk, FoldWindow } from './fold-window.ts'
 import type {
   FoldResult,
   ReferenceNode,
@@ -10,7 +11,6 @@ import type {
   RunsInput,
   WalkFields,
 } from './types.ts'
-import type { CoreWalk, FoldWindow } from './window.ts'
 
 export function referenceIndex({ reference }: RunsInput) {
   const { nodes, starts } = reference

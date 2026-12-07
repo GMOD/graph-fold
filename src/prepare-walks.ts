@@ -12,10 +12,10 @@ import { bpOf } from './steps.ts'
 
 import type { Anchor, Run } from './chain.ts'
 import type { Allele } from './cluster.ts'
+import type { CoreWalk } from './fold-window.ts'
 import type { HollowBox } from './length-only.ts'
 import type { ReferenceFrame } from './reference.ts'
 import type { EndTable, WalkEnds } from './types.ts'
-import type { CoreWalk } from './window.ts'
 
 export interface Detour extends Allele {
   pair: number

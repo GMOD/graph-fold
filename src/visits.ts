@@ -1,11 +1,11 @@
-import { piecesOf } from './walk-runs.ts'
+import { piecesOf } from './prepare-walks.ts'
 
 import type { Passes } from './branches.ts'
-import type { Fold } from './fold-state.ts'
+import type { Fold } from './fold-window.ts'
+import type { ChainedRun } from './prepare-walks.ts'
 import type { ReferenceFrame } from './reference.ts'
 import type { DrawnWalk } from './sites.ts'
 import type { FoldedStep } from './types.ts'
-import type { ChainedRun } from './walk-runs.ts'
 
 export interface Visit {
   node: string

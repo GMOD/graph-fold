@@ -1,14 +1,14 @@
 import { kindOf } from './branches.ts'
 import { alleleKey } from './cluster.ts'
+import { lengthOnlyBranch } from './outside-runs.ts'
 import { bpOf } from './steps.ts'
-import { lengthOnlyBranch } from './stretches.ts'
 import { ownVisit } from './visits.ts'
 
 import type { Allele } from './cluster.ts'
-import type { Fold } from './fold-state.ts'
-import type { BoxedVisit } from './stretches.ts'
+import type { Fold } from './fold-window.ts'
+import type { BoxedVisit } from './outside-runs.ts'
+import type { ChainedRun, DrawnRun, OpenEnd } from './prepare-walks.ts'
 import type { Visit, WalkScope } from './visits.ts'
-import type { ChainedRun, DrawnRun, OpenEnd } from './walk-runs.ts'
 
 function stretchesOf(keys: (string | undefined)[]) {
   const stretches: { from: number; to: number }[] = []

@@ -9,7 +9,7 @@ import { ownVisit } from './visits.ts'
 
 import type { BranchDraft } from './branches.ts'
 import type { Allele } from './cluster.ts'
-import type { Fold } from './fold-state.ts'
+import type { Fold } from './fold-window.ts'
 import type { HollowBox, LengthOnlyStep } from './length-only.ts'
 import type { ReferenceFrame } from './reference.ts'
 import type { Visit, WalkScope } from './visits.ts'
