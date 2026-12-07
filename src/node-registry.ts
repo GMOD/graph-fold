@@ -1,0 +1,125 @@
+import { siteKeyOf } from './sites.ts'
+
+import type { Backbone } from './backbone.ts'
+import type { Allele } from './cluster.ts'
+import type { LengthOnlyStep } from './length-only.ts'
+import type { ReferenceFrame } from './reference.ts'
+import type { FoldedNode } from './types.ts'
+
+export function nodeRegistry(
+  { refNames, refPos, siteOf }: ReferenceFrame,
+  { segments, names: backbone, unusedName }: Backbone,
+  taken: (name: string) => boolean,
+) {
+  const folded = new Map<string, FoldedNode>()
+  const members = new Map<string, Set<string>>()
+  for (const { name, start, end, length } of segments) {
+    folded.set(name, {
+      name,
+      sequenceLength: length,
+      kind: 'reference',
+      refStart: refPos(start),
+      refEnd: refPos(end),
+    })
+    members.set(name, new Set(refNames.slice(start, end)))
+  }
+
+  const replacedBy = new Map<string, { refStart: number; refEnd: number }>()
+  const unlike = new Set<string>()
+  const replaces = (name: string, refStart: number, refEnd: number) => {
+    const seen = replacedBy.get(name)
+    if (seen === undefined) {
+      replacedBy.set(name, { refStart, refEnd })
+    } else if (seen.refStart !== refStart || seen.refEnd !== refEnd) {
+      unlike.add(name)
+    }
+  }
+
+  const placedAt = new Map<string, string>()
+  const unplaced = new Set<string>()
+  const branchNode = (
+    given: string,
+    length: number,
+    at?: Allele,
+    lengthOnly = false,
+  ) => {
+    const name = lengthOnly ? given : unusedName(given)
+    const place = at === undefined ? '' : siteKeyOf(siteOf(at))
+    if ((placedAt.get(name) ?? place) !== place) {
+      unplaced.add(name)
+      unlike.add(name)
+    }
+    placedAt.set(name, place)
+    if (!folded.has(name)) {
+      folded.set(name, {
+        name,
+        sequenceLength: length,
+        kind: 'branch',
+        ...(at === undefined
+          ? {}
+          : {
+              refStart: refPos(at.left),
+              refEnd: refPos(at.right),
+              site: siteOf(at),
+            }),
+        ...(lengthOnly ? { lengthOnly } : {}),
+      })
+      members.set(name, new Set())
+    }
+    return name
+  }
+
+  const joinedNames = new Map<string, string>()
+  const joinedTaken = new Set<string>()
+  const fresh = (name: string): string =>
+    taken(name) || backbone.has(name) || joinedTaken.has(name)
+      ? fresh(`${name}'`)
+      : name
+  const joinedName = (steps: LengthOnlyStep[]) => {
+    const key = steps.map(step => step.name).join('\0')
+    const name =
+      joinedNames.get(key) ?? fresh(`${steps[0]!.name}~${steps.at(-1)!.name}`)
+    joinedNames.set(key, name)
+    joinedTaken.add(name)
+    return name
+  }
+
+  const invertedCopy = (name: string) => {
+    const original = folded.get(name)!
+    const copy = unusedName(`inv:${name}`)
+    if (!folded.has(copy)) {
+      folded.set(copy, {
+        ...original,
+        name: copy,
+        kind: 'branch',
+        invertedOf: name,
+      })
+      members.set(copy, new Set(members.get(name)))
+    }
+    return copy
+  }
+
+  return {
+    folded,
+    members,
+    replaces,
+    branchNode,
+    joinedName,
+    invertedCopy,
+    insideInversion: (name: string, length: number, at: Allele) =>
+      branchNode(`inv:${name}`, length, at),
+    nodeList: () =>
+      [...folded.values()].map(node => {
+        const replaced = replacedBy.get(node.name)
+        const { refStart: _, refEnd: __, site: ___, ...unsited } = node
+        const placed = unplaced.has(node.name) ? unsited : node
+        return replaced === undefined || unlike.has(node.name)
+          ? placed
+          : { ...placed, replaces: replaced }
+      }),
+    memberLists: () =>
+      Object.fromEntries([...members].map(([name, held]) => [name, [...held]])),
+  }
+}
+
+export type NodeRegistry = ReturnType<typeof nodeRegistry>

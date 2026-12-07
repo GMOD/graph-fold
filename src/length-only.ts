@@ -1,0 +1,72 @@
+import { bpOf, stepText } from './steps.ts'
+
+export interface LengthOnlyStep {
+  at: number
+  name: string
+  reversed: boolean
+  length: number
+}
+
+export interface HollowBox {
+  steps: LengthOnlyStep[]
+  bp: number
+}
+
+export function hollowBoxes(
+  steps: LengthOnlyStep[],
+  threshold: number,
+  keepAll: boolean,
+) {
+  const groups: LengthOnlyStep[][] = []
+  for (const step of steps) {
+    const last = groups.at(-1)
+    if (
+      last !== undefined &&
+      step.length < threshold &&
+      last[0]!.length < threshold
+    ) {
+      last.push(step)
+    } else {
+      groups.push([step])
+    }
+  }
+  return groups.flatMap(group => {
+    const box: HollowBox = { steps: group, bp: bpOf(group) }
+    return keepAll || box.bp >= threshold ? [box] : []
+  })
+}
+
+export function firstLoaded(from: number, hollow: LengthOnlyStep[]) {
+  return hollow.reduce((at, step) => (step.at === at ? at + 1 : at), from)
+}
+
+export function stepsBetween(
+  steps: LengthOnlyStep[],
+  from: number,
+  to: number,
+) {
+  let low = 0
+  let high = steps.length
+  while (low < high) {
+    const mid = (low + high) >>> 1
+    if (steps[mid]!.at < from) {
+      low = mid + 1
+    } else {
+      high = mid
+    }
+  }
+  let end = low
+  while (end < steps.length && steps[end]!.at < to) {
+    end += 1
+  }
+  return steps.slice(low, end)
+}
+
+export function readsBackward(steps: LengthOnlyStep[]) {
+  const reversed = steps.filter(step => step.reversed).length
+  const along = steps.map(step => stepText(step.name, step.reversed))
+  const against = steps.map(step => stepText(step.name, !step.reversed))
+  return 2 * reversed === steps.length
+    ? against.reverse().join('\0') < along.join('\0')
+    : 2 * reversed > steps.length
+}

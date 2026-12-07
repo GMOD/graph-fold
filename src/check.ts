@@ -1,4 +1,4 @@
-import { endKind } from './fold.ts'
+import { endKind } from './ends.ts'
 import { haplotypeCounter } from './haplotypes.ts'
 
 import type {

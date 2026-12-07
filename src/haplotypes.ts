@@ -17,3 +17,7 @@ export function haplotypeCounter(tracks: WalkFields[]) {
     return [...weights.values()].reduce((sum, weight) => sum + weight, 0)
   }
 }
+
+export function haplotypesOf(tracks: WalkFields[]) {
+  return haplotypeCounter(tracks)(tracks.keys())
+}

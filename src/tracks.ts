@@ -1,0 +1,121 @@
+import { haplotypeKey } from './haplotypes.ts'
+import { referenceLabel, trackLabel } from './labels.ts'
+import { noVariation, variationOf } from './variation.ts'
+
+import type { FoldedWalkDraft } from './fold-walk.ts'
+import type { FoldedTrack, WalkFields } from './types.ts'
+import type { WalkVariation } from './variation.ts'
+
+export function trackName(track: WalkFields, index: number) {
+  return track.name ?? `track ${index}`
+}
+
+function groupWalks(
+  foldedWalks: FoldedWalkDraft[],
+  marked: Map<number, string[]>,
+) {
+  const groups = new Map<string, number[]>()
+  foldedWalks.forEach(({ walk, sequence, lengthOnlyBp }, w) => {
+    const key = [
+      sequence.join('\0'),
+      lengthOnlyBp > 0 ? 'hides length only' : '',
+      ...(marked.get(walk.index) ?? []),
+    ].join('\n')
+    const group = groups.get(key)
+    if (group === undefined) {
+      groups.set(key, [w])
+    } else {
+      group.push(w)
+    }
+  })
+  return [...groups.values()]
+}
+
+function haplotypeVariation<T extends WalkFields>(
+  tracks: T[],
+  held: FoldedWalkDraft[],
+) {
+  const byHaplotype = new Map<
+    string | number,
+    WalkVariation & { name: string }
+  >()
+  for (const { walk, insertedBp, skippedBp, lengthOnlyBp } of held) {
+    const key = haplotypeKey(tracks, walk.index)
+    const seen = byHaplotype.get(key)
+    byHaplotype.set(
+      key,
+      seen === undefined
+        ? {
+            name: tracks[walk.index]!.haplotype ?? walk.name,
+            insertedBp,
+            skippedBp,
+            lengthOnlyBp,
+            freq: walk.freq,
+          }
+        : {
+            ...seen,
+            insertedBp: seen.insertedBp + insertedBp,
+            skippedBp: seen.skippedBp + skippedBp,
+            lengthOnlyBp: seen.lengthOnlyBp + lengthOnlyBp,
+            freq: Math.max(seen.freq, walk.freq),
+          },
+    )
+  }
+  return [...byHaplotype.values()]
+}
+
+export function foldedTracks<T extends WalkFields>(
+  tracks: T[],
+  reference: number,
+  referenceSequence: string[],
+  foldedWalks: FoldedWalkDraft[],
+  marked: Map<number, string[]>,
+  haplotypesIn: (walks: Iterable<number>) => number,
+) {
+  const groups = groupWalks(foldedWalks, marked)
+  const trackOfWalk = new Map<number, number>()
+  const refTrack = tracks[reference]!
+  const refName = trackName(refTrack, reference)
+  const refHaplotypes = haplotypesIn([reference])
+  const referenceTrack: FoldedTrack<T> = {
+    ...refTrack,
+    id: 0,
+    name: refName,
+    label: referenceLabel(refName, refHaplotypes),
+    sequence: referenceSequence,
+    freq: refTrack.freq ?? 1,
+    haplotypes: refHaplotypes,
+    sourceTrackID: refTrack.sourceTrackID ?? 0,
+    names: [refName],
+    variation: noVariation,
+  }
+  const haplotypeTracks = groups.map((group, g) => {
+    const held = group.map(w => foldedWalks[w]!)
+    const first = held[0]!
+    const id = g + 1
+    for (const { walk } of held) {
+      trackOfWalk.set(walk.index, id)
+    }
+    const freq = held.reduce((sum, { walk }) => sum + walk.freq, 0)
+    const haplotypes = haplotypesIn(held.map(({ walk }) => walk.index))
+    const names = held.map(({ walk }) => walk.name)
+    const byHaplotype = haplotypeVariation(tracks, held)
+    const track: FoldedTrack<T> = {
+      ...tracks[first.walk.index]!,
+      id,
+      name: first.walk.name,
+      label: trackLabel(
+        haplotypes,
+        held.length === 1 ? names : byHaplotype.map(h => h.name),
+      ),
+      sequence: first.sequence,
+      freq,
+      haplotypes,
+      sourceTrackID: tracks[first.walk.index]!.sourceTrackID ?? id,
+      names,
+      variation: variationOf(byHaplotype),
+    }
+    return track
+  })
+  return { referenceTrack, haplotypeTracks, trackOfWalk }
+}
