@@ -51,7 +51,12 @@
   tell two such walks apart. No branch reports it, since it has no position on
   the reference, and its bp are those the caller loaded
 - The backbone is cut at every breakpoint a kept branch or run uses, and each
-  piece between two cuts is one merged node
+  piece between two cuts is one merged node, `<first>~<last>` where it holds
+  more than one reference node
+- A name the fold makes, of a merged node, a branch node such as `ins:…`,
+  `lead:…` or `off:…`, a copy or a join of length-only nodes, takes a `'` more
+  where an input node or a merged node has it already, until none does, so it
+  never merges with another node
 - Walks that fold to the same steps become one track whose `freq` is their sum
   and whose `haplotypes` counts their distinct haplotypes
 - Each branch's `form` names which of these it is: a `detour`, an `inversion`, a

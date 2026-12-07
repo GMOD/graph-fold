@@ -1865,6 +1865,58 @@ describe("inversions: 'box'", () => {
   })
 })
 
+describe('a name the fold makes', () => {
+  test('of merged reference takes a name no input node has', () => {
+    const result = fold(
+      { p: 100, q: 100, 'p~q': 100, r: 100, x: 500, y: 500 },
+      ['p q p~q r', 'p q x p~q r', 'p q p~q y r'],
+      { threshold: 50 },
+    )
+    expect(sequences(result)).toEqual([
+      "p~q' p~q r",
+      "p~q' ins:q:500 p~q r",
+      "p~q' p~q ins:p~q:500 r",
+    ])
+    expect(result.members).toMatchObject({ "p~q'": ['p', 'q'], 'p~q': ['p~q'] })
+  })
+
+  test('of a branch takes a name no input node has', () => {
+    const result = fold(
+      { a: 100, 'lead:a:500': 100, b: 100, x: 500, y: 500 },
+      ['a lead:a:500 b', 'x a lead:a:500 b', 'a x lead:a:500 y b'],
+      { threshold: 50 },
+    )
+    expect(sequences(result)).toEqual([
+      'a lead:a:500 b',
+      "lead:a:500' a lead:a:500 b",
+      'a ins:a:500 lead:a:500 ins:lead:a:500:500 b',
+    ])
+  })
+
+  test('of a branch is not a length-only node of that name', () => {
+    const { nodes, tracks } = graph(
+      { a: 100, b: 100, c: 100, x: 500, 'ins:a:500': 2000 },
+      ['a b c', 'a x b c', 'a b ins:a:500 c'],
+    )
+    const marked = nodes.map(node =>
+      node.name === 'ins:a:500' ? { ...node, lengthOnly: true } : node,
+    )
+    const result = foldGraph(marked, tracks, { threshold: 50 })
+    expect(foldProblems(marked, tracks, result)).toEqual([])
+    expect(sequences(result)).toEqual([
+      'a b c',
+      "a ins:a:500' b c",
+      'a b ins:a:500 c',
+    ])
+    expect(
+      result.folded ? result.nodes.filter(node => node.kind === 'branch') : [],
+    ).toMatchObject([
+      { name: "ins:a:500'", sequenceLength: 500 },
+      { name: 'ins:a:500', sequenceLength: 2000, lengthOnly: true },
+    ])
+  })
+})
+
 describe('what a track hides', () => {
   test('a track states the spread of what was folded away, by haplotype', () => {
     const result = fold(

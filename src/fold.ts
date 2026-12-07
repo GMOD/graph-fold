@@ -592,6 +592,9 @@ export function foldWindow<T extends WalkFields>(
     })
   }
   const bounds = [...breakpoints].sort((a, b) => a - b)
+  const backbone = new Set<string>()
+  const unusedName = (name: string): string =>
+    taken(name) || backbone.has(name) ? unusedName(`${name}'`) : name
   const segmentOf: number[] = []
   const segments = bounds.slice(0, -1).map((start, segment) => {
     const end = bounds[segment + 1]!
@@ -600,8 +603,10 @@ export function foldWindow<T extends WalkFields>(
     }
     const first = refNames[start]!
     const last = refNames[end - 1]!
+    const name = end - start === 1 ? first : unusedName(`${first}~${last}`)
+    backbone.add(name)
     return {
-      name: end - start === 1 ? first : `${first}~${last}`,
+      name,
       start,
       end,
       length: refBp(start, end),
@@ -639,11 +644,12 @@ export function foldWindow<T extends WalkFields>(
   const placedAt = new Map<string, string>()
   const unplaced = new Set<string>()
   const branchNode = (
-    name: string,
+    given: string,
     length: number,
     at?: Allele,
     lengthOnly = false,
   ) => {
+    const name = lengthOnly ? given : unusedName(given)
     const place = at === undefined ? '' : siteKeyOf(siteOf(at))
     if ((placedAt.get(name) ?? place) !== place) {
       unplaced.add(name)
@@ -669,12 +675,12 @@ export function foldWindow<T extends WalkFields>(
     return name
   }
 
-  const unusedName = (name: string): string =>
-    taken(name) ? unusedName(`${name}'`) : name
   const joinedNames = new Map<string, string>()
   const joinedTaken = new Set<string>()
   const fresh = (name: string): string =>
-    taken(name) || joinedTaken.has(name) ? fresh(`${name}'`) : name
+    taken(name) || backbone.has(name) || joinedTaken.has(name)
+      ? fresh(`${name}'`)
+      : name
   const joinedName = (steps: LengthOnlyStep[]) => {
     const key = steps.map(step => step.name).join('\0')
     const name =
@@ -698,7 +704,7 @@ export function foldWindow<T extends WalkFields>(
     return copy
   }
   const insideInversion = (name: string, length: number, at: Allele) =>
-    branchNode(unusedName(`inv:${name}`), length, at)
+    branchNode(`inv:${name}`, length, at)
 
   const branches = new Map<string, BranchDraft>()
   const carriers = new Map<string, Set<number>>()
