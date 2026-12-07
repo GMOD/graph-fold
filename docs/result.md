@@ -83,11 +83,30 @@
   node lists its reference nodes in order and then the nodes of the variants
   folded into it; an insertion lists the nodes of every allele drawn as it
 - `branches`, in reference order:
-  - `kind`: `insertion`, `deletion`, `inversion` or `other`. The fold writes no
-    sentence for a branch: `other` with both `insertedBp` and `deletedBp` is a
-    replacement, and with `copies` a repeat. One with neither inserted nor
-    deleted bp, no `copies` and backbone nodes in `nodes` is reference the walk
-    takes out of order: `a c d b e` takes `b` after `c` and `d`
+  - `kind`: `insertion`, `deletion`, `inversion` or `other`, by the branch's
+    sizes. The fold writes no sentence for a branch
+  - `form`: what the branch is, which every branch has and which tells one of
+    kind `other` from another:
+    - `detour`: walks leave the reference and rejoin it inside the window,
+      between two reference steps, or over reference a walk leaves unwalked
+      between two of its runs. Its `kind` is `insertion`, `deletion`, or `other`
+      for a replacement, and it has `site`, `from` and `to`
+    - `departure`: a departure that continues past the window, with `open` and
+      `beyond`, see [Open ends](runs.md#open-ends)
+    - `walk-end`: a walk that starts or ends inside the window, with no node and
+      no bp, not `anchored`
+    - `repeat`: reference a walk passes more than once, with `copies`
+    - `out-of-order`: reference a walk takes out of order, with no bp and its
+      backbone nodes in `nodes`: `a c d b e` takes `b` after `c` and `d`
+    - `inversion`: reference a walk takes against its direction, kind
+      `inversion`
+    - `overhang`: one node of sequence off the reference before a walk's first
+      reference step or after its last, which never rejoins in the window
+    - `junction`: one node of sequence a walk has of its own between two of its
+      runs, as at the breakpoint of an inversion
+    - `length-only`: length-only nodes alone, wherever walks step them, see
+      [Length-only nodes](folding.md#length-only-nodes). Its `kind` is by their
+      bp and the reference they replace
   - `insertedBp`, `deletedBp`, `refStart`, `refEnd`: positions are on the
     reference, counted from the reference track's `indexOfFirstBase`
   - `haplotypes`: the distinct haplotypes of the walks that carry it, each once
@@ -145,10 +164,11 @@ Every renderer should print the same text, so the package makes it:
 on a node that is not there, a jump no branch reports, a haplotype count that
 changed, a track whose `haplotypes` is not its walks', a walk whose bp do not
 reconcile, a branch that counts more haplotypes than its tracks hold, a branch
-whose carrier does not step its nodes between its `from` and `to`, a step that
-hides a piece off the reference or a skip of it at or over the threshold, and an
-`outerBp` other than 0 without `ends`, or short of the bp past an end given as
-anything but a whole `beyond` departure.
+whose carrier does not step its nodes between its `from` and `to`, a branch
+whose fields are not those of its `form`, a step that hides a piece off the
+reference or a skip of it at or over the threshold, and an `outerBp` other than
+0 without `ends`, or short of the bp past an end given as anything but a whole
+`beyond` departure.
 
 ## What a tube hides
 

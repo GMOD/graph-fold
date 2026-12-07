@@ -841,7 +841,7 @@ export function foldWindow<T extends WalkFields>(
     const lengthOnlyBranch = (
       visited: Visit[],
       place: string,
-      draft: Omit<BranchDraft, 'nodes'>,
+      draft: Omit<BranchDraft, 'nodes' | 'form'>,
     ) => {
       const nodes = visited.map(visit => visit.node)
       const along = visited.every(visit => visit.reversed)
@@ -849,6 +849,7 @@ export function foldWindow<T extends WalkFields>(
         : nodes
       carry(`length-only:${place}:${along.join('\0')}`, walk, () => ({
         ...draft,
+        form: 'length-only',
         nodes,
       }))
     }
@@ -881,6 +882,7 @@ export function foldWindow<T extends WalkFields>(
       bp: number,
       boundary: number,
       fallback: Visit | undefined,
+      form: 'overhang' | 'junction',
     ) => {
       const hollow = walk.lengthOnly(from, to)
       const loadedBp = bp - bpOf(hollow)
@@ -915,6 +917,7 @@ export function foldWindow<T extends WalkFields>(
       if (node !== undefined) {
         carry(node, walk, () => ({
           kind: 'other',
+          form,
           insertedBp: loadedBp,
           deletedBp: 0,
           refStart: refPos(boundary),
@@ -949,6 +952,7 @@ export function foldWindow<T extends WalkFields>(
       if (unwalked >= threshold && leftward === (starts !== mostlyReversed)) {
         carry(`end:${boundary}:${leftward}`, walk, () => ({
           kind: 'other',
+          form: 'walk-end',
           insertedBp: 0,
           deletedBp: 0,
           refStart: refPos(boundary),
@@ -985,6 +989,7 @@ export function foldWindow<T extends WalkFields>(
       }
       carry(key, walk, () => ({
         kind: kindOf(drawnSite.inserted, deletedBp),
+        form: 'detour',
         insertedBp: drawnSite.inserted,
         deletedBp,
         refStart: refPos(drawnSite.left),
@@ -1042,6 +1047,7 @@ export function foldWindow<T extends WalkFields>(
       if (open.emitted) {
         carry(key, walk, () => ({
           kind: kindOf(inserted, deletedBp),
+          form: 'departure',
           insertedBp: inserted,
           deletedBp,
           ...(deletedBp > 0 ? span : { refStart: at, refEnd: at }),
@@ -1130,6 +1136,7 @@ export function foldWindow<T extends WalkFields>(
         )
         carry(key, walk, () => ({
           kind: 'other',
+          form: 'repeat',
           insertedBp: 0,
           deletedBp: 0,
           refStart: refPos(from),
@@ -1179,7 +1186,15 @@ export function foldWindow<T extends WalkFields>(
           walkEnd(entered, !run.reversed, true)
         }
         if (walk.read[0] !== true) {
-          stretch(leadLabel, 0, first.at, first.bp, entered, undefined)
+          stretch(
+            leadLabel,
+            0,
+            first.at,
+            first.bp,
+            entered,
+            undefined,
+            'overhang',
+          )
         } else if (leadOpen !== undefined && leadNode !== undefined) {
           openVisit(leadOpen, leadNode, run.reversed, 0, first.at, first.bp)
         } else if (leadOpen === undefined) {
@@ -1195,6 +1210,7 @@ export function foldWindow<T extends WalkFields>(
           first.bp - endBp(left),
           reached,
           visits.at(-1),
+          'junction',
         )
         if (before.reversed === run.reversed) {
           const from = Math.min(entered, reached)
@@ -1202,6 +1218,7 @@ export function foldWindow<T extends WalkFields>(
           if (segmentsIn(from, to).every(s => passes[s]!.total < 2)) {
             carry(`back:${from}:${to}:${against(run)}`, walk, () => ({
               kind: 'other',
+              form: 'out-of-order',
               insertedBp: 0,
               deletedBp: 0,
               refStart: refPos(from),
@@ -1227,6 +1244,7 @@ export function foldWindow<T extends WalkFields>(
           (r === runs.length - 2 && walk.shortAtEdge[1] === true)
         carry(`inversion:${start}:${end}:${open}`, walk, () => ({
           kind: 'inversion',
+          form: 'inversion',
           insertedBp: 0,
           deletedBp: 0,
           refStart: refPos(start),
@@ -1399,6 +1417,7 @@ export function foldWindow<T extends WalkFields>(
             walk.bp - endBp(last),
             left,
             undefined,
+            'overhang',
           )
           if (walk.told[1] === true) {
             walkEnd(left, run.reversed, false)

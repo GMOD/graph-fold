@@ -54,6 +54,11 @@
   piece between two cuts is one merged node
 - Walks that fold to the same steps become one track whose `freq` is their sum
   and whose `haplotypes` counts their distinct haplotypes
+- Each branch's `form` names which of these it is: a `detour`, an `inversion`, a
+  `repeat`, reference taken `out-of-order`, an `overhang` before a walk's first
+  reference step or after its last, a `junction` between two of its runs, a
+  `walk-end`, a `departure` past the window or `length-only` nodes, see
+  [Result](result.md#folded)
 
 ## Length-only nodes
 
@@ -82,11 +87,12 @@ that same node:
   the walk's `lengthOnlyBp`, and keeps such a walk off the track of any walk
   that folds away none, so a renderer can mark it
 - The walk leaves the reference where it does and rejoins it where it does, and
-  the branch that reports the length-only nodes lists them alone in `nodes`,
-  with the haplotypes of the walks that step them there. A node that walks step
-  at more than one place, at two sites, as a repeat array can, or at a site and
-  at a walk's end or on a walk with no reference step, is a branch at each, and
-  the node itself has no `site`, `refStart`, `refEnd` or `replaces`
+  the branch that reports the length-only nodes, of form `length-only`, lists
+  them alone in `nodes`, with the haplotypes of the walks that step them there.
+  A node that walks step at more than one place, at two sites, as a repeat array
+  can, or at a site and at a walk's end or on a walk with no reference step, is
+  a branch at each, and the node itself has no `site`, `refStart`, `refEnd` or
+  `replaces`
 - Where nothing loaded is there to fold into, on a walk with no reference step,
   before its first reference step or after its last, every stretch not read is
   drawn, short ones joined. Where `ends` are given, an end that holds a

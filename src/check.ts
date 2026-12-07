@@ -2,6 +2,8 @@ import { endKind } from './fold.ts'
 import { haplotypeCounter } from './haplotypes.ts'
 
 import type {
+  Branch,
+  BranchForm,
   FoldResult,
   Folded,
   InputNode,
@@ -351,7 +353,90 @@ function foldedProblems(
       }
     }
   })
+  const noBp = (branch: Branch) =>
+    branch.insertedBp === 0 && branch.deletedBp === 0
+  const lengthOnlyAlone = (branch: Branch) =>
+    branch.nodes.length > 0 && branch.nodes.every(name => lengthOnly.has(name))
+  const ownNode = (branch: Branch) =>
+    branch.kind === 'other' &&
+    branch.nodes.length === 1 &&
+    !lengthOnlyAlone(branch) &&
+    branch.deletedBp === 0 &&
+    branch.insertedBp === bpOf(branch.nodes, foldedLength) &&
+    branch.refStart === branch.refEnd &&
+    branch.from === undefined &&
+    branch.to === undefined
+  const forms: Record<BranchForm, [string, (branch: Branch) => boolean]> = {
+    detour: [
+      'has a site and the backbone nodes either side of it',
+      branch =>
+        branch.kind !== 'inversion' &&
+        branch.open !== true &&
+        branch.site !== undefined &&
+        branch.from !== undefined &&
+        branch.to !== undefined,
+    ],
+    departure: [
+      'is open, with a site and a beyond',
+      branch =>
+        branch.kind !== 'inversion' &&
+        branch.open === true &&
+        branch.site !== undefined &&
+        branch.beyond !== undefined,
+    ],
+    'walk-end': [
+      'has no node and no bp, at one position, and is not anchored',
+      branch =>
+        branch.kind === 'other' &&
+        noBp(branch) &&
+        branch.nodes.length === 0 &&
+        branch.refStart === branch.refEnd &&
+        !branch.anchored,
+    ],
+    repeat: [
+      'has nodes, copies and no bp',
+      branch =>
+        branch.kind === 'other' &&
+        noBp(branch) &&
+        branch.nodes.length > 0 &&
+        branch.copies !== undefined,
+    ],
+    'out-of-order': [
+      'has backbone nodes alone and no bp',
+      branch =>
+        branch.kind === 'other' &&
+        noBp(branch) &&
+        branch.nodes.length > 0 &&
+        branch.nodes.every(name => kindOf.get(name) === 'reference'),
+    ],
+    inversion: [
+      'is kind inversion, with nodes and no bp',
+      branch =>
+        branch.kind === 'inversion' && noBp(branch) && branch.nodes.length > 0,
+    ],
+    overhang: ['is one node of its insertedBp, at one position', ownNode],
+    junction: ['is one node of its insertedBp, at one position', ownNode],
+    'length-only': ['has length-only nodes alone', lengthOnlyAlone],
+  }
+  const onlyIn: [string, (branch: Branch) => boolean, BranchForm][] = [
+    ['copies', branch => branch.copies !== undefined, 'repeat'],
+    ['a beyond', branch => branch.beyond !== undefined, 'departure'],
+    ['kind inversion', branch => branch.kind === 'inversion', 'inversion'],
+    ['length-only nodes alone', lengthOnlyAlone, 'length-only'],
+  ]
   for (const branch of result.branches) {
+    const at = `${branch.refStart}-${branch.refEnd}`
+    const [has, fits] = forms[branch.form]
+    if (!fits(branch)) {
+      problems.push(`a ${branch.form} ${has}, and the one at ${at} does not`)
+    }
+    for (const [fact, holds, form] of onlyIn) {
+      if (branch.form !== form && holds(branch)) {
+        problems.push(
+          `${branch.form} at ${at} has ${fact}, which only a ${form} has`,
+        )
+      }
+    }
     if (
       branch.tracks.length === 0 ||
       branch.tracks.some(id => result.tracks[id] === undefined)

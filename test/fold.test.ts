@@ -12,6 +12,7 @@ import { clusterProblems } from './cluster-check.ts'
 import { randomEnds, randomGraph } from './random.ts'
 
 import type {
+  BranchForm,
   EndKind,
   FoldOptions,
   FoldedNode,
@@ -122,6 +123,7 @@ describe('detours at or over the threshold', () => {
     expect(result.branches).toEqual([
       {
         kind: 'insertion',
+        form: 'detour',
         insertedBp: 50,
         deletedBp: 0,
         refStart: 100,
@@ -589,6 +591,7 @@ describe('inversions', () => {
     expect(result.branches).toEqual([
       {
         kind: 'inversion',
+        form: 'inversion',
         insertedBp: 0,
         deletedBp: 0,
         refStart: 100,
@@ -989,6 +992,7 @@ describe('where a branch is', () => {
     expect(result.branches).toEqual([
       {
         kind: 'other',
+        form: 'walk-end',
         insertedBp: 0,
         deletedBp: 0,
         refStart: 200,
@@ -1047,6 +1051,151 @@ describe('where a branch is', () => {
     expect(foldProblems(marked, tracks, moved)).toContain(
       'insertion at 100 lists p q between r1 and r2~r3, and hap1 does not step them there',
     )
+  })
+})
+
+describe('what a branch is', () => {
+  const forms = (result: { branches: { form: string; kind: string }[] }) =>
+    result.branches.map(branch => `${branch.form} ${branch.kind}`)
+
+  test('a detour between two reference steps is an insertion, a deletion or a replacement by its kind', () => {
+    const result = fold(
+      { a: 100, b: 100, c: 100, x: 200 },
+      ['a b c', 'a c', 'a x b c', 'a x c'],
+      { threshold: 50 },
+    )
+    expect(forms(result)).toEqual([
+      'detour insertion',
+      'detour deletion',
+      'detour other',
+    ])
+  })
+
+  test('reference left unwalked between two runs is a detour', () => {
+    const result = fold(
+      { a: 100, b: 100, c: 100, d: 100, e: 100 },
+      ['a b c d e', 'a -c -b e'],
+      { threshold: 50 },
+    )
+    expect(forms(result)).toEqual(['inversion inversion', 'detour deletion'])
+  })
+
+  test('a walk that starts or ends inside the window is a walk end', () => {
+    const result = fold({ a: 100, b: 100, c: 7000 }, ['a b c', 'a b'], {
+      threshold: 50,
+    })
+    expect(forms(result)).toEqual(['walk-end other'])
+  })
+
+  test('reference a walk passes twice is a repeat', () => {
+    const result = fold({ a: 100, b: 300, c: 100 }, ['a b c', 'a b b c'], {
+      threshold: 50,
+    })
+    expect(forms(result)).toEqual(['repeat other'])
+  })
+
+  test('reference a walk takes out of order is out of order', () => {
+    const result = fold(
+      { a: 100, b: 300, c: 300, d: 300, e: 100 },
+      ['a b c d e', 'a c d b e'],
+      { threshold: 50 },
+    )
+    expect(forms(result)).toEqual([
+      'detour deletion',
+      'out-of-order other',
+      'detour deletion',
+    ])
+  })
+
+  test('reference walked in reverse is an inversion', () => {
+    const result = fold(
+      { a: 100, b: 30, c: 40, d: 30, e: 100 },
+      ['a b c d e', 'a -d -c -b e'],
+      { threshold: 50 },
+    )
+    expect(forms(result)).toEqual(['inversion inversion'])
+  })
+
+  test('sequence off the reference before the first reference step or after the last is an overhang, and between two runs a junction', () => {
+    const result = fold(
+      { r1: 100, r2: 100, r3: 100, x: 20, y: 30, q: 3000 },
+      ['r1 r2 r3', 'x r1 r2 r3 y', 'r1 q -r3 -r2'],
+      { threshold: 1000 },
+    )
+    expect(forms(result)).toEqual([
+      'overhang other',
+      'inversion inversion',
+      'junction other',
+      'overhang other',
+    ])
+    expect(result.branches.map(branch => branch.insertedBp)).toEqual([
+      20, 0, 3000, 30,
+    ])
+  })
+
+  test('a departure past the window is a departure', () => {
+    const { nodes, tracks } = graph({ a: 1000, b: 1000, c: 1000, d: 1000 }, [
+      'a b c d',
+      'a b',
+    ])
+    const kinds: EndKind[] = ['nowhere', 'beyond']
+    const table = {
+      kinds,
+      pos: [0, 6000],
+      reversed: [0, 0],
+      ownBp: [0, 0],
+      missingBp: [0, 0],
+    }
+    const ends = {
+      before: { ...table, kinds: kinds.map(() => 'nowhere' as const) },
+      after: table,
+    }
+    const result = foldGraph(nodes, tracks, { threshold: 50, ends })
+    expect(foldProblems(nodes, tracks, result, ends)).toEqual([])
+    expect(forms(result)).toEqual(['departure deletion'])
+  })
+
+  test('a branch of length-only nodes is length only, at a detour and at a walk end', () => {
+    const { nodes, tracks } = graph(
+      { r1: 100, r2: 100, r3: 100, p: 3000, q: 3000 },
+      ['r1 r2 r3', 'r1 p r2 r3', 'q r1 r2 r3'],
+    )
+    const marked = nodes.map(node =>
+      node.name === 'p' || node.name === 'q'
+        ? { ...node, lengthOnly: true }
+        : node,
+    )
+    const result = foldGraph(marked, tracks, { threshold: 1000 })
+    expect(foldProblems(marked, tracks, result)).toEqual([])
+    expect(forms(result)).toEqual([
+      'length-only other',
+      'length-only insertion',
+    ])
+  })
+
+  test('foldProblems finds a branch whose fields are not those of its form', () => {
+    const { nodes, tracks } = graph({ a: 100, b: 300, c: 100, d: 7000 }, [
+      'a b c d',
+      'a b b c',
+    ])
+    const result = foldGraph(nodes, tracks, { threshold: 50 })
+    expect(foldProblems(nodes, tracks, result)).toEqual([])
+    const swap: Partial<Record<BranchForm, BranchForm>> = {
+      repeat: 'detour',
+      'walk-end': 'repeat',
+    }
+    const swapped = {
+      ...result,
+      branches: result.branches.map(branch => ({
+        ...branch,
+        form: swap[branch.form] ?? branch.form,
+      })),
+    }
+    expect(foldProblems(nodes, tracks, swapped)).toEqual([
+      'a detour has a site and the backbone nodes either side of it, and the one at 100-400 does not',
+      'detour at 100-400 has copies, which only a repeat has',
+      'a repeat has nodes, copies and no bp, and the one at 500-500 does not',
+    ])
   })
 })
 

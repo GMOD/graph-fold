@@ -48,6 +48,7 @@ interface Shape {
     alleles?: { refStart: number; refEnd: number; insertedBp: number }[]
     site?: unknown
     kind?: string
+    form?: string
     deletedBp?: number
     copies?: unknown
     nodes?: string[]
@@ -123,6 +124,16 @@ const allowances: Record<string, Allowance> = {
         {
           ...found,
           branches: found.branches.map(({ site: _, ...branch }) => branch),
+        },
+        expected,
+      ],
+    },
+  "a branch's form, which names what it is, a detour, a repeat or a walk end among them, which the oracle does not have":
+    {
+      results: (found, expected) => [
+        {
+          ...found,
+          branches: found.branches.map(({ form: _, ...branch }) => branch),
         },
         expected,
       ],

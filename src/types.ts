@@ -143,6 +143,17 @@ export type FoldedTrack<T extends WalkFields = InputTrack> = T &
 
 export type BranchKind = 'insertion' | 'deletion' | 'inversion' | 'other'
 
+export type BranchForm =
+  | 'detour'
+  | 'departure'
+  | 'walk-end'
+  | 'repeat'
+  | 'out-of-order'
+  | 'inversion'
+  | 'overhang'
+  | 'junction'
+  | 'length-only'
+
 export interface BranchAllele {
   refStart: number
   refEnd: number
@@ -160,6 +171,7 @@ export interface BranchCopies {
 
 export interface Branch {
   kind: BranchKind
+  form: BranchForm
   insertedBp: number
   deletedBp: number
   refStart: number

@@ -97,8 +97,9 @@ window on the side the piece comes from or goes to, its far step runs the same
 way as the piece, and none of its bp are missing:
 
 - The fold makes a branch of it by the rule's sizes, from its whole own bp and
-  the reference between its two breakpoints, with `open: true` and `beyond`, the
-  far breakpoint. `refStart` and `refEnd` are clamped to the window
+  the reference between its two breakpoints, of form `departure`, with
+  `open: true` and `beyond`, the far breakpoint. `refStart` and `refEnd` are
+  clamped to the window
 - At or over the threshold, its own bp are a node,
   `open:<node>:<side>:<bp>:<beyond>`, `<side>` being `left` or `right` of the
   reference node it hangs from, that the walk steps at the breakpoint inside the
@@ -118,10 +119,10 @@ has of its own past its first or last reference step are its walk's `outerBp`,
 in no node and no branch, and in none of the amounts the fold hides, since a
 reader that cuts a window keeps only so much past a piece's ends and that length
 is not a fact of the haplotype. A `nowhere` end, where the walk has no further
-step on the reference, is still listed as a branch where the walk starts or
-ends, and an inversion at that end is not marked `open`. The others are listed
-as nothing: the walk is neither said to end there nor to continue past the
-window.
+step on the reference, is still listed as a `walk-end` branch where the walk
+starts or ends, and an inversion at that end is not marked `open`. The others
+are listed as nothing: the walk is neither said to end there nor to continue
+past the window.
 
 - Walks that fold to the same steps but differ past their ends, an open branch
   or a walk end one has and another lacks, are separate tracks, so a branch's
