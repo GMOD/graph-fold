@@ -23,74 +23,70 @@
   reference the walk also passes another time is one of those passes and not an
   inversion: `A B -B C` walks `B` twice, once reversed. A reversed run is an
   inversion over the reference it alone walks
-- A run that steps back onto reference the run before it spans, from the first
-  reference step of the one to the last of the other, passes that reference
-  again. One that steps back to reference wholly before it, `C D A B`, takes the
-  reference out of order, form `out-of-order`, however short the step back, and
-  each of its runs is judged as any run is
+- A run spans the reference from its first reference step to its last. A run
+  that steps back into the span of the run before it passes that reference
+  again, a repeat. One that steps back to reference wholly before that span,
+  `C D A B`, takes the reference out of order however short the step back: each
+  run is judged as any run is, and where the backbone is cut between them the
+  branch is form `out-of-order`
 - Reference a walk leaves unwalked between two of its runs, as beside an
   inversion in `A -C -B E`, is a deletion when it reaches the threshold
-- A run that spans less reference than the threshold is not a run when both its
-  ends were read: another run of the walk follows it, or the
-  [ends](runs.md#open-ends) say the walk ends there (`nowhere`) or departs whole
-  (`elsewhere` with `missingBp` 0). Its bp count as the walk's own sequence
-  there, or the departure's. A step back onto reference the run before it spans
-  folds the same way where it steps back less than the threshold, at a walk's
-  end too: of `r0 r1 r0`, both under the threshold, the second `r0` is sequence
-  past the end of `r1`. A run beside a `beyond` end is kept: the walk goes on
-  along the reference past the read, which cannot tell how far. A walk's only
-  run is kept. Of two runs equally short, the one the walk reaches first, read
-  as below, goes first
-- A first or last run whose outer end was not read is never dropped for being
-  short, so an inversion whose flanks are shorter than the threshold survives,
-  and of `r1 r0`, both under the threshold, both runs are drawn. Where fewer
-  than the threshold bp of such a run were read, the inversion beside it is
-  `open`: the read cannot tell its flanks from a walk that turns again
+- A run that spans less reference than the threshold is dropped where both its
+  ends were read, and its bp count as the walk's own sequence there, or the
+  departure's. An end was read where another run of the walk lies past it, or
+  where the [ends](runs.md#open-ends) say the walk ends there (`nowhere`) or
+  departs whole (`elsewhere` with `missingBp` 0). So these runs are kept:
+  - a first or last run whose outer end was not read, so an inversion whose
+    flanks are shorter than the threshold survives, and of `r1 r0`, both under
+    the threshold, both runs are drawn
+  - a run beside a `beyond` end: the walk goes on along the reference past the
+    read, which cannot tell how far
+  - a walk's only run
+- Short runs are dropped one at a time, shortest first, and of two equally
+  short, the one the walk reaches first, read as below. A step back into the
+  span of the run before it, by less than the threshold, folds the same way, at
+  a walk's end too: of `r0 r1 r0`, both under the threshold, the second `r0` is
+  sequence past the end of `r1`
+- Where fewer than the threshold bp of a kept first or last run were read, the
+  inversion beside it is `open`: the read cannot tell its flanks from a walk
+  that turns again
 - Sequence off the reference before a walk's first reference step or after its
-  last never rejoins in the window, so it is kept however short, as a node named
-  by the reference node it hangs from and the side: `lead:<node>:<bp>` before
-  the node's start in reference order, `tail:<node>:<bp>` past its end. A walk
-  that takes that node reversed steps it reversed, so `r1 r2 z` and its twin
-  stored back to front, `-z -r2 -r1`, share one node and one branch,
-  `tail:r2:<bp>`, the second stepping it `-tail:r2:<bp>`. Walks that enter `r1`
-  at its two ends, `y r1` and `z -r1`, hang from two nodes, `lead:r1:<bp>` and
-  `tail:r1:<bp>`. A walk that stops the threshold or more short of either end of
-  the reference is drawn stopping there. What lies past such an end can be
-  given, see [Open ends](runs.md#open-ends)
+  last never rejoins in the window, so it is kept however short, as one node off
+  the end of the reference node it hangs from, an `overhang`. A walk and its
+  twin stored back to front share it: `r1 r2 z` steps `tail:r2:<bp>` and
+  `-z -r2 -r1` steps `-tail:r2:<bp>`. Walks that enter `r1` at its two ends,
+  `y r1` and `z -r1`, hang from two nodes, `lead:r1:<bp>` and `tail:r1:<bp>`. A
+  walk that stops the threshold or more short of either end of the reference is
+  drawn stopping there. What lies past such an end can be given, see
+  [Open ends](runs.md#open-ends)
 - Sequence a walk has of its own between two of its runs, as where it enters or
-  leaves an inversion, is a node `join:<from>:<to>:<bp>` where it reaches the
-  threshold, `<from>` and `<to>` being the reference steps on either side as the
-  walk takes them, or as its twin stored back to front takes them where the twin
-  takes fewer reversed. Where each takes one reversed, the name starts at the
-  node earlier on the reference. `r1 x -r3` and `r3 -x -r1` both step
-  `join:r1:-r3:<bp>`, the second reversed, and its branch is where the walk that
-  steps it forward leaves the reference, the end of `r1`. Where the walk turns
-  back on one node, `r0 r1 x -r1`, the node is `join:r1:-r1:<bp>`, stepped
-  forward by the walk read forward and reversed by its twin. Under the
-  threshold, it folds into the reference beside it
+  leaves an inversion, is one node where it reaches the threshold, a `junction`.
+  `r1 x -r3` and its twin `r3 -x -r1` share it, `join:r1:-r3:<bp>`, the second
+  stepping it reversed, and its branch is at the end of `r1`, where the walk
+  that steps it forward leaves the reference. Under the threshold, it folds into
+  the reference beside it
 - A walk with no step on the reference in the window is one node of its own bp,
-  `off:<walk>:<bp>`, `<walk>` being its index among the tracks. No other walk
-  shares it, even one of the same bp or the same nodes: with no reference step,
-  there is no site to name it by, and [runs](runs.md) carry no node names to
-  tell two such walks apart. No branch reports it, since it has no position on
-  the reference, and its bp are those the caller loaded
+  `off:<walk>:<bp>`. No other walk shares it, even one of the same bp or the
+  same nodes: with no reference step, there is no site to name it by, and
+  [runs](runs.md) carry no node names to tell two such walks apart. No branch
+  reports it, since it has no position on the reference, and its bp are those
+  the caller loaded
 - The backbone is cut at every breakpoint a kept branch or run uses, and each
   piece between two cuts is one merged node, `<first>~<last>` where it holds
   more than one reference node
-- A name the fold makes, of a merged node, a branch node such as `ins:…`,
-  `lead:…` or `off:…`, a copy or a join of length-only nodes, takes a `'` more
-  where an input node or a merged node has it already, until none does, so it
-  never merges with another node
-- A walk folds the same however it is stored: its twin stored back to front,
-  steps in reverse order with every `-` flipped, folds to the walk's track
-  reversed and flipped, with the same branches. The fold reads a walk as stored
-  back to front where its first and last runs are both reversed, or, where they
-  run opposite ways, where it walks more reference bp reversed than forward, and
-  then folds it as its twin. Where it walks as many bp each way, it reads the
-  walk whichever way puts its reference steps, with their places in the walk,
-  first in order. The rules above apply to the walk read that way, so a tie they
-  meet, two runs equally short, two runs that walk as many bp each way or a walk
-  that turns back on one node, falls the same way for the walk and its twin. Of
+- Node names are opaque, see [Node names](result.md#node-names)
+- A walk folds the same however it is stored. Its twin, stored back to front
+  with its steps in reverse order and every `-` flipped, folds to the walk's
+  track reversed and flipped, with the same branches. The fold reads a walk as
+  stored back to front, and folds it as its twin:
+  - where its first and last runs are both reversed
+  - where they run opposite ways, and it walks more reference bp reversed than
+    forward
+  - where it walks as many bp each way, and the twin puts its reference steps,
+    with their places in the walk, first in order
+- The rules above apply to the walk as read, so a tie they meet, two runs
+  equally short, two runs that walk as many bp each way or a walk that turns
+  back on one node, falls the same way for the walk and its twin. Of
   `r0 x r0 r1`, with `r0` under the threshold, both keep the first `r0` and draw
   `x r0` as an insertion. A walk whose twin has the same reference steps at the
   same places, `r0 x -r0` and `r0 -x -r0`, cannot be told from it, and folds
@@ -100,8 +96,9 @@
 - Each branch's `form` names which of these it is: a `detour`, an `inversion`, a
   `repeat`, reference taken `out-of-order`, an `overhang` before a walk's first
   reference step or after its last, a `junction` between two of its runs, a
-  `walk-end`, a `departure` past the window or `length-only` nodes, see
-  [Result](result.md#folded)
+  `walk-end` or a `departure` past the window. Length-only nodes are a branch of
+  form `length-only` wherever they are, in place of the form their place would
+  give, see [Result](result.md#folded)
 
 ## Length-only nodes
 
@@ -115,11 +112,14 @@ that same node:
   the loaded steps beside them. The loaded steps fold as any allele of their
   length would, so they merge with another walk that carries them, and the
   stretches not read are judged on their own bp
-- Loaded steps too short to keep, in place of reference at or over the
-  threshold, are a deletion only where no stretch not read is drawn beside them.
-  A walk that steps a length-only node there does not jump, so it carries no
-  deletion, and the length-only node's branch states the reference it replaces,
-  as one `other` branch would for the stretch loaded
+- Where the reference between two reference steps reaches the threshold and the
+  loaded steps there are too short to keep, the walk jumps that reference, a
+  deletion, unless a length-only node is drawn there. A walk that steps a drawn
+  length-only node takes no jump and does not carry the deletion. The
+  length-only branch states the reference it replaces in `deletedBp`, kind
+  `other`, as for a loaded allele of its length: `r0 x p r3`, `x` 10 bp loaded
+  and `p` 80 bp not read, in place of 200 bp at 50 bp, carries a `length-only`
+  branch of 80 bp in place of 200, and `r0 x r3` the deletion
 - A stretch at or over the threshold comes back as itself, its name and its
   length, with `lengthOnly: true`, never merged into another walk's allele or
   into a cluster. It sits beside the loaded allele there, in the order of the
@@ -128,11 +128,8 @@ that same node:
 - Short stretches between the same two reference steps, with no stretch at or
   over the threshold between them, join into one length-only node,
   `<first>~<last>`, where together they reach the threshold. Its `members` are
-  the stretches it joins. `<first>` and `<last>` follow whichever of the two
-  ways the stretches can be stored takes fewer of them reversed, or, where both
-  take as many, puts its names first in order, or, where the two read alike, the
-  way the walk is read, so a walk and its twin stored back to front name it
-  alike, one of them stepping it reversed
+  the stretches it joins. A walk and its twin stored back to front share it:
+  `r0 p q r1` steps `p~q` and `-r1 -q -p -r0` steps `-p~q`
 - Short stretches that together stay under the threshold fold away, as loaded
   sequence of their length would. A window of a repeat array can hold thousands
   of them, and kept, each would be a box of its own. The fold states their bp as
@@ -141,10 +138,10 @@ that same node:
 - The walk leaves the reference where it does and rejoins it where it does, and
   the branch that reports the length-only nodes, of form `length-only`, lists
   them alone in `nodes`, with the haplotypes of the walks that step them there.
-  A node that walks step at more than one place, at two sites, as a repeat array
-  can, or at a site and at a walk's end or on a walk with no reference step, is
-  a branch at each, and the node itself has no `site`, `refStart`, `refEnd` or
-  `replaces`
+  A node stepped at more than one place, such as two sites of a repeat array, a
+  site and a walk's end, or a site and a walk with no reference step, has no
+  `site`, `refStart`, `refEnd` or `replaces`. A branch at each place lists it,
+  except on a walk with no reference step, which no branch reports
 - Where nothing loaded is there to fold into, on a walk with no reference step,
   before its first reference step or after its last, every stretch not read is
   drawn, short ones joined. Where `ends` are given, an end that holds a
@@ -208,8 +205,7 @@ With `inversions: 'box'` the carriers step through a copy of the block instead,
   new sequence, and `invertedOf` is the only thing that says so. The picture
   above fills it with arrows against the reference and ties it to the box it
   copies
-- A copy is named `inv:` and the node's name. Where an input node has that name
-  already, the copy takes a `'` more until none does
+- A copy is named `inv:` and the node's name, `inv:B`
 - Which steps are the inverted pass is decided walk by walk: a run against the
   direction of the walk's first and last runs, or, where those run opposite
   ways, against the direction of most of its reference bp, and where it walks as
@@ -253,10 +249,10 @@ One site of the chr1 window has insertions of 56 lengths from 8.9 to 9.5 kb on
 
 - Every branch of a detour or a departure past the window, and its node, has
   `site: { leaves, rejoins }`: where its walks leave the reference and rejoin
-  it, in reference bp. A length-only node that walks step at more than one place
-  is the exception: each of its branches has a `site`, and the node has none. A
-  departure past the window fills the side past it with its far position, so a
-  site has the same `site` in a narrow read as in a wide one
+  it, in reference bp. A length-only node stepped at more than one place is the
+  exception: its branches between two reference steps have a `site`, and the
+  node has none. A departure past the window fills the side past it with its far
+  position, so a site has the same `site` in a narrow read as in a wide one
 - A site in `openSites`, or every site where it is `'all'`, is drawn open: its
   alleles join only where their lengths differ by less than the threshold, the
   most carried leading. A length cluster is no fact of the data and moves with

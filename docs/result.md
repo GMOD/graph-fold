@@ -63,10 +63,11 @@
   it. A branch node groups haplotypes by those two places and by the length of
   their own sequence between; that sequence is not compared, so haplotypes in
   one node can differ inside it by more than the threshold, see
-  [Limits](limits.md). A length-only node that walks step at more than one
-  place, at two sites or at a site and at a walk's end or on a walk with no
-  reference step, has no `site`, `refStart`, `refEnd` or `replaces`, and a
-  branch at each place lists it
+  [Limits](limits.md). A length-only node stepped at more than one place, such
+  as two sites, a site and a walk's end, or a site and a walk with no reference
+  step, has no `site`, `refStart`, `refEnd` or `replaces`. A branch at each
+  place lists it, except on a walk with no reference step, which no branch
+  reports
 - `tracks`: the reference first, then one per distinct folded walk. Each is its
   first input walk's own fields, `sourceTrackID` among them, with these set:
   - `id`: its index in `tracks`
@@ -83,16 +84,15 @@
   node lists its reference nodes in order and then the nodes of the variants
   folded into it; an insertion lists the nodes of every allele drawn as it
 - `branches`, in reference order:
-  - `kind`: `insertion`, `deletion`, `inversion` or `other`, by the branch's
-    sizes. The fold writes no sentence for a branch
-  - `form`: what the branch is, which every branch has and which tells one of
-    kind `other` from another:
+  - `form`: what the branch is. Every branch has one, and it tells apart the
+    branches that share kind `other`:
     - `detour`: walks leave the reference and rejoin it inside the window,
       between two reference steps, or over reference a walk leaves unwalked
-      between two of its runs. Its `kind` is `insertion`, `deletion`, or `other`
-      for a replacement, and it has `site`, `from` and `to`
-    - `departure`: a departure that continues past the window, with `open` and
-      `beyond`, see [Open ends](runs.md#open-ends)
+      between two of its runs. It has `site`, `from` and `to`
+    - `departure`: walks leave the reference inside the window and rejoin it
+      past the window's edge, or leave it past the edge and rejoin it inside, as
+      a `beyond` end says. It has `open` and `beyond`, see
+      [Open ends](runs.md#open-ends)
     - `walk-end`: a walk that starts or ends inside the window, with no node and
       no bp, not `anchored`
     - `repeat`: reference a walk passes more than once, with `copies`
@@ -104,9 +104,21 @@
       reference step or after its last, which never rejoins in the window
     - `junction`: one node of sequence a walk has of its own between two of its
       runs, as at the breakpoint of an inversion
-    - `length-only`: length-only nodes alone, wherever walks step them, see
-      [Length-only nodes](folding.md#length-only-nodes). Its `kind` is by their
-      bp and the reference they replace
+    - `length-only`: length-only nodes alone, see
+      [Length-only nodes](folding.md#length-only-nodes)
+  - `length-only` says what a branch holds, where the other forms say where it
+    is, and it takes precedence: length-only nodes at a place that would be a
+    `detour`, `overhang` or `junction` are a `length-only` branch, so a stretch
+    not read at a walk's end is `length-only`, not `overhang`. Loaded sequence
+    at the same place is a branch of its own, of that place's form
+  - `kind`: `insertion`, `deletion` or `other` by sizes on a `detour`, a
+    `departure` or a `length-only` branch between two reference steps:
+    `insertion` with only `insertedBp`, `deletion` with only `deletedBp`, and
+    `other`, a replacement, with both. `inversion` on an `inversion`. `other` on
+    every other form, among them an `overhang`, a `junction` and a `length-only`
+    branch at a walk's end or between two runs, though they have `insertedBp`
+  - There is no branch label. Compose one from `form`, `kind` and the bp fields,
+    with `bpLabel` for the sizes
   - `insertedBp`, `deletedBp`, `refStart`, `refEnd`: positions are on the
     reference, counted from the reference track's `indexOfFirstBase`
   - `haplotypes`: the distinct haplotypes of the walks that carry it, each once
@@ -146,14 +158,41 @@
   sequence only. `lengthOnlyBp` is the bp of the walk's length-only nodes that
   the fold folded away and draws no node for, part of its `insertedBp`
 
+### Node names
+
+A node's name is unique within a result and otherwise opaque. Names can change
+between versions, as `lead:`, `tail:` and `join:` names did in 2.3.0. Classify a
+node by its `kind`, `lengthOnly` and `invertedOf` and by the `form` of the
+branch whose `nodes` list it, never by its name. To recognise one when
+debugging:
+
+- `r1`, `r1~r3`: a backbone node, one reference node or the run of them it
+  merges. A `repeat`, `out-of-order` or `inversion` branch lists these
+- `ins:r0:80`, `ins:r0:80:r2`: a `detour`'s 80 bp after `r0`, the second
+  replacing reference up to `r2`
+- `lead:r1:80`, `tail:r2:80`: an `overhang` before the start of `r1` or past the
+  end of `r2`
+- `join:r1:-r3:80`: a `junction` between a run that leaves `r1` and one that
+  enters `r3` reversed
+- `open:r1:right:80:5000`: a `departure` off the right of `r1` whose far end is
+  at 5000
+- `p`, `p~q`: a `length-only` branch's node, an input node or the short ones it
+  joins
+- `inv:r1`, `inv:ins:…`: with `inversions: 'box'`, a copy of `r1` that an
+  `inversion` lists, and an insertion inside the box, which its `detour` lists
+- `off:2:30`: the 30 bp of input track 2, a walk with no reference step and no
+  branch
+- `ins:r0:80'`: a name the fold makes takes a `'` more where a node has it
+  already, here an input node named `ins:r0:80`
+
 ### Labels
 
 Every renderer should print the same text, so the package makes it:
 
 - `variationLabel(track)`: `439 haplotypes, 8 bp to 795 bp folded away in each`
-- `bpLabel(bp)`: `584 bp`, `45.5 kb`, `2.5 Mb`. Under 1,000 bp it prints bp,
-  from 1,000 kb, and from 999,500, which kb would round to 1000, Mb, each to one
-  decimal with a trailing `.0` dropped, and to none from 100 of the unit
+- `bpLabel(bp)`: `584 bp`, `45.5 kb`, `2.5 Mb`. Under 1,000 bp it prints bp;
+  from 1,000 bp, kb; from 999,500 bp, where kb would round to 1000, Mb. One
+  decimal with a trailing `.0` dropped, none from 100 of the unit
 - `track.label`, or `trackLabel(haplotypes, names)`
 - The reference's `label` is its name, followed by `and 1 identical haplotype`
   where its track came with a `freq` over 1; `referenceLabel(name, haplotypes)`

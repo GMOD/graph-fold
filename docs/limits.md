@@ -34,9 +34,8 @@
   one stretch and two of the next gets two repeat branches, and walks with
   different ends get different branches, so AMY1 at 5000 bp has 23 of them. They
   are not clustered
-- **Sequence between two runs is not clustered.** AMY1 keeps 95 branches of
-  `sequence off the reference between two breakpoints`, most within a few bp of
-  75 kb
+- **Sequence between two runs is not clustered.** AMY1 keeps 95 `junction`
+  branches, most within a few bp of 75 kb
 - **An inversion inside an inversion is two inversions.** `A -D C -B E` reports
   `B` and `D` inverted and `C` not, which is the route and not the nesting. No
   window with one was found: none of the 142 windows over the inversions of the
@@ -51,9 +50,9 @@
   does a walk written against the reference. The fold cannot tell them apart,
   reports no inversion for either, and draws both reversed over the merged
   nodes, each as its twin stored forward would be drawn. A walk whose two ends
-  run opposite ways takes the direction of most of its reference bp, and where
-  it walks as many bp each way, the direction it is read in, the same for the
-  walk and its twin, see [the rule](folding.md#the-rule)
+  run opposite ways is read in the direction of most of its reference bp, and a
+  tie falls the same way for the walk and its twin, see
+  [the rule](folding.md#the-rule)
 - **A walk folds alike stored either way only where it can be told from its
   twin.** One whose twin steps the same reference nodes at the same places and
   differs only in the direction of sequence off the reference, `r0 x -r0` and

@@ -28,7 +28,7 @@ const fold = foldGraph(nodes, tracks, {
 const layout = layoutTubeMap(fold.nodes, fold.tracks, [], layoutOptions)
 if (fold.folded) {
   for (const branch of fold.branches) {
-    console.log(branch.kind, branch.deletedBp, branch.haplotypes) // deletion 45516 306
+    console.log(branch.form, branch.kind, branch.deletedBp, branch.haplotypes) // detour deletion 45516 306
   }
 }
 ```
@@ -39,6 +39,10 @@ if (fold.folded) {
   read, comes back as itself wherever the fold keeps it, shared only by walks
   that step that same node, and the bp of those it folds away are the walk's
   `lengthOnlyBp`, see [Length-only nodes](docs/folding.md#length-only-nodes)
+- `branch.form` says what a branch is, a `detour`, `inversion`, `repeat` and so
+  on, and `kind` what its sizes make it, see [Result](docs/result.md#folded).
+  Node names are opaque: classify a node by its fields and the `form` of the
+  branch that lists it, see [Node names](docs/result.md#node-names)
 - `tables` is the cut's tables from
   [@gmod/gfa-tabix](https://github.com/GMOD/gfa-tabix-js)
 - `foldRuns` takes the same walks as stretches of the reference instead of node
@@ -54,6 +58,7 @@ if (fold.folded) {
   window's edge
 - [Windows folded](docs/windows.md): real examples, before and after
 - [Limits](docs/limits.md): what the fold can't tell apart
+- [Upgrading to 2.3](docs/upgrading-to-2.3.md): what changed since 2.2.0
 - [Migrating to 0.1.0](docs/migrating-to-0.1.0.md): what changed in 0.1.0
 
 ## License
