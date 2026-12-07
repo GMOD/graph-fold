@@ -4,7 +4,7 @@ import { gunzipSync } from 'node:zlib'
 // The windows the suites fold: those in test/fixtures always, and with
 // FOLD_DATA=1 the larger ones `pnpm fetch` writes to data/, which must then
 // all be there
-const committed = [
+export const committedWindows = [
   'test/fixtures/chr15-92768150-92768700.json',
   'test/fixtures/ecoli-pggb.json',
   'test/fixtures/chr1-72298000-72349000.json.gz',
@@ -26,7 +26,9 @@ if (missing.length > 0) {
   )
 }
 
-export const windowFiles = withData ? [...committed, ...fetched] : committed
+export const windowFiles = withData
+  ? [...committedWindows, ...fetched]
+  : committedWindows
 
 export function readWindow<T>(file: string): T {
   const bytes = readFileSync(file)

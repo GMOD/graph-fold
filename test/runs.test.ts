@@ -8,8 +8,7 @@ import {
   foldRuns,
   foldRunsProblems,
 } from '../src/index.ts'
-import { firstDifference, sortedKeys } from './compare.ts'
-import { nodeName } from './helpers.ts'
+import { firstDifference, nodeName, sortedKeys } from './helpers.ts'
 import { holding, randomEnds, randomGraph } from './random.ts'
 import { stepsToRuns } from './steps-to-runs.ts'
 import { readWindow, windowFiles } from './windows.ts'

@@ -2,7 +2,6 @@ import { describe, expect, test } from 'vitest'
 
 import { foldGraph } from '../src/index.ts'
 import { clusterProblems } from './cluster-check.ts'
-import { foldGraph as releasedFold } from './oracle/fold.ts'
 import { randomGraph } from './random.ts'
 import { readWindow, windowFiles } from './windows.ts'
 
@@ -12,16 +11,15 @@ function problems(
   nodes: InputNode[],
   tracks: InputTrack[],
   options: FoldOptions,
-  fold: (
-    n: InputNode[],
-    t: InputTrack[],
-    o: FoldOptions,
-  ) => Parameters<typeof clusterProblems>[1] = foldGraph,
+  clustered: Parameters<typeof clusterProblems>[1] = foldGraph(nodes, tracks, {
+    ...options,
+    cluster: true,
+  }),
 ) {
   const threshold = options.threshold ?? 50
   return clusterProblems(
     foldGraph(nodes, tracks, { ...options, cluster: false }),
-    fold(nodes, tracks, { ...options, cluster: true }),
+    clustered,
     tracks.length,
     threshold,
     options.openSites,
@@ -29,6 +27,54 @@ function problems(
 }
 
 const fixtures = windowFiles
+
+const reference = (name: string, refStart: number, refEnd: number) => ({
+  name,
+  kind: 'reference' as const,
+  refStart,
+  refEnd,
+})
+
+const deletion = (
+  refStart: number,
+  refEnd: number,
+  tracks: number[],
+  shorter: [number, number],
+) => ({
+  kind: 'deletion' as const,
+  refStart,
+  refEnd,
+  insertedBp: 0,
+  tracks,
+  cluster: { members: 2, minLength: 30_000, maxLength: 30_999, haplotypes: 4 },
+  alleles: [
+    { refStart, refEnd, insertedBp: 0, deletedBp: 30_999, haplotypes: 3 },
+    {
+      refStart: shorter[0],
+      refEnd: shorter[1],
+      insertedBp: 0,
+      deletedBp: 30_000,
+      haplotypes: 1,
+    },
+  ],
+})
+
+const releasedSeven = {
+  nodes: [
+    reference('a', 0, 5000),
+    reference('b~c', 5000, 35_999),
+    reference('d~e', 35_999, 66_998),
+    reference('f', 66_998, 71_998),
+  ],
+  tracks: ['a b~c d~e f', 'a f', 'a d~e f', 'a b~c f'].map(walk => ({
+    sequence: walk.split(' '),
+  })),
+  walks: [0, 1, 2, 2, 2, 3, 3, 3].map(track => ({ track })),
+  branches: [
+    deletion(5000, 35_999, [1, 2], [5000, 35_000]),
+    deletion(35_999, 66_998, [1, 3], [36_998, 66_998]),
+  ],
+}
 
 const seven = {
   nodes: Object.entries({
@@ -81,10 +127,10 @@ describe('a clustered fold draws each walk where its own fold does', () => {
     60_000,
   )
 
-  test('the seven-walk window, which the released rule draws a walk off reference it walks', () => {
+  test('the seven-walk window, which 1.2.0 drew clustered with a walk off reference it walks', () => {
     expect(problems(seven.nodes, seven.tracks, { threshold: 1000 })).toEqual([])
     expect(
-      problems(seven.nodes, seven.tracks, { threshold: 1000 }, releasedFold),
+      problems(seven.nodes, seven.tracks, { threshold: 1000 }, releasedSeven),
     ).toEqual(
       expect.arrayContaining([expect.stringMatching(/^walk 1 is drawn on /)]),
     )

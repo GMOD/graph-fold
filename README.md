@@ -61,6 +61,16 @@ if (fold.folded) {
 - [Upgrading to 3.0](docs/upgrading-to-3.0.md): what changed since 2.2.0
 - [Migrating to 0.1.0](docs/migrating-to-0.1.0.md): what changed in 0.1.0
 
+## Tests
+
+`test/golden-windows.test.ts` and `test/golden-random.test.ts` fold a fixed
+corpus, the windows in `test/fixtures` and 3,000 seeded random graphs, and
+compare each result with what `test/golden/` stores: whole for the windows and
+the first 100 seeds, a hash for the rest. A change to what the fold draws fails
+them, naming the cases that differ. When the change is meant, rewrite the stored
+results with `UPDATE_GOLDEN=1 pnpm vitest --run golden`, which prints the cases
+added, removed and changed in each group, and commit them with the change.
+
 ## License
 
 MIT
