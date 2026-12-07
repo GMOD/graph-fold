@@ -58,7 +58,7 @@ if (fold.folded) {
   window's edge
 - [Windows folded](docs/windows.md): real examples, before and after
 - [Limits](docs/limits.md): what the fold can't tell apart
-- [Upgrading to 2.3](docs/upgrading-to-2.3.md): what changed since 2.2.0
+- [Upgrading to 3.0](docs/upgrading-to-3.0.md): what changed since 2.2.0
 - [Migrating to 0.1.0](docs/migrating-to-0.1.0.md): what changed in 0.1.0
 
 ## License

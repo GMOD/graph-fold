@@ -1,4 +1,4 @@
-# From 2.2.0 to 2.3.0
+# From 2.2.0 to 3.0.0
 
 What changed for a consumer since 2.2.0. Code that reads a result needs no
 change: no field was removed or renamed, and the options are as they were. Code

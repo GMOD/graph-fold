@@ -161,7 +161,7 @@
 ### Node names
 
 A node's name is unique within a result and otherwise opaque. Names can change
-between versions, as `lead:`, `tail:` and `join:` names did in 2.3.0. Classify a
+between versions, as `lead:`, `tail:` and `join:` names did in 3.0.0. Classify a
 node by its `kind`, `lengthOnly` and `invertedOf` and by the `form` of the
 branch whose `nodes` list it, never by its name. To recognise one when
 debugging:
