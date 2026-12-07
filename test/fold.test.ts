@@ -1432,6 +1432,26 @@ describe('a walk and its twin stored back to front', () => {
     ])
   })
 
+  test('keep both runs where the walk steps back to reference wholly before it, where the walk drew the second run as sequence past the first and its twin as sequence before it', () => {
+    const result = foldTwins({ r0: 20, r1: 40 }, 'r1 r0', 100)
+    expect(sequences(result).slice(1)).toEqual(['r0~r1 r0~r1', '-r0~r1 -r0~r1'])
+    expect(result.branches).toEqual([])
+  })
+
+  test('take reference out of order where the walk steps back less than the threshold to reference wholly before it', () => {
+    const result = foldTwins(
+      { r0: 1000, r1: 20, r2: 40, r3: 1000 },
+      'r2 r1',
+      100,
+    )
+    expect(sequences(result).slice(1)).toEqual(['r2 r1', '-r1 -r2'])
+    expect(
+      result.branches.filter(branch => branch.form === 'out-of-order'),
+    ).toMatchObject([
+      { refStart: 1000, refEnd: 1060, nodes: ['r1', 'r2'], tracks: [1, 2] },
+    ])
+  })
+
   test.each([false, true])(
     'fold to one route and one set of branches on 3,000 seeded random graphs, some nodes length only: %s',
     lengthOnly => {

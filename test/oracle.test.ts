@@ -1,18 +1,25 @@
 import { describe, expect, test } from 'vitest'
 
+import { chainWalk } from '../src/chain.ts'
 import { foldGraph } from '../src/index.ts'
 import { firstDifference } from './compare.ts'
-import { chain as oracleChain } from './oracle/chain.ts'
+import {
+  chain as oracleChain,
+  runBounds as oracleRunBounds,
+  runsOf as oracleRunsOf,
+} from './oracle/chain.ts'
 import { foldGraph as oracleFold } from './oracle/fold.ts'
 import { randomEnds, randomGraph } from './random.ts'
 import { readWindow, windowFiles } from './windows.ts'
 
+import type { Anchor } from '../src/chain.ts'
 import type {
   FoldOptions,
   InputNode,
   InputTrack,
   WalkEnds,
 } from '../src/index.ts'
+import type { Run as OracleRun } from './oracle/chain.ts'
 import type { RandomEnds } from './random.ts'
 
 interface Window {
@@ -73,6 +80,8 @@ const nameOf = (step: string) => step.replace(/^-/, '')
 const allowances: Record<string, Allowance> = {
   'a walk stored back to front folds as its twin stored forward, where the oracle chained or turned the two apart, so each such walk is given to both folds as its twin; a graph where one has as many reference bp each way, so that which way it is stored is told by a tie-break, is not compared':
     { input: asForwardTwins },
+  'a run that steps back less than the threshold to reference wholly before the run before it takes that reference out of order and is judged as any run, where the oracle took it for a repeat and dropped it, so a graph where the fold keeps such a run is not compared':
+    { input: jumpsBackShort },
   'a branch has no description or length, as the fold writes no sentence and its sizes are insertedBp, deletedBp, refStart and refEnd':
     {
       results: (found, expected) => [
@@ -358,7 +367,7 @@ function oracleAnchors(
   })
 }
 
-function asForwardTwins({ nodes, tracks, options }: Graph, endsRead: boolean) {
+function referenceOf({ nodes, tracks, options }: Graph) {
   const referenceIndex = options.reference ?? 0
   const refSteps = tracks[referenceIndex]?.sequence ?? []
   const reference = new Map(
@@ -374,7 +383,82 @@ function asForwardTwins({ nodes, tracks, options }: Graph, endsRead: boolean) {
   for (const step of refSteps) {
     offsets.push(offsets.at(-1)! + (lengths.get(nameOf(step)) ?? 0))
   }
-  const threshold = options.threshold ?? 50
+  return {
+    referenceIndex,
+    reference,
+    lengths,
+    offsets,
+    threshold: options.threshold ?? 50,
+  }
+}
+
+function jumpsBackShort(graph: Graph, endsRead: boolean) {
+  const { referenceIndex, reference, lengths, offsets, threshold } =
+    referenceOf(graph)
+  const short = (before: OracleRun, run: OracleRun) => {
+    const reached = before.anchors.at(-1)!.ref
+    const first = run.anchors[0]!.ref
+    const jumpedBp = run.reversed
+      ? offsets[first + 1]! - offsets[reached]!
+      : offsets[reached + 1]! - offsets[first]!
+    const later = oracleRunBounds(run)
+    const earlier = oracleRunBounds(before)
+    return (
+      (run.reversed ? first >= reached : first <= reached) &&
+      jumpedBp < threshold &&
+      (later.end <= earlier.start || earlier.end <= later.start)
+    )
+  }
+  const jumps = (sequence: string[]) => {
+    const runs = oracleRunsOf(oracleAnchors(sequence, reference))
+    return runs.some((run, r) => {
+      const before = runs
+        .slice(0, r)
+        .findLast(earlier => earlier.reversed === run.reversed)
+      return before !== undefined && short(before, run)
+    })
+  }
+  const keptApart = (sequence: string[]) => {
+    const anchors: Anchor[] = []
+    let bp = 0
+    sequence.forEach((step, at) => {
+      const placed = reference.get(nameOf(step))
+      if (placed !== undefined) {
+        anchors.push({
+          from: placed.ref,
+          to: placed.ref + 1,
+          reversed: step.startsWith('-') !== placed.reversed,
+          at,
+          bp,
+        })
+      }
+      bp += lengths.get(nameOf(step)) ?? 0
+    })
+    const kept = chainWalk(
+      { anchors, steps: sequence.length, bp },
+      offsets,
+      threshold,
+      [endsRead, endsRead],
+    ).runs.flatMap(run => run.anchors.map(anchor => anchor.at))
+    const oracleKept = oracleChain(
+      oracleAnchors(sequence, reference),
+      offsets,
+      threshold,
+      endsRead,
+    ).flatMap(run => run.anchors.map(anchor => anchor.step))
+    return kept.join() !== oracleKept.join()
+  }
+  return graph.tracks.some(
+    ({ sequence }, index) =>
+      index !== referenceIndex && jumps(sequence) && keptApart(sequence),
+  )
+    ? undefined
+    : graph
+}
+
+function asForwardTwins(graph: Graph, endsRead: boolean) {
+  const { nodes, tracks, options } = graph
+  const { referenceIndex, reference, offsets, threshold } = referenceOf(graph)
   const refBp = (ref: number) => offsets[ref + 1]! - offsets[ref]!
   const strandBp = (anchors: { ref: number; reversed: boolean }[]) => {
     const bp = [0, 0]

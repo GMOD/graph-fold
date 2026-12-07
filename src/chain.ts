@@ -77,6 +77,12 @@ function trimmedPast(
       ]
 }
 
+function walksAgain(run: Run, before: Run) {
+  const later = runBounds(run)
+  const earlier = runBounds(before)
+  return later.start < earlier.end && earlier.start < later.end
+}
+
 function withoutRepeat(runs: Run[], offsets: number[], threshold: number) {
   const r = runs.findIndex((run, k) => {
     const before = runs[k - 1]
@@ -88,7 +94,8 @@ function withoutRepeat(runs: Run[], offsets: number[], threshold: number) {
     return (
       before !== undefined &&
       before.reversed === run.reversed &&
-      repeatedBp < threshold
+      repeatedBp < threshold &&
+      walksAgain(run, before)
     )
   })
   const reached = r > 0 ? lastRef(runs[r - 1]!.anchors.at(-1)!) : Number.NaN

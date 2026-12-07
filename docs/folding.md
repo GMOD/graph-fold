@@ -23,19 +23,27 @@
   reference the walk also passes another time is one of those passes and not an
   inversion: `A B -B C` walks `B` twice, once reversed. A reversed run is an
   inversion over the reference it alone walks
+- A run that steps back onto reference the run before it spans, from the first
+  reference step of the one to the last of the other, passes that reference
+  again. One that steps back to reference wholly before it, `C D A B`, takes the
+  reference out of order, form `out-of-order`, however short the step back, and
+  each of its runs is judged as any run is
 - Reference a walk leaves unwalked between two of its runs, as beside an
   inversion in `A -C -B E`, is a deletion when it reaches the threshold
 - A run that spans less reference than the threshold is not a run when both its
   ends were read: another run of the walk follows it, or the
   [ends](runs.md#open-ends) say the walk ends there (`nowhere`) or departs whole
   (`elsewhere` with `missingBp` 0). Its bp count as the walk's own sequence
-  there, or the departure's. A repeat of reference shorter than the threshold
-  folds the same way. A run beside a `beyond` end is kept: the walk goes on
+  there, or the departure's. A step back onto reference the run before it spans
+  folds the same way where it steps back less than the threshold, at a walk's
+  end too: of `r0 r1 r0`, both under the threshold, the second `r0` is sequence
+  past the end of `r1`. A run beside a `beyond` end is kept: the walk goes on
   along the reference past the read, which cannot tell how far. A walk's only
   run is kept. Of two runs equally short, the one the walk reaches first, read
   as below, goes first
-- A first or last run whose outer end was not read is never dropped, so an
-  inversion whose flanks are shorter than the threshold survives. Where fewer
+- A first or last run whose outer end was not read is never dropped for being
+  short, so an inversion whose flanks are shorter than the threshold survives,
+  and of `r1 r0`, both under the threshold, both runs are drawn. Where fewer
   than the threshold bp of such a run were read, the inversion beside it is
   `open`: the read cannot tell its flanks from a walk that turns again
 - Sequence off the reference before a walk's first reference step or after its
