@@ -1,3 +1,51 @@
+## [3.0.0](https://github.com/GMOD/graph-fold/compare/v2.2.0...v3.0.0) (2026-12-07)
+
+### Bug Fixes
+
+- A length-only node a walk steps at two places is a branch at each, where one branch at the first site held every walk that stepped it ([08a515f](https://github.com/GMOD/graph-fold/commit/08a515fff966b8b8d75bed0bd55895b2a58e6a9d))
+- BpLabel turns to Mb at 999,500 bp, where kb rounds to 1000, so 999,999 bp is 1 Mb and not 1000 kb ([d12cb64](https://github.com/GMOD/graph-fold/commit/d12cb64f6141d976be67ebb0b3ae5e15b0680bdb))
+- FoldProblems no longer finds a step no walk has a base on where a walk's only step on a backbone node is a 0 bp reference node that node holds ([8acc5f4](https://github.com/GMOD/graph-fold/commit/8acc5f48fdbf98f69070fe7344fc88bd75fb22a3))
+- A walk that steps a length-only node in place of reference at or over the threshold carries no deletion there, where it counted in the deletion it does not jump ([146bb47](https://github.com/GMOD/graph-fold/commit/146bb47b97f251645432bb8e3c9249e46dd45be5))
+- A name the fold makes takes a ' more where an input node or a merged node has it, where a branch or merged node of an input node's name merged with it ([da11fe8](https://github.com/GMOD/graph-fold/commit/da11fe83be4a27d18cdb1b974de5722a2a683be9))
+- Sequence off the reference at a walk end or between two of its runs is named by its place on the reference, so a walk and its twin stored back to front share its node and branch, where r1 r2 z drew tail:r2 and -z -r2 -r1 drew lead:-r2 ([0e1c25b](https://github.com/GMOD/graph-fold/commit/0e1c25b798ffec9e3f75460c323dd09baa7b2f7f))
+- A walk and its twin stored back to front fold to one route, where the twin of r0 x r0 r1, r0 10 bp at 50 bp, drew lead:r0:110 r0~r1 and the walk r0 ins:r0:110 r1 ([ddd8b84](https://github.com/GMOD/graph-fold/commit/ddd8b845a408f73fd1d66147c612d39b3ecf17e4))
+- A run that steps back to reference wholly before the run before it takes that reference out of order and is judged as any run, where a step back under the threshold dropped it as a repeat: r1 r0, r1 40 bp and r0 20 bp at 100 bp, drew r0 as sequence past r1, though a last run whose outer end was not read is never dropped ([25437ee](https://github.com/GMOD/graph-fold/commit/25437eea941c19340107b6ec61517bd282a01c15))
+- With inversions boxed, a copy marks only reversed reference a branch reports, so every copy a track steps is in a branch's nodes, and foldProblems no longer exempts copies from the check that a branch lists each branch node a track steps ([8b3cbcb](https://github.com/GMOD/graph-fold/commit/8b3cbcbf12c8852eceea20a2e2cec96d2a77f115))
+
+### Chores
+
+- @gmod/gfa-tabix moves to 13.3.0 and @jbrowse/tubemap-core to 5.0.0, generic-filehandle2 exempt from the release-age quarantine as the other GMOD packages are, and fetch.ts unabridges every walk with unabridged: 'all' where gfa-tabix dropped expand ([99b86c8](https://github.com/GMOD/graph-fold/commit/99b86c8be9683a9ddab79cbcf854956fafbc565c))
+
+### Documentation
+
+- A length-only node inside a boxed inversion stays itself and is stepped as the walk steps it ([d94d915](https://github.com/GMOD/graph-fold/commit/d94d9152d2220f4fdcd88a3c1a6e4fb23df5987c))
+- Node names are opaque, each branch form's kind and node names are stated, length-only takes precedence over the form its place would give, and an upgrade note says what changed for consumers since 2.2.0 ([d80d67e](https://github.com/GMOD/graph-fold/commit/d80d67e090526c4d61472d9612580a2cfb1aa8a9))
+- The upgrade note is for 3.0.0, a major release, as Branch gains a required field and some windows fold differently ([26fe7a7](https://github.com/GMOD/graph-fold/commit/26fe7a7398356e10ab42196fbf5d65bd9d337987))
+- The upgrade note lists every check foldProblems gained and the boxed inversion change ([66373c7](https://github.com/GMOD/graph-fold/commit/66373c78134495f848f14b7ac701d60dcd3837a3))
+
+### Features
+
+- BpLabel prints 1,000,000 bp and over in Mb, to one decimal with a trailing .0 dropped and none from 100 Mb, where 2,000,000 bp was 2000 kb, and the result doc says the units and that a spread's median is the lower one where the weights split evenly ([e7feb72](https://github.com/GMOD/graph-fold/commit/e7feb72d174c474048a6a19f6cb8785bf595eb4c))
+- Every branch names what it is in form, detour, departure, walk-end, repeat, out-of-order, inversion, overhang, junction or length-only, where a branch of kind other was told apart only by which of its fields happened to be there ([f48b220](https://github.com/GMOD/graph-fold/commit/f48b22025fdd800efc53ff2eb135610cbab8c5d3))
+- FoldProblems finds a track whose variation is not that of its walks by haplotype, reference nodes that do not tile the reference in the reference track's order, a branch outside the reference or whose deletedBp is not the reference it spans, a branch node that a track on the reference steps and no branch lists, a walk's step named for a node its track does not step there, two nodes of one name, and a node of sequence that a walk with no outerBp steps and no node holds; none fires on 192,000 folds of 3,000 random graphs, ends or none, length-only nodes or none, clustered or not, boxed or not, every site open or none, nor on 76,944 folds of them read as runs ([093d9cc](https://github.com/GMOD/graph-fold/commit/093d9cc8339705d683518646573117e7fb886b8c))
+
+### Other Changes
+
+- TypeScript moves to the 7.1 release candidate, 7.1.1-rc, exempt from the release-age quarantine with its native binaries, whose name pattern cannot pin a version ([ed1c3ef](https://github.com/GMOD/graph-fold/commit/ed1c3ef74ab3abf1dd4f1373530d1d7dc37c456a))
+
+### Refactoring
+
+- Split foldWindow's 1,400-line closure into modules that each read on their own, with every output byte for byte the same ([63d445a](https://github.com/GMOD/graph-fold/commit/63d445a4a345e7584dd1a30c1736311a3e791e57))
+- Name each module for what it does, and keep the fold's internal types beside foldWindow ([b7b3c45](https://github.com/GMOD/graph-fold/commit/b7b3c4508f6439d06baf133c52f5cff29303d104))
+- Share the helpers the modules each wrote for themselves, and change node and branch state through registry methods ([0af72b0](https://github.com/GMOD/graph-fold/commit/0af72b073146583af043560d4e0d2d8bc17549f4))
+- The per-walk layer folds a walk's ends, junctions and gaps each in a function of its own, and names length-only steps as the docs do ([20fefd0](https://github.com/GMOD/graph-fold/commit/20fefd0808afe496eedeeeaff3aff26c91c81c75))
+
+### Tests
+
+- An unwalked stretch and a departure's own bp exactly at the threshold are pinned, each failing where >= becomes >; runs.test asserts foldRunsProblems and foldProblems both empty, the latter given the ends the fold had; trackLabel and referenceLabel have tests; nodeName, flip, twinOf, nodesOf, branchNodes and ownBp live in test/helpers.ts, random ends widened to hold each walk's own bp in random.ts, groupProblems beside clusterProblems; the labels test is split and the 0 bp example moves to window edges ([c3db411](https://github.com/GMOD/graph-fold/commit/c3db4110e22596806337db534f80ece9349e06c7))
+- A golden corpus replaces the 1.2.0 oracle: 136 window folds stored whole and 25,629 random folds stored as hashes, which catch an unwalked stretch or a departure's own bp exactly at the threshold and a cluster tolerance of the threshold itself, where the oracle skipped every clustered graph; the suite runs in 9 s where it ran in 24 ([bd3e8c2](https://github.com/GMOD/graph-fold/commit/bd3e8c23c4c38b8e332a25813508da2969550d3f))
+- The golden corpus holds the folds of boxed inversions whose copies mark only reversed reference a branch reports ([9cc2334](https://github.com/GMOD/graph-fold/commit/9cc2334d809350e539c1cf8f6d002e77bfbaae1f))
+
 ## [2.2.0](https://github.com/GMOD/graph-fold/compare/v2.1.1...v2.2.0) (2026-12-05)
 
 ### Features
