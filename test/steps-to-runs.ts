@@ -1,3 +1,5 @@
+import { nodeName } from './helpers.ts'
+
 import type {
   InputNode,
   InputTrack,
@@ -20,7 +22,7 @@ export function stepsToRuns(
   )
   const refTrack = tracks[reference]!
   const refSteps = refTrack.sequence.map(step => ({
-    name: step.replace(/^-/, ''),
+    name: nodeName(step),
     reversed: step.startsWith('-'),
   }))
   const refIndex = new Map(refSteps.map((step, i) => [step.name, i]))
@@ -52,7 +54,7 @@ export function stepsToRuns(
       }
     }
     for (const step of track.sequence) {
-      const name = step.replace(/^-/, '')
+      const name = nodeName(step)
       const ref = refIndex.get(name)
       if (ref === undefined) {
         off += lengthOf.get(name) ?? 0

@@ -6,6 +6,7 @@ import {
   foldProblems,
   variationLabel,
 } from '../src/index.ts'
+import { flip } from './helpers.ts'
 import { seeded } from './random.ts'
 
 import type {
@@ -191,8 +192,6 @@ describe('a walk that leaves the reference outside the window', () => {
         after: { kind: 'beyond', pos: 8000, reversed: true, ownBp: 600 },
       },
     ])
-    const flip = (step: string) =>
-      step.startsWith('-') ? step.slice(1) : `-${step}`
     const links = new Set(
       sequences.slice(1).flatMap(sequence => {
         const steps = sequence.split(' ')

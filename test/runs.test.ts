@@ -9,7 +9,8 @@ import {
   foldRunsProblems,
 } from '../src/index.ts'
 import { firstDifference, sortedKeys } from './compare.ts'
-import { randomEnds, randomGraph } from './random.ts'
+import { nodeName } from './helpers.ts'
+import { holding, randomEnds, randomGraph } from './random.ts'
 import { stepsToRuns } from './steps-to-runs.ts'
 import { readWindow, windowFiles } from './windows.ts'
 
@@ -54,19 +55,17 @@ function agrees(
     ownBp: [0, ...Array.from(table.ownBp)],
     missingBp: [0, ...Array.from(table.missingBp)],
   })
+  const stepEnds =
+    ends === undefined
+      ? undefined
+      : { before: withReference(ends.before), after: withReference(ends.after) }
   const steps = foldGraph(nodes, ordered, {
     ...rest,
     reference: 0,
-    ...(ends === undefined
-      ? {}
-      : {
-          ends: {
-            before: withReference(ends.before),
-            after: withReference(ends.after),
-          },
-        }),
+    ...(stepEnds === undefined ? {} : { ends: stepEnds }),
   })
-  const runs = foldRuns(ends === undefined ? input : { ...input, ends }, rest)
+  const given = ends === undefined ? input : { ...input, ends }
+  const runs = foldRuns(given, rest)
   if (runs.folded || steps.folded) {
     expect(firstDifference(outsideIdentity(runs), outsideIdentity(steps))).toBe(
       '',
@@ -81,9 +80,10 @@ function agrees(
       steps.haplotypes,
     ])
   }
-  expect(foldRunsProblems(input, runs)).toEqual(
-    foldProblems(nodes, ordered, steps),
-  )
+  expect([
+    foldRunsProblems(given, runs),
+    foldProblems(nodes, ordered, steps, stepEnds),
+  ]).toEqual([[], []])
   return { input, runs }
 }
 
@@ -120,16 +120,21 @@ describe('foldRuns equals foldGraph on the same walks read as runs', () => {
       const { nodes, tracks, options } = randomGraph(seed, true)
       const known = new Set(nodes.map(node => node.name))
       const readable = tracks.every(track =>
-        track.sequence.every(step => known.has(step.replace(/^-/, ''))),
+        track.sequence.every(step => known.has(nodeName(step))),
       )
       const reference = tracks[options.reference ?? 0]!.sequence
       const lengths = new Map(nodes.map(n => [n.name, n.sequenceLength]))
       const placed = reference.every(
-        step => (lengths.get(step.replace(/^-/, '')) ?? 0) > 0,
+        step => (lengths.get(nodeName(step)) ?? 0) > 0,
       )
       if (readable && placed) {
         const start = tracks[options.reference ?? 0]!.indexOfFirstBase ?? 0
-        const ends = randomEnds(seed, tracks.length - 1, start, start + 5000)
+        const { input } = stepsToRuns(nodes, tracks, options.reference ?? 0)
+        const ends = holding(
+          randomEnds(seed, tracks.length - 1, start, start + 5000),
+          input.leadBp,
+          input.tailBp,
+        )
         try {
           agrees(nodes, tracks, options)
           agrees(nodes, tracks, options, ends)
@@ -365,7 +370,7 @@ describe('stretches split into single nodes fold the same', () => {
       const { nodes, tracks, options } = randomGraph(seed, true)
       const known = new Set(nodes.map(node => node.name))
       const readable = tracks.every(track =>
-        track.sequence.every(step => known.has(step.replace(/^-/, ''))),
+        track.sequence.every(step => known.has(nodeName(step))),
       )
       if (readable) {
         const { input } = stepsToRuns(nodes, tracks, options.reference ?? 0)

@@ -1,90 +1,17 @@
 import { describe, expect, test } from 'vitest'
 
 import { foldGraph, foldProblems } from '../src/index.ts'
+import { groupProblems } from './cluster-check.ts'
+import { branchNodes, nodesOf } from './helpers.ts'
 import { randomGraph } from './random.ts'
 
 import type {
   EndKind,
   FoldOptions,
   FoldResult,
-  FoldedNode,
-  InputNode,
   InputTrack,
-  SiteRef,
   WalkEnds,
 } from '../src/index.ts'
-
-const nodesOf = (lengths: Record<string, number>) =>
-  Object.entries(lengths).map(([name, sequenceLength]) => ({
-    name,
-    sequenceLength,
-  }))
-
-const branchNodes = (fold: FoldResult) =>
-  fold.folded ? fold.nodes.filter(node => node.kind === 'branch') : []
-
-const sameSite = (a: SiteRef | undefined, b: SiteRef) =>
-  a?.leaves === b.leaves && a.rejoins === b.rejoins
-
-const drawn = (node: FoldedNode) => `${node.name} ${node.sequenceLength}`
-
-// Where a fold with a site closed and one with it open disagree on what its
-// groups claim: the open fold draws a branch node at the site per group of a
-// length above 0, at that length, and every other node as the closed fold does
-export function groupProblems(
-  nodes: InputNode[],
-  tracks: InputTrack[],
-  options: FoldOptions,
-) {
-  const closed = foldGraph(nodes, tracks, options)
-  const sites = closed.folded
-    ? closed.nodes.flatMap(node =>
-        node.site !== undefined && node.cluster?.groups !== undefined
-          ? [node.site]
-          : [],
-      )
-    : []
-  return sites.flatMap(site => {
-    const open = foldGraph(nodes, tracks, { ...options, openSites: [site] })
-    const at = (fold: FoldResult) =>
-      fold.folded
-        ? fold.nodes.filter(
-            node => node.kind === 'branch' && sameSite(node.site, site),
-          )
-        : []
-    const away = (fold: FoldResult) =>
-      fold.folded
-        ? fold.nodes
-            .filter(
-              node => !(node.kind === 'branch' && sameSite(node.site, site)),
-            )
-            .map(drawn)
-            .sort()
-        : []
-    const claimed = at(closed)
-      .flatMap(node =>
-        (node.cluster?.groups ?? [{ length: node.sequenceLength }]).map(
-          group => group.length,
-        ),
-      )
-      .filter(length => length > 0)
-      .sort((a, b) => a - b)
-    const opened = at(open)
-      .map(node => node.sequenceLength)
-      .sort((a, b) => a - b)
-    const where = `site ${site.leaves}-${site.rejoins}`
-    return [
-      ...(claimed.join() === opened.join()
-        ? []
-        : [
-            `${where} claims ${claimed.join()} and draws ${opened.join()} open`,
-          ]),
-      ...(away(closed).join() === away(open).join()
-        ? []
-        : [`${where} opened changes another node`]),
-    ]
-  })
-}
 
 // chr7:102,503,825: one site whose alleles carry 206 to 216 kb, which a
 // fold with the site open draws as four nodes

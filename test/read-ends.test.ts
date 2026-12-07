@@ -1,14 +1,9 @@
 import { describe, expect, test } from 'vitest'
 
 import { foldGraph, foldProblems } from '../src/index.ts'
+import { branchNodes, nodesOf } from './helpers.ts'
 
-import type { EndKind, FoldResult, InputTrack, WalkEnds } from '../src/index.ts'
-
-const nodesOf = (lengths: Record<string, number>) =>
-  Object.entries(lengths).map(([name, sequenceLength]) => ({
-    name,
-    sequenceLength,
-  }))
+import type { EndKind, InputTrack, WalkEnds } from '../src/index.ts'
 
 const ends = (
   rows: { kind: EndKind; pos?: number; reversed?: boolean; ownBp?: number }[][],
@@ -24,9 +19,6 @@ const ends = (
 }
 
 const edge = { kind: 'edge' as const }
-
-const branchNodes = (fold: FoldResult) =>
-  fold.folded ? fold.nodes.filter(node => node.kind === 'branch') : []
 
 describe('the reference a branch node stands in place of', () => {
   const nodes = nodesOf({ a: 500, b: 168, c: 500, x: 2040, y: 2040, z: 2050 })

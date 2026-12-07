@@ -6,20 +6,23 @@ import {
   bpLabel,
   foldGraph,
   foldProblems,
+  referenceLabel,
+  trackLabel,
   variationLabel,
 } from '../src/index.ts'
 import { clusterProblems } from './cluster-check.ts'
-import { randomEnds, randomGraph } from './random.ts'
+import { branchNodes, nodeName, twinOf } from './helpers.ts'
+import { randomEndsHolding, randomGraph } from './random.ts'
 
 import type {
   Branch,
   BranchForm,
   EndKind,
   FoldOptions,
-  FoldedNode,
   FoldedStep,
   InputNode,
   InputTrack,
+  WalkEnds,
 } from '../src/index.ts'
 
 function graph(
@@ -246,9 +249,6 @@ describe('a length-only node, a stretch whose length the caller knows and whose 
     }
     return result
   }
-  const branchNodes = (result: { nodes: FoldedNode[] }) =>
-    result.nodes.filter(node => node.kind === 'branch')
-
   test('passes through as itself, apart from a loaded allele of its length at its site, and clusters with none', () => {
     const result = foldMarked(
       { r1: 100, r2: 100, x: 300, y: 310, p: 300 },
@@ -894,6 +894,66 @@ describe('window edges', () => {
     ])
     expect(result.walks[1]).toMatchObject({ skippedBp: 0, clippedBp: 0 })
   })
+
+  test('a walk that starts the threshold into the reference is drawn starting there, and one that starts a bp short of it is clipped', () => {
+    expect(
+      [50, 49].map(bp => {
+        const result = fold({ a: bp, b: 100, c: 100 }, ['a b c', 'b c'], {
+          threshold: 50,
+        })
+        return [sequences(result), result.walks[1]!.clippedBp]
+      }),
+    ).toEqual([
+      [['a b~c', 'b~c'], 0],
+      [['a~c', 'a~c'], 49],
+    ])
+  })
+
+  test('a departure past the window whose own bp are the threshold is a node of them, and one a bp short of it is none', () => {
+    const { nodes, tracks } = graph({ a: 1000, b: 1000, c: 1000, d: 1000 }, [
+      'a b c d',
+      'a b',
+    ])
+    const departing = (ownBp: number) => {
+      const ends: WalkEnds = {
+        before: {
+          kinds: ['nowhere', 'nowhere'],
+          pos: [0, 0],
+          reversed: [0, 0],
+          ownBp: [0, 0],
+          missingBp: [0, 0],
+        },
+        after: {
+          kinds: ['nowhere', 'beyond'],
+          pos: [0, 6000],
+          reversed: [0, 0],
+          ownBp: [0, ownBp],
+          missingBp: [0, 0],
+        },
+      }
+      const result = foldGraph(nodes, tracks, { threshold: 50, ends })
+      expect(foldProblems(nodes, tracks, result, ends)).toEqual([])
+      return result.branches.map(b => [b.kind, b.insertedBp, b.nodes])
+    }
+    expect(departing(50)).toEqual([['other', 50, ['open:b:right:50:6000']]])
+    expect(departing(49)).toEqual([['deletion', 0, []]])
+  })
+
+  test('a walk that steps only the 0 bp reference node of a backbone node skips the rest of it', () => {
+    const result = fold(
+      { a: 100, z: 0, b: 10, y: 100, c: 100, x: 20 },
+      ['a z b c', 'x z c', 'a z b y c'],
+      { threshold: 50 },
+    )
+    expect(sequences(result)).toEqual([
+      'a z~b c',
+      'lead:z:20 z~b c',
+      'a z~b ins:b:100 c',
+    ])
+    expect(result.walks[1]!.steps).toMatchObject([
+      { node: 'z~b', skippedBp: 10 },
+    ])
+  })
 })
 
 describe('a reference that passes a node twice', () => {
@@ -1012,54 +1072,54 @@ describe('what a consumer passed', () => {
 })
 
 describe('labels', () => {
-  test('a branch holds kind, sizes and carriers, and a cluster its range and count, and the fold writes no sentence for it', () => {
+  test('variationLabel states the haplotypes of a track and the spread folded away in each', () => {
     const result = fold(
       { a: 500, b: 500, x: 1000, y: 1010, c: 30000, d: 500, z: 20000 },
       ['a b c d', 'a x b c d', 'a y b c d', 'a b d', 'a b z d'],
       { threshold: 50, cluster: true },
       [1, 5, 2, 4, 1],
     )
-    expect(
-      result.branches.map(b => [
-        b.kind,
-        b.insertedBp,
-        b.deletedBp,
-        b.haplotypes,
-        b.cluster,
-      ]),
-    ).toEqual([
-      [
-        'insertion',
-        1000,
-        0,
-        7,
-        {
-          members: 2,
-          minLength: 1000,
-          maxLength: 1010,
-          haplotypes: 7,
-          groups: [{ length: 1000, minLength: 1000, maxLength: 1010 }],
-        },
-      ],
-      ['deletion', 0, 30000, 4, undefined],
-      ['other', 20000, 30000, 1, undefined],
-    ])
-    expect(result.branches.some(b => 'description' in b)).toBe(false)
     expect(result.tracks.map(variationLabel)).toEqual([
       '1 haplotype, nothing folded away',
       '7 haplotypes, 0 bp to 10 bp folded away in each',
       '4 haplotypes, nothing folded away',
       '1 haplotype, nothing folded away',
     ])
-    expect(bpLabel(999)).toBe('999 bp')
-    expect(bpLabel(1000)).toBe('1 kb')
-    expect(bpLabel(45_516)).toBe('45.5 kb')
-    expect(bpLabel(123_456)).toBe('123 kb')
-    expect(bpLabel(999_499)).toBe('999 kb')
-    expect(bpLabel(999_999)).toBe('1 Mb')
-    expect(bpLabel(1_000_000)).toBe('1 Mb')
-    expect(bpLabel(1_250_000)).toBe('1.3 Mb')
-    expect(bpLabel(2_000_000)).toBe('2 Mb')
+  })
+
+  test('bpLabel prints bp under 1,000, then kb, then Mb from where kb would round to 1000', () => {
+    expect(
+      [
+        999, 1000, 45_516, 123_456, 999_499, 999_999, 1_000_000, 1_250_000,
+        2_000_000,
+      ].map(bpLabel),
+    ).toEqual([
+      '999 bp',
+      '1 kb',
+      '45.5 kb',
+      '123 kb',
+      '999 kb',
+      '1 Mb',
+      '1 Mb',
+      '1.3 Mb',
+      '2 Mb',
+    ])
+  })
+
+  test('trackLabel is the one name of one haplotype, and a count of haplotypes otherwise', () => {
+    expect(trackLabel(1, ['hap1'])).toBe('hap1')
+    expect(trackLabel(1, ['S#1#contigA', 'S#1#contigB'])).toBe('S#1#contigA')
+    expect(trackLabel(1, [])).toBe('1 haplotype')
+    expect(trackLabel(2, ['hap1', 'hap2'])).toBe('2 haplotypes')
+    expect(trackLabel(1439, ['hap1'])).toBe('1,439 haplotypes')
+  })
+
+  test('referenceLabel is the name, and the haplotypes identical to it where there are more than one', () => {
+    expect(referenceLabel('ref', 1)).toBe('ref')
+    expect(referenceLabel('ref', 2)).toBe('ref and 1 identical haplotype')
+    expect(referenceLabel('ref', 1001)).toBe(
+      'ref and 1,000 identical haplotypes',
+    )
   })
 })
 
@@ -1112,6 +1172,41 @@ describe('what a tube stands for', () => {
 })
 
 describe('where a branch is', () => {
+  test('a branch holds kind, sizes and carriers, and a cluster its range and count, and the fold writes no sentence for it', () => {
+    const result = fold(
+      { a: 500, b: 500, x: 1000, y: 1010, c: 30000, d: 500, z: 20000 },
+      ['a b c d', 'a x b c d', 'a y b c d', 'a b d', 'a b z d'],
+      { threshold: 50, cluster: true },
+      [1, 5, 2, 4, 1],
+    )
+    expect(
+      result.branches.map(b => [
+        b.kind,
+        b.insertedBp,
+        b.deletedBp,
+        b.haplotypes,
+        b.cluster,
+      ]),
+    ).toEqual([
+      [
+        'insertion',
+        1000,
+        0,
+        7,
+        {
+          members: 2,
+          minLength: 1000,
+          maxLength: 1010,
+          haplotypes: 7,
+          groups: [{ length: 1000, minLength: 1000, maxLength: 1010 }],
+        },
+      ],
+      ['deletion', 0, 30000, 4, undefined],
+      ['other', 20000, 30000, 1, undefined],
+    ])
+    expect(result.branches.some(b => 'description' in b)).toBe(false)
+  })
+
   test('a branch names the folded tracks that carry it', () => {
     const result = fold(
       { a: 100, b: 100, c: 100, x: 200 },
@@ -1367,11 +1462,6 @@ describe('a pggb graph', () => {
 })
 
 describe('a walk and its twin stored back to front', () => {
-  const twinOf = (sequence: string[]) =>
-    [...sequence]
-      .reverse()
-      .map(step => (step.startsWith('-') ? step.slice(1) : `-${step}`))
-
   const foldTwins = (
     lengths: Record<string, number>,
     walk: string,
@@ -1468,14 +1558,12 @@ describe('a walk and its twin stored back to front', () => {
         const { tracks, options } = graph
         const reference = options.reference ?? 0
         const onReference = new Set(
-          tracks[reference]?.sequence.map(step => step.replace(/^-/, '')),
+          tracks[reference]?.sequence.map(step => nodeName(step)),
         )
         const unsignedOff = (sequence: string[]) =>
           sequence
             .map(step =>
-              onReference.has(step.replace(/^-/, ''))
-                ? step
-                : step.replace(/^-/, ''),
+              onReference.has(nodeName(step)) ? step : nodeName(step),
             )
             .join(' ')
         const twins = tracks.map((track, i) =>
@@ -1504,7 +1592,7 @@ describe('a walk and its twin stored back to front', () => {
           tracks.forEach(({ sequence }, walk) => {
             const own = unsignedOff(sequence) === unsignedOff(twinOf(sequence))
             const placed = sequence.some(step =>
-              onReference.has(step.replace(/^-/, '')),
+              onReference.has(nodeName(step)),
             )
             if (
               walk !== reference &&
@@ -2659,41 +2747,6 @@ describe('what foldProblems finds', () => {
 })
 
 describe('foldProblems on 3,000 seeded random graphs', () => {
-  const ownBp = (nodes: InputNode[], tracks: InputTrack[], reference = 0) => {
-    const lengthOf = new Map(nodes.map(n => [n.name, n.sequenceLength ?? 0]))
-    const onReference = new Set(
-      tracks[reference]?.sequence.map(step => step.replace(/^-/, '')),
-    )
-    return tracks.map(({ sequence }) => {
-      const on = sequence.map(step => onReference.has(step.replace(/^-/, '')))
-      const bp = (steps: string[]) =>
-        steps.reduce(
-          (sum, step) => sum + (lengthOf.get(step.replace(/^-/, '')) ?? 0),
-          0,
-        )
-      return {
-        lead: bp(sequence.slice(0, Math.max(0, on.indexOf(true)))),
-        tail: bp(sequence.slice(on.lastIndexOf(true) + 1)),
-      }
-    })
-  }
-
-  test('finds nothing where the only step a walk takes on a backbone node is on a 0 bp reference node it holds', () => {
-    const result = fold(
-      { a: 100, z: 0, b: 10, y: 100, c: 100, x: 20 },
-      ['a z b c', 'x z c', 'a z b y c'],
-      { threshold: 50 },
-    )
-    expect(sequences(result)).toEqual([
-      'a z~b c',
-      'lead:z:20 z~b c',
-      'a z~b ins:b:100 c',
-    ])
-    expect(result.walks[1]!.steps).toMatchObject([
-      { node: 'z~b', skippedBp: 10 },
-    ])
-  })
-
   test.each([1209, 1804, 2346, 3246, 3588, 4330, 4865])(
     'finds nothing on seed %i, whose reference has a 0 bp node',
     seed => {
@@ -2710,22 +2763,7 @@ describe('foldProblems on 3,000 seeded random graphs', () => {
       for (let seed = 1; seed <= 3000; seed++) {
         const { nodes, tracks, options } = randomGraph(seed, true)
         const plain = foldGraph(nodes, tracks, { ...options, openSites })
-        const held = ownBp(nodes, tracks, options.reference)
-        const random = randomEnds(seed, tracks.length, 0, 100_000)
-        const ends = {
-          before: {
-            ...random.before,
-            ownBp: random.before.ownBp.map((bp, row) =>
-              Math.max(bp, held[row]!.lead),
-            ),
-          },
-          after: {
-            ...random.after,
-            ownBp: random.after.ownBp.map((bp, row) =>
-              Math.max(bp, held[row]!.tail),
-            ),
-          },
-        }
+        const ends = randomEndsHolding(seed, nodes, tracks, options.reference)
         const read = foldGraph(nodes, tracks, { ...options, openSites, ends })
         expect([seed, foldProblems(nodes, tracks, plain)]).toEqual([seed, []])
         expect([seed, foldProblems(nodes, tracks, read, ends)]).toEqual([
@@ -2748,22 +2786,7 @@ describe('foldProblems on 3,000 seeded random graphs', () => {
       const { tracks, options } = graph
       const result = foldGraph(nodes, tracks, options)
       expect([seed, foldProblems(nodes, tracks, result)]).toEqual([seed, []])
-      const held = ownBp(nodes, tracks, options.reference)
-      const random = randomEnds(seed, tracks.length, 0, 100_000)
-      const ends = {
-        before: {
-          ...random.before,
-          ownBp: random.before.ownBp.map((bp, row) =>
-            Math.max(bp, held[row]!.lead),
-          ),
-        },
-        after: {
-          ...random.after,
-          ownBp: random.after.ownBp.map((bp, row) =>
-            Math.max(bp, held[row]!.tail),
-          ),
-        },
-      }
+      const ends = randomEndsHolding(seed, nodes, tracks, options.reference)
       const read = foldGraph(nodes, tracks, { ...options, ends })
       expect([seed, foldProblems(nodes, tracks, read, ends)]).toEqual([
         seed,
@@ -2805,13 +2828,13 @@ describe('foldProblems on 3,000 seeded random graphs', () => {
             seed,
             fold.walks.flatMap((walk, w) => {
               const hollowBp = (tracks[w]?.sequence ?? []).reduce(
-                (bp, step) => bp + (hollow.get(step.replace(/^-/, '')) ?? 0),
+                (bp, step) => bp + (hollow.get(nodeName(step)) ?? 0),
                 0,
               )
               const drawnBp = (fold.tracks[walk.track]?.sequence ?? []).reduce(
                 (bp, step) =>
                   bp +
-                  (boxes.find(box => box.name === step.replace(/^-/, ''))
+                  (boxes.find(box => box.name === nodeName(step))
                     ?.sequenceLength ?? 0),
                 0,
               )

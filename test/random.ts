@@ -1,3 +1,5 @@
+import { flip, ownBp } from './helpers.ts'
+
 import type { FoldOptions, InputNode, InputTrack } from '../src/index.ts'
 
 export function seeded(seed: number) {
@@ -23,10 +25,6 @@ function nodeLength(random: Random) {
     : random.chance(0.15)
       ? 100 + random.below(2500)
       : 1 + random.below(60)
-}
-
-function flip(step: string) {
-  return step.startsWith('-') ? step.slice(1) : `-${step}`
 }
 
 function randomWalk(random: Random, refSteps: string[], offNode: () => string) {
@@ -192,3 +190,31 @@ export function randomEnds(
 }
 
 export type RandomEnds = ReturnType<typeof randomEnds>
+
+export function holding(
+  ends: RandomEnds,
+  lead: ArrayLike<number>,
+  tail: ArrayLike<number>,
+) {
+  const widened: RandomEnds = {
+    before: {
+      ...ends.before,
+      ownBp: ends.before.ownBp.map((bp, row) => Math.max(bp, lead[row] ?? 0)),
+    },
+    after: {
+      ...ends.after,
+      ownBp: ends.after.ownBp.map((bp, row) => Math.max(bp, tail[row] ?? 0)),
+    },
+  }
+  return widened
+}
+
+export function randomEndsHolding(
+  seed: number,
+  nodes: InputNode[],
+  tracks: InputTrack[],
+  reference = 0,
+) {
+  const { lead, tail } = ownBp(nodes, tracks, reference)
+  return holding(randomEnds(seed, tracks.length, 0, 100_000), lead, tail)
+}
