@@ -12,6 +12,7 @@ import { clusterProblems } from './cluster-check.ts'
 import { randomEnds, randomGraph } from './random.ts'
 
 import type {
+  Branch,
   BranchForm,
   EndKind,
   FoldOptions,
@@ -1331,6 +1332,7 @@ describe('what a branch is', () => {
       })),
     }
     expect(foldProblems(nodes, tracks, swapped)).toEqual([
+      'the detour at 100-400 deletes 0 bp of reference',
       'a detour has a site and the backbone nodes either side of it, and the one at 100-400 does not',
       'detour at 100-400 has copies, which only a repeat has',
       'a repeat has nodes, copies and no bp, and the one at 500-500 does not',
@@ -2511,6 +2513,147 @@ describe('what a walk hides between two reference steps it keeps', () => {
     ])
     expect(hiding({ largestSkippedBp: 500 })).toEqual([
       'hap1 hides a skip of 500 bp of the reference in a, not under the threshold of 472 bp',
+    ])
+  })
+})
+
+describe('what foldProblems finds', () => {
+  const folded = () => {
+    const { nodes, tracks } = graph(
+      { a: 100, b: 5, c: 100, d: 300, e: 100, x: 7, y: 200 },
+      ['a b c d e', 'a c d e', 'a x b c d e', 'a b c y d e', 'a b c e'],
+    )
+    const result = foldGraph(nodes, tracks, { threshold: 50 })
+    if (!result.folded) {
+      throw new Error(result.reason)
+    }
+    return { nodes, tracks, result }
+  }
+
+  test('nothing in a fold of small and large variants', () => {
+    const { nodes, tracks, result } = folded()
+    expect(sequences(result)).toEqual([
+      'a~c d e',
+      'a~c d e',
+      'a~c ins:c:200 d e',
+      'a~c e',
+    ])
+    expect(foldProblems(nodes, tracks, result)).toEqual([])
+  })
+
+  test('a track whose variation is not that of its walks by haplotype, the median the lower where their weights split evenly', () => {
+    const { nodes, tracks, result } = folded()
+    expect(result.tracks[1]!.variation.foldedAwayBp).toEqual({
+      min: 5,
+      median: 5,
+      max: 7,
+    })
+    const upper = { min: 5, median: 7, max: 7 }
+    const stated = {
+      ...result,
+      tracks: result.tracks.map((track, id) =>
+        id === 1
+          ? {
+              ...track,
+              variation: { ...track.variation, foldedAwayBp: upper },
+            }
+          : track,
+      ),
+    }
+    expect(foldProblems(nodes, tracks, stated)).toEqual([
+      'hap1 states foldedAwayBp 5/7/7 and its walks 5/5/7',
+    ])
+  })
+
+  test('reference nodes that do not tile the reference, or a reference track that does not step them in order', () => {
+    const { nodes, tracks, result } = folded()
+    const shifted = {
+      ...result,
+      nodes: result.nodes.map(node =>
+        node.name === 'd' ? { ...node, refEnd: 509 } : node,
+      ),
+    }
+    expect(foldProblems(nodes, tracks, shifted)).toEqual([
+      'reference node d is 300 bp at 205-509, after reference to 205',
+      'reference node e is 100 bp at 505-605, after reference to 509',
+    ])
+    const reordered = {
+      ...result,
+      tracks: result.tracks.map((track, id) =>
+        id === 0 ? { ...track, sequence: ['d', 'a~c', 'e'] } : track,
+      ),
+    }
+    expect(foldProblems(nodes, tracks, reordered)).toEqual([
+      'reference node d is 300 bp at 205-505, after reference to 0',
+      'reference node a~c is 205 bp at 0-205, after reference to 505',
+      'reference node e is 100 bp at 505-605, after reference to 205',
+      'hap1 jumps from d to e, which no branch reports',
+      'hap3 jumps from d to e, which no branch reports',
+    ])
+  })
+
+  test('a branch outside the reference, or one whose deletedBp is not the reference it spans', () => {
+    const { nodes, tracks, result } = folded()
+    const moved = (change: Partial<Branch>) =>
+      foldProblems(nodes, tracks, {
+        ...result,
+        branches: result.branches.map(branch =>
+          branch.kind === 'deletion' ? { ...branch, ...change } : branch,
+        ),
+      })
+    expect(moved({ refEnd: 700 })).toEqual([
+      'the detour at 205-700 is not inside the reference, 0-605',
+      'the detour at 205-700 deletes 300 bp of reference',
+    ])
+    expect(moved({ deletedBp: 299 })).toEqual([
+      'the detour at 205-505 deletes 299 bp of reference',
+    ])
+  })
+
+  test('a track that steps a branch node no branch lists', () => {
+    const { nodes, tracks, result } = folded()
+    const unlisted = {
+      ...result,
+      branches: result.branches.map(branch => ({ ...branch, nodes: [] })),
+    }
+    expect(foldProblems(nodes, tracks, unlisted)).toEqual([
+      'hap3 steps ins:c:200, which no branch lists',
+    ])
+  })
+
+  test('a walk that states a difference on a node its track does not step there', () => {
+    const { nodes, tracks, result } = folded()
+    const misplaced = {
+      ...result,
+      walks: result.walks.map(walk => ({
+        ...walk,
+        steps: walk.steps.map(step => ({ ...step, node: 'e' })),
+      })),
+    }
+    expect(foldProblems(nodes, tracks, misplaced)).toEqual([
+      'hap1 differs at step 0 on e, and its track steps a~c there',
+      'hap2 differs at step 0 on e, and its track steps a~c there',
+    ])
+  })
+
+  test('two folded nodes of one name, and a node a walk steps that no folded node holds', () => {
+    const { nodes, tracks, result } = folded()
+    const twice = {
+      ...result,
+      nodes: [
+        ...result.nodes,
+        ...result.nodes.filter(n => n.kind === 'branch'),
+      ],
+    }
+    expect(foldProblems(nodes, tracks, twice)).toEqual([
+      'two folded nodes are named ins:c:200',
+    ])
+    const unheld = {
+      ...result,
+      members: { ...result.members, 'a~c': ['a', 'b', 'c'] },
+    }
+    expect(foldProblems(nodes, tracks, unheld)).toEqual([
+      'hap2 steps x, which no folded node holds',
     ])
   })
 })

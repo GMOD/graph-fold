@@ -526,6 +526,9 @@ describe('what the fold reads past an end keeps its counts true', () => {
       : result
     expect(foldProblems(sized, tracks, result, ends)).toEqual([])
     expect(foldProblems(sized, tracks, counted, ends)).toEqual([
+      'hap1 states foldedAwayBp 0/0/0 and its walks 1000/1000/1000',
+      'hap1 states insertedBp 0/0/0 and its walks 1000/1000/1000',
+      'hap1 steps lead, which no folded node holds',
       'hap1 has 0 bp past its first and last reference steps left out, and 1000 to 3000 bp are',
     ])
     expect(foldProblems(sized, tracks, result)).toEqual([
@@ -564,6 +567,9 @@ describe('what the fold reads past an end keeps its counts true', () => {
       : result
     expect(foldProblems(sized, tracks, result, ends)).toEqual([])
     expect(foldProblems(sized, tracks, counted, ends)).toEqual([
+      'hap1 states foldedAwayBp 0/0/0 and its walks 1000/1000/1000',
+      'hap1 states insertedBp 0/0/0 and its walks 1000/1000/1000',
+      'hap1 steps lead, which no folded node holds',
       'hap1 has 0 bp past its first and last reference steps left out, and 1000 to 3000 bp are',
     ])
   })

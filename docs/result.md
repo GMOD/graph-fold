@@ -205,9 +205,15 @@ changed, a track whose `haplotypes` is not its walks', a walk whose bp do not
 reconcile, a branch that counts more haplotypes than its tracks hold, a branch
 whose carrier does not step its nodes between its `from` and `to`, a branch
 whose fields are not those of its `form`, a step that hides a piece off the
-reference or a skip of it at or over the threshold, and an `outerBp` other than
-0 without `ends`, or short of the bp past an end given as anything but a whole
-`beyond` departure.
+reference or a skip of it at or over the threshold, a track whose `variation` is
+not its walks', reference nodes that do not tile the reference in the reference
+track's order, a branch outside the reference or whose `deletedBp` is not the
+reference it spans, or for a departure less than it, a branch node other than an
+inverted copy that a track on the reference steps and no branch lists, a walk's
+step named for a node its track does not step there, two nodes of one name, a
+node of sequence that a walk with no `outerBp` steps and no node's `members`
+hold, and an `outerBp` other than 0 without `ends`, or short of the bp past an
+end given as anything but a whole `beyond` departure.
 
 ## What a tube hides
 
