@@ -175,6 +175,11 @@ With `inversions: 'box'` the carriers step through a copy of the block instead,
   carrier walks them. An insertion inside the block becomes a node of its own,
   `inv:ins:…`, with no `invertedOf`, listed in the insertion's `nodes` beside
   the node forward carriers take
+- A [length-only node](#length-only-nodes) inside the block stays itself, shared
+  with every walk that steps it there whichever way, so it has no copy, and the
+  carrier steps it as its walk does: `A inv:C -P inv:B D` where the walk is
+  `A -C -P -B D`. It is the one step in the box against the way the carrier
+  travels, and a renderer draws it as it would in the loop
 
 ## Clustering
 

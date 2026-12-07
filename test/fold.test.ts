@@ -1842,6 +1842,27 @@ describe("inversions: 'box'", () => {
     })
   })
 
+  test('a length-only node inside the block is itself, shared with a forward carrier and stepped as the walk steps it', () => {
+    const { nodes, tracks } = graph(
+      { a: 100, b: 100, c: 100, d: 100, p: 500 },
+      ['a b c d', 'a -c -p -b d', 'a b p c d'],
+    )
+    const marked = nodes.map(node =>
+      node.name === 'p' ? { ...node, lengthOnly: true } : node,
+    )
+    const result = foldGraph(marked, tracks, box)
+    expect(foldProblems(marked, tracks, result)).toEqual([])
+    expect(sequences(result)).toEqual([
+      'a b c d',
+      'a inv:c -p inv:b d',
+      'a b p c d',
+    ])
+    expect(result.branches).toMatchObject([
+      { kind: 'inversion', nodes: ['inv:b', 'inv:c'] },
+      { kind: 'insertion', nodes: ['p'], tracks: [1, 2] },
+    ])
+  })
+
   test('a copy takes a name no input node has', () => {
     const result = fold(
       { a: 100, b: 100, c: 100, 'inv:b': 5 },
