@@ -1,9 +1,15 @@
 import type { FoldedTrackFields } from './types.ts'
 
+function scaled(value: number) {
+  return value.toFixed(value >= 100 ? 0 : 1).replace(/\.0$/, '')
+}
+
 export function bpLabel(bp: number) {
-  return bp >= 1000
-    ? `${(bp / 1000).toFixed(bp >= 100_000 ? 0 : 1).replace(/\.0$/, '')} kb`
-    : `${bp} bp`
+  return bp >= 1_000_000
+    ? `${scaled(bp / 1_000_000)} Mb`
+    : bp >= 1000
+      ? `${scaled(bp / 1000)} kb`
+      : `${bp} bp`
 }
 
 function plural(count: number, noun: string) {
