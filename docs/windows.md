@@ -9,7 +9,7 @@ block:
 
 ![chr16 folded at 1000 bp: the carriers' tube loops back through the 16.6 kb block](chr16-inversion-fold-1000.png)
 
-A 51 kb window, chr1:72,298,000-72,349,000, lays out 1,381 columns and 114,413
+A 51 kb window, chr1:72,298,000-72,349,000, lays out 1,385 columns and 115,475
 px wide:
 
 ![The chr1 window before folding: a hairline at 1.2% scale, and its first screen](chr1-deletion-before.png)
@@ -22,20 +22,20 @@ haplotypes with the deletion pass over 45.5 kb of reference without reading it:
 ## Three windows
 
 HPRC v2.1 Minigraph-Cactus, GRCh38, 464 haplotypes, cut with @gmod/gfa-tabix's
-figure preset. Layout is tubemap-core's with `nodeWidthOption: 'compressed'`,
-banded by `layers: [{ data: 'haplotypes', stat: 'coarsen' }]` and unbanded.
+figure preset. Layout is tubemap-core's, at its default log node width, banded
+by `tubes: { stat: 'band' }` and unbanded.
 
 | window          | graph                               | nodes | distinct walks | columns, banded | px wide, banded | columns, unbanded | px wide, unbanded |
 | --------------- | ----------------------------------- | ----- | -------------- | --------------- | --------------- | ----------------- | ----------------- |
-| chr15-alleles   | before                              | 439   | 88             | 297             | 20,828          | 297               | 23,937            |
+| chr15-alleles   | before                              | 439   | 88             | 299             | 20,981          | 299               | 24,099            |
 | chr15-alleles   | folded at 50 bp                     | 15    | 7              | 13              | 1,510           | 13                | 1,463             |
 | chr15-alleles   | folded at 1000 bp                   | 1     | 2              | 1               | 135             | 1                 | 135               |
-| chr1-deletion   | before                              | 1,906 | 279            | 1,381           | 114,413         | 1,381             | 124,219           |
+| chr1-deletion   | before                              | 1,906 | 279            | 1,385           | 115,475         | 1,385             | 125,245           |
 | chr1-deletion   | folded at 50 bp                     | 65    | 64             | 9               | 1,686           | 9                 | 1,385             |
 | chr1-deletion   | folded at 1000 bp                   | 63    | 64             | 7               | 1,458           | 7                 | 1,167             |
-| chr1-deletion   | folded at 50 bp, clustered          | 18    | 16             | 9               | 1,417           | 9                 | 1,257             |
+| chr1-deletion   | folded at 50 bp, clustered          | 10    | 6              | 9               | 1,309           | 9                 | 1,182             |
 | chr1-deletion   | folded at 1000 bp, clustered        | 8     | 6              | 7               | 1,081           | 7                 | 982               |
-| chr16-inversion | before                              | 1,655 | 377            | 1,104           | 86,654          | 1,104             | 156,585           |
+| chr16-inversion | before                              | 1,655 | 377            | 1,106           | 86,768          | 1,106             | 156,725           |
 | chr16-inversion | folded at 50 bp                     | 5     | 4              | 5               | 758             | 5                 | 742               |
 | chr16-inversion | folded at 1000 bp                   | 3     | 3              | 3               | 504             | 3                 | 491               |
 | chr16-inversion | folded at 1000 bp, inversions boxed | 4     | 3              | 3               | 463             | 3                 | 463               |
@@ -44,8 +44,9 @@ banded by `layers: [{ data: 'haplotypes', stat: 'coarsen' }]` and unbanded.
   bp (310), deletions of 74 bp (310), 80 bp (271) and 156 bp (39), and a 159 bp
   replacement (2). The reference is the minority allele at three sites
 - chr1: the 45.5 kb deletion on 306 of 464 at every threshold tried
-- chr16: the 16.6 kb inversion on 439 of 464 at 50, 1000 and 5000 bp, and a 584
-  bp deletion on 26 at 50 bp
+- chr16: the 16.6 kb inversion on 439 of 464 at 50, 1000 and 5000 bp, `open` at
+  5000 bp since the 2.2 kb of reference read before it is under the threshold,
+  and a 584 bp deletion on 26 at 50 bp
 - Every fold passes `foldProblems`: all 464 haplotypes come out, every step is
   on a folded node, every jump is a reported branch, and every walk's bp
   reconcile
@@ -56,9 +57,9 @@ banded by `layers: [{ data: 'haplotypes', stat: 'coarsen' }]` and unbanded.
 
 ![chr16 folded at 50 bp](chr16-inversion-fold-50.png)
 
-- The folded pictures are tubes, one per distinct folded walk, laid out with
-  `nodeWidthOption: 'small'`, a `basesPerPixel` that fits the window and
-  `freqWidth: 'log'`; linear makes the 439 haplotype tube 6,585 px wide
+- The folded pictures are tubes, one per distinct folded walk, laid out with a
+  linear node width at a bp to the px that fits the window and a tube width log
+  of the frequency; linear makes the 439 haplotype tube 6,585 px wide
 - chr15 reads better banded, above: its seven walks each carry several alleles,
   so a tube cannot take one branch's colour. `chr15-alleles-fold-50.png` is the
   same fold as tubes, and `chr1-deletion-fold-1000-clustered-banded.png` the
@@ -79,12 +80,13 @@ breakpoints.
   invert 5 kb of it and leave 2.4 kb and 2.5 kb on either side unwalked, which
   are two deletions
 - **chr6:31,970,000-32,050,000, C4A and C4B.** The graph holds the extra copies
-  off the reference, so they fold as insertions of 26.4 kb and 32.7 kb and no
-  walk revisits a reference node. The 32.7 kb deletion on 155 haplotypes spans
-  the 6.4 kb deletion on 225
+  off the reference, so they fold as a 32.7 kb insertion and as 26.4 kb and 32.7
+  kb replacing 23 bp to 6.4 kb of reference, and no walk revisits a reference
+  node. The 32.7 kb deletion on 155 haplotypes spans the 6.4 kb deletion on 225
 - **chr1:103,550,000-103,800,000, AMY1.** Walks pass the same reference up to
-  eight times, forward and reversed. 378 walks take the 94.2 kb jump, 168 of
-  them on two passes. Of its 167 distinct folded walks the picture draws the 8
+  eight times, forward and reversed. 378 walks take the 94.2 kb jump, and at
+  5000 bp with clustering 254 of them pass some reference more than once. Of its
+  166 distinct folded walks, the reference among them, the picture draws the 8
   most carried
 
 ![chr14 folded at 1000 bp with clustering](chr14-inversion-fold-1000-clustered.png)

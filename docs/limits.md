@@ -32,10 +32,12 @@
   reference say what it walks
 - **A repeat is cut where the pass count changes.** A walk with three copies of
   one stretch and two of the next gets two repeat branches, and walks with
-  different ends get different branches, so AMY1 at 5000 bp has 23 of them. They
+  different ends get different branches, so AMY1 at 5000 bp has 25 of them. They
   are not clustered
 - **Sequence between two runs is not clustered.** AMY1 keeps 95 `junction`
-  branches, most within a few bp of 75 kb
+  branches at every threshold, clustered or not, though most fall in a few
+  groups: 39 between 74,978 and 75,317 bp, 17 within 40 bp of 77.9 kb, 14 within
+  50 bp of 94.1 kb and 9 within 30 bp of 72.4 kb
 - **An inversion inside an inversion is two inversions.** `A -D C -B E` reports
   `B` and `D` inverted and `C` not, which is the route and not the nesting. No
   window with one was found: none of the 142 windows over the inversions of the
