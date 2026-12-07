@@ -47,9 +47,15 @@ interface Shape {
     insertedBp: number
     alleles?: { refStart: number; refEnd: number; insertedBp: number }[]
     site?: unknown
+    kind?: string
+    deletedBp?: number
+    copies?: unknown
+    nodes?: string[]
+    tracks?: number[]
+    haplotypes?: number
   }[]
   walks: { outerBp?: number; lengthOnlyBp?: number }[]
-  nodes?: { replaces?: unknown; site?: unknown }[]
+  nodes?: { name: string; replaces?: unknown; site?: unknown }[]
 }
 
 const nameOf = (step: string) => step.replace(/^-/, '')
@@ -121,6 +127,41 @@ const allowances: Record<string, Allowance> = {
         expected,
       ],
     },
+  'a lead: or tail: node names the reference step with its direction, lead:-r1 where a walk enters r1 reversed, so walks that enter or leave one reference node at its two ends draw two nodes, where the oracle drew one':
+    {
+      results: (found, expected) => [
+        JSON.parse(JSON.stringify(found).replaceAll(/\b(lead|tail):-/g, '$1:')),
+        expected,
+      ],
+    },
+  'a walk end, and reference a walk takes out of order, is one branch whichever way the walk is stored, where the oracle made one for each way, so such branches at one place are compared by the tracks that take them':
+    {
+      results: (found, expected) => {
+        const ends = (shape: Shape) => {
+          const merged = new Map<string, Shape['branches'][number]>()
+          const branches = shape.branches.flatMap(branch => {
+            const key = `${branch.refStart}:${branch.refEnd}:${branch.nodes?.join(' ')}`
+            const end =
+              branch.kind === 'other' &&
+              branch.insertedBp === 0 &&
+              branch.deletedBp === 0 &&
+              branch.copies === undefined
+            const seen = end ? merged.get(key) : undefined
+            const { haplotypes: _, ...rest } = branch
+            if (seen !== undefined) {
+              seen.tracks = [
+                ...new Set([...(seen.tracks ?? []), ...(branch.tracks ?? [])]),
+              ].sort((a, b) => a - b)
+            } else if (end) {
+              merged.set(key, rest)
+            }
+            return seen !== undefined ? [] : end ? [merged.get(key)!] : [branch]
+          })
+          return { ...shape, branches }
+        }
+        return [ends(found), ends(expected)]
+      },
+    },
   "the distinct-walk count is dropped from each track's variation": {
     results: (found, expected) => [
       found,
@@ -185,6 +226,13 @@ function clustersAny({ branches }: Shape) {
   return branches.some(branch => (branch.alleles ?? []).length > 0)
 }
 
+function endsBothSides({ nodes }: Shape) {
+  const ends = (nodes ?? []).flatMap(({ name }) =>
+    /^(lead|tail):/.test(name) ? [name.replace(/^(lead|tail):-/, '$1:')] : [],
+  )
+  return new Set(ends).size < ends.length
+}
+
 function agrees(
   nodes: InputNode[],
   tracks: InputTrack[],
@@ -205,7 +253,7 @@ function agrees(
       }),
     ),
   )
-  return clustersAny(original) || clustersAny(found)
+  return clustersAny(original) || clustersAny(found) || endsBothSides(found)
     ? false
     : compared(given, original, ends)
 }

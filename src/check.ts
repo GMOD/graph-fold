@@ -213,7 +213,40 @@ function foldedProblems(
       n.invertedOf === undefined ? [] : [[n.name, n.invertedOf] as const],
     ),
   )
+  const stepNode = (step: string) =>
+    copyOf.get(nodeName(step)) ?? nodeName(step)
   const pairKey = (a: string, b: string) => (a < b ? `${a} ${b}` : `${b} ${a}`)
+  const lengthOnly = new Set(
+    result.nodes.flatMap(n => (n.lengthOnly === true ? [n.name] : [])),
+  )
+  const placesByTrack = new Map<number, Map<string, Set<string>>>()
+  const nearestAnchor = (steps: string[]) => {
+    let last: string | undefined
+    return steps.map(name => {
+      const seen = last
+      last = kindOf.get(name) === 'branch' ? last : name
+      return seen
+    })
+  }
+  const placesFound = (id: number) => {
+    const steps = (result.tracks[id]?.sequence ?? []).map(stepNode)
+    const before = nearestAnchor(steps)
+    const after = nearestAnchor([...steps].reverse()).reverse()
+    const places = new Map<string, Set<string>>()
+    steps.forEach((name, s) => {
+      const left = before[s]
+      const right = after[s]
+      if (left !== undefined && right !== undefined) {
+        places.set(
+          name,
+          (places.get(name) ?? new Set()).add(pairKey(left, right)),
+        )
+      }
+    })
+    placesByTrack.set(id, places)
+    return places
+  }
+  const placesOn = (id: number) => placesByTrack.get(id) ?? placesFound(id)
   const copied = (from: string, to: string) => {
     const a = copyOf.get(nodeName(from))
     const b = copyOf.get(nodeName(to))
@@ -326,6 +359,26 @@ function foldedProblems(
       problems.push(
         `${branch.kind} at ${branch.refStart} names no track, or one that is not there`,
       )
+    }
+    const { from, to } = branch
+    const own = branch.nodes.map(stepNode)
+    const site =
+      from !== undefined &&
+      to !== undefined &&
+      own.length > 0 &&
+      branch.kind !== 'inversion'
+        ? pairKey(from, to)
+        : undefined
+    const unread = own.every(name => lengthOnly.has(name))
+    for (const id of site === undefined ? [] : branch.tracks) {
+      const places = placesOn(id)
+      const there = (name: string) =>
+        site !== undefined && places.get(name)?.has(site) === true
+      if (!(unread ? own.every(there) : own.some(there))) {
+        problems.push(
+          `${branch.kind} at ${branch.refStart} lists ${branch.nodes.join(' ')} between ${from} and ${to}, and ${result.tracks[id]?.name} does not step them there`,
+        )
+      }
     }
     const carried = haplotypesOn(branch.tracks)
     if (branch.haplotypes > carried) {

@@ -28,15 +28,19 @@
 - A run that spans less reference than the threshold is not a run when both its
   ends were read: another run of the walk follows it, or the
   [ends](runs.md#open-ends) say the walk ends there (`nowhere`) or departs whole
-  (`beyond` or `elsewhere` with `missingBp` 0). Its bp count as the walk's own
-  sequence there, or the departure's. A repeat of reference shorter than the
-  threshold folds the same way. A walk's only run is kept
+  (`elsewhere` with `missingBp` 0). Its bp count as the walk's own sequence
+  there, or the departure's. A repeat of reference shorter than the threshold
+  folds the same way. A run beside a `beyond` end is kept: the walk goes on
+  along the reference past the read, which cannot tell how far. A walk's only
+  run is kept
 - A first or last run whose outer end was not read is never dropped, so an
   inversion whose flanks are shorter than the threshold survives. Where fewer
   than the threshold bp of such a run were read, the inversion beside it is
   `open`: the read cannot tell its flanks from a walk that turns again
 - Sequence off the reference before a walk's first reference step or after its
-  last never rejoins in the window, so it is kept however short. A walk that
+  last never rejoins in the window, so it is kept however short, as a node
+  `lead:<step>:<bp>` or `tail:<step>:<bp>`, `<step>` being the reference step
+  beside it, with a `-` where the walk takes that node reversed. A walk that
   stops the threshold or more short of either end of the reference is drawn
   stopping there. What lies past such an end can be given, see
   [Open ends](runs.md#open-ends)
@@ -56,7 +60,8 @@
 A caller that cuts a window from a larger file may leave some stretches of a
 walk unread and stand one node in for each, with the stretch's length. Mark such
 a node `lengthOnly: true`. Its sequence is unknown, so the fold cannot say it
-matches any other walk's allele, and it keeps the stretch to its own walk:
+matches any other walk's allele, and it keeps the stretch to the walks that step
+that same node:
 
 - Between two reference steps the fold judges the stretches not read apart from
   the loaded steps beside them. The loaded steps fold as any allele of their
@@ -64,7 +69,9 @@ matches any other walk's allele, and it keeps the stretch to its own walk:
   stretches not read are judged on their own bp
 - A stretch at or over the threshold comes back as itself, its name and its
   length, with `lengthOnly: true`, never merged into another walk's allele or
-  into a cluster. It sits beside the loaded allele there, in walk order
+  into a cluster. It sits beside the loaded allele there, in walk order. Walks
+  that step the same node between the same two reference steps share it and its
+  branch
 - Short stretches between the same two reference steps, with no stretch at or
   over the threshold between them, join into one length-only node,
   `<first>~<last>`, where together they reach the threshold. Its `members` are
@@ -76,7 +83,10 @@ matches any other walk's allele, and it keeps the stretch to its own walk:
   that folds away none, so a renderer can mark it
 - The walk leaves the reference where it does and rejoins it where it does, and
   the branch that reports the length-only nodes lists them alone in `nodes`,
-  with one walk's haplotypes
+  with the haplotypes of the walks that step them there. A node that walks step
+  at more than one place, at two sites, as a repeat array can, or at a site and
+  at a walk's end or on a walk with no reference step, is a branch at each, and
+  the node itself has no `site`, `refStart`, `refEnd` or `replaces`
 - Where nothing loaded is there to fold into, on a walk with no reference step,
   before its first reference step or after its last, every stretch not read is
   drawn, short ones joined. Where `ends` are given, an end that holds a
@@ -178,9 +188,10 @@ One site of the chr1 window has insertions of 56 lengths from 8.9 to 9.5 kb on
 
 - Every branch of a detour or a departure past the window, and its node, has
   `site: { leaves, rejoins }`: where its walks leave the reference and rejoin
-  it, in reference bp. A departure past the window fills the side past it with
-  its far position, so a site has the same `site` in a narrow read as in a wide
-  one
+  it, in reference bp. A length-only node that walks step at more than one place
+  is the exception: each of its branches has a `site`, and the node has none. A
+  departure past the window fills the side past it with its far position, so a
+  site has the same `site` in a narrow read as in a wide one
 - A site in `openSites`, or every site where it is `'all'`, is drawn open: its
   alleles join only where their lengths differ by less than the threshold, the
   most carried leading. A length cluster is no fact of the data and moves with

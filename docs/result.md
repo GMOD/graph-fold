@@ -63,7 +63,10 @@
   it. A branch node groups haplotypes by those two places and by the length of
   their own sequence between; that sequence is not compared, so haplotypes in
   one node can differ inside it by more than the threshold, see
-  [Limits](limits.md)
+  [Limits](limits.md). A length-only node that walks step at more than one
+  place, at two sites or at a site and at a walk's end or on a walk with no
+  reference step, has no `site`, `refStart`, `refEnd` or `replaces`, and a
+  branch at each place lists it
 - `tracks`: the reference first, then one per distinct folded walk. Each is its
   first input walk's own fields, `sourceTrackID` among them, with these set:
   - `id`: its index in `tracks`
@@ -82,7 +85,9 @@
 - `branches`, in reference order:
   - `kind`: `insertion`, `deletion`, `inversion` or `other`. The fold writes no
     sentence for a branch: `other` with both `insertedBp` and `deletedBp` is a
-    replacement, and with `copies` a repeat
+    replacement, and with `copies` a repeat. One with neither inserted nor
+    deleted bp, no `copies` and backbone nodes in `nodes` is reference the walk
+    takes out of order: `a c d b e` takes `b` after `c` and `d`
   - `insertedBp`, `deletedBp`, `refStart`, `refEnd`: positions are on the
     reference, counted from the reference track's `indexOfFirstBase`
   - `haplotypes`: the distinct haplotypes of the walks that carry it, each once
@@ -137,10 +142,11 @@ Every renderer should print the same text, so the package makes it:
 `foldProblems(nodes, tracks, result, ends)` lists every broken invariant: a step
 on a node that is not there, a jump no branch reports, a haplotype count that
 changed, a track whose `haplotypes` is not its walks', a walk whose bp do not
-reconcile, a branch that counts more haplotypes than its tracks hold, a step
-that hides a piece off the reference or a skip of it at or over the threshold,
-and an `outerBp` other than 0 without `ends`, or short of the bp past an end
-given as anything but a whole `beyond` departure.
+reconcile, a branch that counts more haplotypes than its tracks hold, a branch
+whose carrier does not step its nodes between its `from` and `to`, a step that
+hides a piece off the reference or a skip of it at or over the threshold, and an
+`outerBp` other than 0 without `ends`, or short of the bp past an end given as
+anything but a whole `beyond` departure.
 
 ## What a tube hides
 
@@ -151,9 +157,10 @@ threshold separates them: at 50 bp the 439 are a track of 413 and a track of 26
 that carry a 584 bp deletion as well.
 
 - How many distinct walks a track stands for is not stated, and [runs](runs.md)
-  name no nodes to tell them apart. A walk with a length-only node drawn is a
-  track of its own, and a walk whose length-only nodes the fold folded away
-  shares a track only with walks that also have some folded away
+  name no nodes to tell them apart. A walk with a length-only node drawn shares
+  a track only with walks that step that same node, and a walk whose length-only
+  nodes the fold folded away shares a track only with walks that also have some
+  folded away
 - `variation.foldedAwayBp` is the `min`, `median` and `max`, over the track's
   haplotypes, of the bp each differs from the nodes drawn: what it has and they
   lack plus what they have and it skips, leaving out its `outerBp`, so the

@@ -299,6 +299,79 @@ describe('a length-only node, a stretch whose length the caller knows and whose 
     ])
   })
 
+  test('stepped by two walks between the same two reference steps is one node on one track', () => {
+    const result = foldMarked(
+      { r1: 100, r2: 100, p: 5000 },
+      ['p'],
+      ['r1 r2', 'r1 p r2', 'r1 p r2'],
+      { threshold: 1000 },
+    )
+    expect(sequences(result)).toEqual(['r1 r2', 'r1 p r2'])
+    expect(result.branches).toMatchObject([
+      { refStart: 100, nodes: ['p'], haplotypes: 2, tracks: [1] },
+    ])
+  })
+
+  test('stepped at two sites is a branch at each, and its node names neither site', () => {
+    const result = foldMarked(
+      { r1: 100, r2: 100, r3: 100, r4: 100, h: 5000 },
+      ['h'],
+      ['r1 r2 r3 r4', 'r1 h r2 r3 r4', 'r1 r2 r3 h r4'],
+      { threshold: 1000 },
+    )
+    expect(sequences(result)).toEqual([
+      'r1 r2~r3 r4',
+      'r1 h r2~r3 r4',
+      'r1 r2~r3 h r4',
+    ])
+    expect(branchNodes(result)).toEqual([
+      { name: 'h', sequenceLength: 5000, kind: 'branch', lengthOnly: true },
+    ])
+    expect(result.branches).toMatchObject([
+      { refStart: 100, from: 'r1', to: 'r2~r3', nodes: ['h'], tracks: [1] },
+      { refStart: 300, from: 'r2~r3', to: 'r4', nodes: ['h'], tracks: [2] },
+    ])
+  })
+
+  test('stepped twice by one walk at two sites is a branch at each', () => {
+    const result = foldMarked(
+      { r1: 100, r2: 100, r3: 100, p: 5000 },
+      ['p'],
+      ['r1 r2 r3', 'r1 p r2 p r3'],
+      { threshold: 1000 },
+    )
+    expect(branchNodes(result)).toEqual([
+      { name: 'p', sequenceLength: 5000, kind: 'branch', lengthOnly: true },
+    ])
+    expect(result.branches).toMatchObject([
+      { refStart: 100, from: 'r1', to: 'r2', nodes: ['p'] },
+      { refStart: 200, from: 'r2', to: 'r3', nodes: ['p'] },
+    ])
+  })
+
+  test('joined from stretches whose names hold commas is told apart from another join of the same names', () => {
+    const result = foldMarked(
+      { r1: 100, r2: 100, 'a,b': 400, c: 700, a: 300, 'b,c': 900 },
+      ['a,b', 'c', 'a', 'b,c'],
+      ['r1 r2', 'r1 a,b c r2', 'r1 a b,c r2'],
+      { threshold: 1000 },
+    )
+    expect(sequences(result)).toEqual(['r1 r2', 'r1 a,b~c r2', 'r1 a~b,c r2'])
+    expect(branchNodes(result).map(node => node.sequenceLength)).toEqual([
+      1100, 1200,
+    ])
+  })
+
+  test('whose names hold commas puts walks of other steps on other tracks', () => {
+    const result = foldMarked(
+      { r1: 100, r2: 100, 'a,b': 2000, c: 2000, a: 2000, 'b,c': 2000 },
+      ['a,b', 'c', 'a', 'b,c'],
+      ['r1 r2', 'r1 a,b c r2', 'r1 a b,c r2'],
+      { threshold: 1000 },
+    )
+    expect(sequences(result)).toEqual(['r1 r2', 'r1 a,b c r2', 'r1 a b,c r2'])
+  })
+
   test('under the threshold folds into the reference, as loaded sequence of its length would', () => {
     const result = foldMarked(
       { r1: 100, r2: 100, p: 5 },
@@ -586,6 +659,48 @@ describe('window edges', () => {
     expect(result.branches.map(b => [b.kind, b.insertedBp])).toEqual([
       ['other', 80],
       ['other', 8],
+    ])
+  })
+
+  test('walks that enter one reference node at its two ends start from two nodes, one at each end', () => {
+    const result = fold(
+      { r0: 100, r1: 100, r2: 100, r3: 100, y: 40, z: 40 },
+      ['r0 r1 r2 r3', 'y r1 r2 r3', 'z -r1 -r0'],
+      { threshold: 50 },
+    )
+    expect(sequences(result)).toEqual([
+      'r0 r1 r2~r3',
+      'lead:r1:40 r1 r2~r3',
+      'lead:-r1:40 -r1 -r0',
+    ])
+    expect(
+      result.branches.flatMap(b =>
+        b.nodes.length > 0 ? [[b.refStart, b.nodes[0], b.tracks]] : [],
+      ),
+    ).toEqual([
+      [100, 'lead:r1:40', [1]],
+      [200, 'lead:-r1:40', [2]],
+    ])
+  })
+
+  test('walks that leave one reference node at its two ends end in two nodes, one at each end', () => {
+    const result = fold(
+      { r0: 100, r1: 100, r2: 100, r3: 100, y: 40, z: 40 },
+      ['r0 r1 r2 r3', 'r0 r1 r2 y', '-r3 -r2 z'],
+      { threshold: 50 },
+    )
+    expect(sequences(result)).toEqual([
+      'r0~r1 r2 r3',
+      'r0~r1 r2 tail:r2:40',
+      '-r3 -r2 tail:-r2:40',
+    ])
+    expect(
+      result.branches.flatMap(b =>
+        b.nodes.length > 0 ? [[b.refStart, b.nodes[0], b.tracks]] : [],
+      ),
+    ).toEqual([
+      [200, 'tail:-r2:40', [2]],
+      [300, 'tail:r2:40', [1]],
     ])
   })
 
@@ -879,6 +994,54 @@ describe('where a branch is', () => {
         anchored: false,
       },
     ])
+  })
+
+  test('foldProblems finds a branch whose carrier does not step its nodes between its from and to', () => {
+    const { nodes, tracks } = graph(
+      { a: 100, b: 100, c: 100, d: 100, x: 200, y: 200 },
+      ['a b c d', 'a x b c d', 'a b c y d'],
+    )
+    const result = foldGraph(nodes, tracks, { threshold: 50 })
+    expect(foldProblems(nodes, tracks, result)).toEqual([])
+    const swapped = {
+      ...result,
+      branches: result.branches.map(branch => ({
+        ...branch,
+        tracks: branch.tracks.map(track => 3 - track),
+      })),
+    }
+    expect(foldProblems(nodes, tracks, swapped)).toEqual([
+      'insertion at 100 lists ins:a:200 between a and b~c, and hap2 does not step them there',
+      'insertion at 300 lists ins:c:200 between b~c and d, and hap1 does not step them there',
+    ])
+  })
+
+  test('foldProblems finds a length-only branch whose carrier steps one of its nodes elsewhere', () => {
+    const { nodes, tracks } = graph(
+      { r1: 100, r2: 100, r3: 100, p: 2000, q: 2000 },
+      ['r1 r2 r3', 'r1 p q r2 r3'],
+    )
+    const marked = nodes.map(node =>
+      node.name === 'p' || node.name === 'q'
+        ? { ...node, lengthOnly: true }
+        : node,
+    )
+    const result = foldGraph(marked, tracks, { threshold: 1000 })
+    expect(foldProblems(marked, tracks, result)).toEqual([])
+    if (!result.folded) {
+      throw new Error(result.reason)
+    }
+    const moved = {
+      ...result,
+      tracks: result.tracks.map(track =>
+        track.id === 1
+          ? { ...track, sequence: ['r1', 'p', 'r2~r3', 'q'] }
+          : track,
+      ),
+    }
+    expect(foldProblems(marked, tracks, moved)).toContain(
+      'insertion at 100 lists p q between r1 and r2~r3, and hap1 does not step them there',
+    )
   })
 })
 
