@@ -461,7 +461,8 @@ export function foldWindow<T extends WalkFields>(
           const hollow = walk.lengthOnly(held.from, held.to)
           const loaded = inserted - bpOf(hollow)
           const boxes = hollowBoxes(hollow, threshold, false)
-          const allele = loaded >= threshold || deleted >= threshold
+          const allele =
+            loaded >= threshold || (deleted >= threshold && boxes.length === 0)
           if (allele || boxes.length > 0) {
             detours.push({
               pair,

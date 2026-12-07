@@ -399,6 +399,23 @@ describe('a length-only node, a stretch whose length the caller knows and whose 
     ])
   })
 
+  test("at or over the threshold in place of a deletion is the walk's replacement, and the walk is no carrier of the deletion it does not jump", () => {
+    const lengths = { r1: 100, r2: 2000, r3: 100, p: 5000, q: 10 }
+    const walks = ['r1 r2 r3', 'r1 q p r3', 'r1 r3']
+    const result = foldMarked(lengths, ['p'], walks, { threshold: 1000 })
+    expect(sequences(result)).toEqual(['r1 r2 r3', 'r1 p r3', 'r1 r3'])
+    expect(result.branches).toMatchObject([
+      { kind: 'other', insertedBp: 5000, deletedBp: 2000, nodes: ['p'] },
+      { kind: 'deletion', deletedBp: 2000, haplotypes: 1, tracks: [2] },
+    ])
+    expect(result.walks[1]).toMatchObject({ insertedBp: 10, skippedBp: 0 })
+    const loaded = fold(lengths, walks, { threshold: 1000 })
+    expect(loaded.branches.map(b => [b.kind, b.haplotypes, b.tracks])).toEqual([
+      ['other', 1, [1]],
+      ['deletion', 1, [2]],
+    ])
+  })
+
   test('at or over the threshold in place of reference keeps the walk off the reference it replaces', () => {
     const result = foldMarked(
       { r1: 100, r2: 20, r3: 100, p: 5000 },

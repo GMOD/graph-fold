@@ -72,6 +72,11 @@ that same node:
   the loaded steps beside them. The loaded steps fold as any allele of their
   length would, so they merge with another walk that carries them, and the
   stretches not read are judged on their own bp
+- Loaded steps too short to keep, in place of reference at or over the
+  threshold, are a deletion only where no stretch not read is drawn beside them.
+  A walk that steps a length-only node there does not jump, so it carries no
+  deletion, and the length-only node's branch states the reference it replaces,
+  as one `other` branch would for the stretch loaded
 - A stretch at or over the threshold comes back as itself, its name and its
   length, with `lengthOnly: true`, never merged into another walk's allele or
   into a cluster. It sits beside the loaded allele there, in walk order. Walks
