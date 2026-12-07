@@ -2165,6 +2165,31 @@ describe('foldProblems on 3,000 seeded random graphs', () => {
     })
   }
 
+  test('finds nothing where the only step a walk takes on a backbone node is on a 0 bp reference node it holds', () => {
+    const result = fold(
+      { a: 100, z: 0, b: 10, y: 100, c: 100, x: 20 },
+      ['a z b c', 'x z c', 'a z b y c'],
+      { threshold: 50 },
+    )
+    expect(sequences(result)).toEqual([
+      'a z~b c',
+      'lead:z:20 z~b c',
+      'a z~b ins:b:100 c',
+    ])
+    expect(result.walks[1]!.steps).toMatchObject([
+      { node: 'z~b', skippedBp: 10 },
+    ])
+  })
+
+  test.each([1209, 1804, 2346, 3246, 3588, 4330, 4865])(
+    'finds nothing on seed %i, whose reference has a 0 bp node',
+    seed => {
+      const { nodes, tracks, options } = randomGraph(seed)
+      const result = foldGraph(nodes, tracks, options)
+      expect(foldProblems(nodes, tracks, result)).toEqual([])
+    },
+  )
+
   test.each([[], 'all'] as const)(
     'finds nothing, open sites %j, without ends and with ends whose departures hold the bp past each walk, where every reference node has a base',
     open => {

@@ -68,6 +68,7 @@ function foldedProblems(
   ownEnds: (track: number) => OwnEnds | undefined,
   ends: WalkEnds | undefined,
   rowOf: (track: number) => number,
+  emptySteps: (track: number) => string[],
 ) {
   const problems: string[] = []
   const foldedLength = new Map(
@@ -254,16 +255,26 @@ function foldedProblems(
     const b = copyOf.get(nodeName(to))
     return a === undefined || b === undefined ? undefined : pairKey(a, b)
   }
+  const holders = new Map<string, string[]>()
+  for (const [name, held] of Object.entries(result.members)) {
+    for (const member of held) {
+      holders.set(member, [...(holders.get(member) ?? []), name])
+    }
+  }
   const walkedSteps = new Set<string>()
   const walkedPairs = new Set<string>()
-  for (const walk of result.walks) {
+  result.walks.forEach((walk, i) => {
     const sequence = result.tracks[walk.track]?.sequence ?? []
     const differs = new Map(walk.steps.map(step => [step.step, step]))
+    const touched = new Set(
+      emptySteps(i).flatMap(name => holders.get(name) ?? []),
+    )
     const based = sequence.map((step, s) => {
       const length = foldedLength.get(nodeName(step)) ?? 0
       const differ = differs.get(s)
       return (
         length === 0 ||
+        touched.has(nodeName(step)) ||
         length - (differ?.skippedBp ?? 0) + (differ?.insertedBp ?? 0) > 0
       )
     })
@@ -273,7 +284,7 @@ function foldedProblems(
         walkedPairs.add(pairKey(nodeName(sequence[s - 1]!), nodeName(step)))
       }
     })
-  }
+  })
   for (const track of result.tracks) {
     track.sequence.forEach((step, s) => {
       const before = track.sequence[s - 1]
@@ -526,6 +537,10 @@ export function foldProblems<N extends InputNode, T extends InputTrack>(
         ownEnds,
         ends,
         track => track,
+        track =>
+          (tracks[track]?.sequence ?? []).flatMap(step =>
+            inputLength.get(nodeName(step)) === 0 ? [nodeName(step)] : [],
+          ),
       )
     : result.nodes === nodes && result.tracks === tracks
       ? []
@@ -565,6 +580,7 @@ export function foldRunsProblems<N extends InputNode, T extends WalkFields>(
         ownEnds,
         input.ends,
         track => track - 1,
+        () => [],
       )
     : []
 }
