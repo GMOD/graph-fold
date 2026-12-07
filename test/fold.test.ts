@@ -578,6 +578,37 @@ describe('a length-only node, a stretch whose length the caller knows and whose 
     expect(sequences(result)).toEqual(['r1 r2 r3', '-r3 -p -r2 q -r1'])
   })
 
+  test('at a walk end and between two runs is one node and one branch for a walk and its twin stored back to front, beside a loaded stretch they also share', () => {
+    const result = foldMarked(
+      { r0: 100, r1: 100, r2: 100, r3: 100, x: 40, p: 3000, q: 600, s: 700 },
+      ['p', 'q', 's'],
+      [
+        'r0 r1 r2 r3',
+        'r1 r2 x p',
+        '-p -x -r2 -r1',
+        'r0 r1 q -s -r3 -r2',
+        'r2 r3 s -q -r1 -r0',
+      ],
+      { threshold: 1000 },
+    )
+    expect(sequences(result)).toEqual([
+      'r0~r1 r2~r3',
+      'r0~r1 r2~r3 tail:r2:40 p',
+      '-p -tail:r2:40 -r2~r3 -r0~r1',
+      'r0~r1 q~s -r2~r3',
+      'r2~r3 -q~s -r0~r1',
+    ])
+    expect(
+      result.branches.flatMap(b =>
+        b.insertedBp > 0 ? [[b.nodes, b.tracks, b.haplotypes]] : [],
+      ),
+    ).toEqual([
+      [['q~s'], [3, 4], 2],
+      [['tail:r2:40'], [1, 2], 2],
+      [['p'], [1, 2], 2],
+    ])
+  })
+
   test('before the first reference step, between runs and on a walk with no reference step, is itself', () => {
     const result = foldMarked(
       { r1: 100, r2: 100, r3: 100, p: 20, q: 3000, s: 40 },
@@ -691,7 +722,7 @@ describe('window edges', () => {
     expect(sequences(result)).toEqual([
       'r0 r1 r2~r3',
       'lead:r1:40 r1 r2~r3',
-      'lead:-r1:40 -r1 -r0',
+      '-tail:r1:40 -r1 -r0',
     ])
     expect(
       result.branches.flatMap(b =>
@@ -699,7 +730,7 @@ describe('window edges', () => {
       ),
     ).toEqual([
       [100, 'lead:r1:40', [1]],
-      [200, 'lead:-r1:40', [2]],
+      [200, 'tail:r1:40', [2]],
     ])
   })
 
@@ -712,15 +743,106 @@ describe('window edges', () => {
     expect(sequences(result)).toEqual([
       'r0~r1 r2 r3',
       'r0~r1 r2 tail:r2:40',
-      '-r3 -r2 tail:-r2:40',
+      '-r3 -r2 -lead:r2:40',
     ])
     expect(
       result.branches.flatMap(b =>
         b.nodes.length > 0 ? [[b.refStart, b.nodes[0], b.tracks]] : [],
       ),
     ).toEqual([
-      [200, 'tail:-r2:40', [2]],
+      [200, 'lead:r2:40', [2]],
       [300, 'tail:r2:40', [1]],
+    ])
+  })
+
+  test('a walk and its twin stored back to front share the node at each end, its branch and the walk-end branch, and step the node opposite ways', () => {
+    const result = fold(
+      { r0: 100, r1: 100, r2: 100, r3: 100, y: 40, z: 60 },
+      ['r0 r1 r2 r3', 'y r1 r2 z', '-z -r2 -r1 -y'],
+      { threshold: 50 },
+    )
+    expect(sequences(result)).toEqual([
+      'r0 r1~r2 r3',
+      'lead:r1:40 r1~r2 tail:r2:60',
+      '-tail:r2:60 -r1~r2 -lead:r1:40',
+    ])
+    expect(
+      result.nodes.flatMap(n => (n.kind === 'branch' ? [n.name] : [])),
+    ).toEqual(['lead:r1:40', 'tail:r2:60'])
+    expect(
+      result.branches.map(b => [b.refStart, b.nodes, b.tracks, b.haplotypes]),
+    ).toEqual([
+      [100, [], [1, 2], 2],
+      [100, ['lead:r1:40'], [1, 2], 2],
+      [300, ['tail:r2:60'], [1, 2], 2],
+      [300, [], [1, 2], 2],
+    ])
+  })
+
+  test('walks that enter one reference node at its two ends, each with its twin stored back to front, draw one node at each end shared by the twins', () => {
+    const result = fold(
+      { r0: 100, r1: 100, r2: 100, r3: 100, y: 40, z: 40 },
+      ['r0 r1 r2 r3', 'y r1 r2 r3', '-r3 -r2 -r1 -y', 'z -r1 -r0', 'r0 r1 -z'],
+      { threshold: 50 },
+    )
+    expect(sequences(result)).toEqual([
+      'r0 r1 r2~r3',
+      'lead:r1:40 r1 r2~r3',
+      '-r2~r3 -r1 -lead:r1:40',
+      '-tail:r1:40 -r1 -r0',
+      'r0 r1 tail:r1:40',
+    ])
+    expect(
+      result.branches.flatMap(b =>
+        b.nodes.length > 0 ? [[b.refStart, b.nodes, b.tracks]] : [],
+      ),
+    ).toEqual([
+      [100, ['lead:r1:40'], [1, 2]],
+      [200, ['tail:r1:40'], [3, 4]],
+    ])
+  })
+
+  test('sequence between two runs is one node and one branch for a walk and its twin stored back to front, named and placed by the two reference ends it joins', () => {
+    const result = fold(
+      { r0: 100, r1: 100, r2: 100, r3: 100, r4: 100, x: 80, y: 70 },
+      [
+        'r0 r1 r2 r3 r4',
+        'r0 r1 x -r3 -r2',
+        'r2 r3 -x -r1 -r0',
+        'r2 r3 y r0 r1',
+        '-r1 -r0 -y -r3 -r2',
+      ],
+      { threshold: 50 },
+    )
+    expect(sequences(result)).toEqual([
+      'r0~r1 r2~r3 r4',
+      'r0~r1 join:r1:-r3:80 -r2~r3',
+      'r2~r3 -join:r1:-r3:80 -r0~r1',
+      'r2~r3 join:r3:r0:70 r0~r1',
+      '-r0~r1 -join:r3:r0:70 -r2~r3',
+    ])
+    expect(
+      result.branches.flatMap(b =>
+        b.nodes.length > 0 && b.insertedBp > 0
+          ? [[b.refStart, b.nodes, b.tracks, b.haplotypes]]
+          : [],
+      ),
+    ).toEqual([
+      [200, ['join:r1:-r3:80'], [1, 2], 2],
+      [400, ['join:r3:r0:70'], [3, 4], 2],
+    ])
+    const twins = fold(
+      { r0: 100, r1: 100, r2: 100, r3: 100, r4: 100, x: 80, y: 70 },
+      ['r0 r1 r2 r3 r4', 'r2 r3 -x -r1 -r0', '-r1 -r0 -y -r3 -r2'],
+      { threshold: 50 },
+    )
+    expect(
+      twins.branches.flatMap(b =>
+        b.insertedBp > 0 ? [[b.refStart, b.nodes]] : [],
+      ),
+    ).toEqual([
+      [200, ['join:r1:-r3:80']],
+      [400, ['join:r3:r0:70']],
     ])
   })
 

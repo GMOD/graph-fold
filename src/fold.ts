@@ -80,6 +80,11 @@ interface OpenEnd {
   emitted: boolean
 }
 
+interface Place {
+  label: string
+  flipped: boolean
+}
+
 interface Visit {
   node: string
   reversed: boolean
@@ -184,6 +189,15 @@ function nodeName(step: string) {
 
 function stepText(name: string, reversed: boolean) {
   return reversed ? `-${name}` : name
+}
+
+function readsBackward(steps: LengthOnlyStep[]) {
+  const reversed = steps.filter(step => step.reversed).length
+  const along = steps.map(step => stepText(step.name, step.reversed))
+  const against = steps.map(step => stepText(step.name, !step.reversed))
+  return 2 * reversed === steps.length
+    ? against.reverse().join('\0') < along.join('\0')
+    : 2 * reversed > steps.length
 }
 
 function lengthOfNode({ sequenceLength, seq }: InputNode) {
@@ -818,14 +832,11 @@ export function foldWindow<T extends WalkFields>(
     const boxVisits = (boxes: HollowBox[], at?: Allele) =>
       boxes.map(({ steps, bp }) => {
         const first = steps[0]!
+        const flipped = readsBackward(steps)
         const node = branchNode(
           steps.length === 1
             ? first.name
-            : joinedName(
-                steps.every(step => step.reversed)
-                  ? [...steps].reverse()
-                  : steps,
-              ),
+            : joinedName(flipped ? [...steps].reverse() : steps),
           bp,
           at,
           true,
@@ -833,11 +844,7 @@ export function foldWindow<T extends WalkFields>(
         if (at !== undefined) {
           replaces(node, refPos(at.left), refPos(at.right))
         }
-        const visit = ownVisit(
-          node,
-          bp,
-          steps.every(step => step.reversed),
-        )
+        const visit = ownVisit(node, bp, flipped)
         for (const step of steps) {
           absorb(visit, step.at, step.at + 1, step.length)
         }
@@ -847,21 +854,19 @@ export function foldWindow<T extends WalkFields>(
       [...placed].sort((a, b) => a.at - b.at).map(({ visit }) => visit)
     const lengthOnlyBranch = (
       visited: Visit[],
-      place: string,
+      place: Place,
       draft: Omit<BranchDraft, 'nodes' | 'form'>,
     ) => {
       const nodes = visited.map(visit => visit.node)
-      const along = visited.every(visit => visit.reversed)
-        ? [...nodes].reverse()
-        : nodes
-      carry(`length-only:${place}:${along.join('\0')}`, walk, () => ({
+      const along = place.flipped ? [...nodes].reverse() : nodes
+      carry(`length-only:${place.label}:${along.join('\0')}`, walk, () => ({
         ...draft,
         form: 'length-only',
         nodes,
       }))
     }
     const endBoxes = (
-      place: string,
+      place: Place,
       from: number,
       to: number,
       boundary: number,
@@ -883,7 +888,7 @@ export function foldWindow<T extends WalkFields>(
       return bpOf(own)
     }
     const stretch = (
-      label: string,
+      place: Place,
       from: number,
       to: number,
       bp: number,
@@ -901,10 +906,10 @@ export function foldWindow<T extends WalkFields>(
       const skipped = boxes.flatMap(box => box.steps)
       const node =
         loadedBp >= threshold || (fallback === undefined && loadedBp > 0)
-          ? branchNode(`${label}:${loadedBp}`, loadedBp)
+          ? branchNode(`${place.label}:${loadedBp}`, loadedBp)
           : undefined
       const loaded =
-        node === undefined ? undefined : ownVisit(node, loadedBp, false)
+        node === undefined ? undefined : ownVisit(node, loadedBp, place.flipped)
       hideLengthOnly(bpOf(hollow) - boxBp)
       if (loaded !== undefined) {
         absorbAround(loaded, from, to, skipped, bp - boxBp)
@@ -933,7 +938,7 @@ export function foldWindow<T extends WalkFields>(
         }))
       }
       if (own.length > 0) {
-        lengthOnlyBranch(own, label, {
+        lengthOnlyBranch(own, place, {
           kind: 'other',
           insertedBp: boxBp,
           deletedBp: 0,
@@ -954,6 +959,28 @@ export function foldWindow<T extends WalkFields>(
       ? runs[0]?.reversed === true
       : strandBp[1]! > strandBp[0]!
     const refNameAt = (ref: number) => refNames[ref]!
+    const endPlace = (ref: number, right: boolean, reversed: boolean) => ({
+      label: `${right ? 'tail' : 'lead'}:${refNameAt(ref)}`,
+      flipped: reversed,
+    })
+    const joinPlace = (
+      from: number,
+      fromReversed: boolean,
+      to: number,
+      toReversed: boolean,
+    ) => {
+      const flipped = fromReversed === toReversed ? fromReversed : to < from
+      const [a, b] = flipped
+        ? [
+            stepText(refNameAt(to), !toReversed),
+            stepText(refNameAt(from), !fromReversed),
+          ]
+        : [
+            stepText(refNameAt(from), fromReversed),
+            stepText(refNameAt(to), toReversed),
+          ]
+      return { label: `join:${a}:${b}`, flipped }
+    }
     const walkEnd = (boundary: number, leftward: boolean, starts: boolean) => {
       const unwalked = unwalkedPast(boundary, leftward)
       if (unwalked >= threshold && leftward === (starts !== mostlyReversed)) {
@@ -1186,7 +1213,7 @@ export function foldWindow<T extends WalkFields>(
       const entered = run.reversed ? run.end : run.start
       const leadOpen = before === undefined ? walk.opens[0] : undefined
       const leadNode = leadOpen === undefined ? undefined : reportOpen(leadOpen)
-      const leadLabel = `lead:${stepText(refNameAt(firstRef(first)), run.reversed)}`
+      const leadPlace = endPlace(firstRef(first), run.reversed, run.reversed)
       let leadBoxBp = 0
       if (before === undefined) {
         if (leadOpen === undefined && walk.told[0] === true) {
@@ -1194,7 +1221,7 @@ export function foldWindow<T extends WalkFields>(
         }
         if (walk.read[0] !== true) {
           stretch(
-            leadLabel,
+            leadPlace,
             0,
             first.at,
             first.bp,
@@ -1205,17 +1232,23 @@ export function foldWindow<T extends WalkFields>(
         } else if (leadOpen !== undefined && leadNode !== undefined) {
           openVisit(leadOpen, leadNode, run.reversed, 0, first.at, first.bp)
         } else if (leadOpen === undefined) {
-          leadBoxBp = endBoxes(leadLabel, 0, first.at, entered)
+          leadBoxBp = endBoxes(leadPlace, 0, first.at, entered)
         }
       } else {
         const reached = before.reversed ? before.start : before.end
         const left = before.anchors.at(-1)!
+        const joined = joinPlace(
+          lastRef(left),
+          before.reversed,
+          firstRef(first),
+          run.reversed,
+        )
         stretch(
-          `join:${stepText(refNameAt(lastRef(left)), before.reversed)}:${stepText(refNameAt(firstRef(first)), run.reversed)}`,
+          joined,
           endStep(left),
           first.at,
           first.bp - endBp(left),
-          reached,
+          joined.flipped ? entered : reached,
           visits.at(-1),
           'junction',
         )
@@ -1396,16 +1429,23 @@ export function foldWindow<T extends WalkFields>(
           reportDetour(detour, run.detours[k]!, byPair.get(detour.pair)?.node)
         }
         if (own.length > 0) {
-          lengthOnlyBranch(own, `detour:${detour.left}:${detour.right}`, {
-            kind: kindOf(bpOf(own), deletedBp),
-            insertedBp: bpOf(own),
-            deletedBp,
-            refStart: refPos(detour.left),
-            refEnd: refPos(detour.right),
-            site: siteOf(detour),
-            ...segmentNamed('from', segmentOf[detour.left - 1]),
-            ...segmentNamed('to', segmentOf[detour.right]),
-          })
+          lengthOnlyBranch(
+            own,
+            {
+              label: `detour:${detour.left}:${detour.right}`,
+              flipped: run.reversed,
+            },
+            {
+              kind: kindOf(bpOf(own), deletedBp),
+              insertedBp: bpOf(own),
+              deletedBp,
+              refStart: refPos(detour.left),
+              refEnd: refPos(detour.right),
+              site: siteOf(detour),
+              ...segmentNamed('from', segmentOf[detour.left - 1]),
+              ...segmentNamed('to', segmentOf[detour.right]),
+            },
+          )
         }
       })
 
@@ -1415,10 +1455,10 @@ export function foldWindow<T extends WalkFields>(
         const tailOpen = walk.opens[1]
         const tailNode =
           tailOpen === undefined ? undefined : reportOpen(tailOpen)
-        const tailLabel = `tail:${stepText(refNameAt(lastRef(last)), run.reversed)}`
+        const tailPlace = endPlace(lastRef(last), !run.reversed, run.reversed)
         if (tailOpen === undefined && walk.read[1] !== true) {
           stretch(
-            tailLabel,
+            tailPlace,
             endStep(last),
             walk.steps,
             walk.bp - endBp(last),
@@ -1444,7 +1484,7 @@ export function foldWindow<T extends WalkFields>(
           }
           const tailBoxBp =
             tailOpen === undefined
-              ? endBoxes(tailLabel, endStep(last), walk.steps, left)
+              ? endBoxes(tailPlace, endStep(last), walk.steps, left)
               : 0
           if (walk.steps > endStep(last)) {
             leave(walk.bp - endBp(last) - tailBoxBp)

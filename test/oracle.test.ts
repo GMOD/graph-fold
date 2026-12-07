@@ -56,7 +56,14 @@ interface Shape {
     haplotypes?: number
   }[]
   walks: { outerBp?: number; lengthOnlyBp?: number }[]
-  nodes?: { name: string; replaces?: unknown; site?: unknown }[]
+  nodes?: {
+    name: string
+    kind?: string
+    refStart?: number
+    refEnd?: number
+    replaces?: unknown
+    site?: unknown
+  }[]
 }
 
 const nameOf = (step: string) => step.replace(/^-/, '')
@@ -138,12 +145,52 @@ const allowances: Record<string, Allowance> = {
         expected,
       ],
     },
-  'a lead: or tail: node names the reference step with its direction, lead:-r1 where a walk enters r1 reversed, so walks that enter or leave one reference node at its two ends draw two nodes, where the oracle drew one':
+  'a lead:, tail: or join: node is named by its place on the reference and stepped reversed by a walk that reaches it back to front, where the oracle named it in walk order and stepped it forward, so such a node is compared under the name the oracle gave it, and a join: branch is placed where the name starts, where the oracle placed it where the walk left the reference, so branches at one place are compared in any order; a graph where a walk and its twin share one such node, or where walks that enter or leave one reference node at its two ends draw two, is not compared':
     {
-      results: (found, expected) => [
-        JSON.parse(JSON.stringify(found).replaceAll(/\b(lead|tail):-/g, '$1:')),
-        expected,
-      ],
+      results: (found, expected) => {
+        const renamed = inWalkOrder(found)
+        const moved = new Map(
+          [...renamed].flatMap(([name, names]) =>
+            name.startsWith('join:') && !names.has(name)
+              ? [[name, joinEnd(found, name)] as const]
+              : [],
+          ),
+        )
+        const placed = found.branches.map(branch => {
+          const at = branch.nodes
+            ?.map(node => moved.get(node))
+            .find(end => end !== undefined)
+          return at === undefined
+            ? branch
+            : { ...branch, refStart: at, refEnd: at }
+        })
+        const inPlaceOrder = (shape: Shape) =>
+          moved.size === 0
+            ? shape
+            : {
+                ...shape,
+                branches: [...shape.branches].sort(
+                  (a, b) =>
+                    a.refStart - b.refStart ||
+                    a.refEnd - b.refEnd ||
+                    JSON.stringify(a).localeCompare(JSON.stringify(b)),
+                ),
+              }
+        return [
+          inPlaceOrder(
+            JSON.parse(
+              JSON.stringify({ ...found, branches: placed }).replaceAll(
+                /"-?((?:lead|tail|join):[^"]*)"/g,
+                (text, name: string) => {
+                  const names = renamed.get(name)
+                  return names === undefined ? text : `"${[...names][0]}"`
+                },
+              ),
+            ),
+          ),
+          inPlaceOrder(expected),
+        ]
+      },
     },
   'a walk end, and reference a walk takes out of order, is one branch whichever way the walk is stored, where the oracle made one for each way, so such branches at one place are compared by the tracks that take them':
     {
@@ -237,11 +284,51 @@ function clustersAny({ branches }: Shape) {
   return branches.some(branch => (branch.alleles ?? []).length > 0)
 }
 
-function endsBothSides({ nodes }: Shape) {
-  const ends = (nodes ?? []).flatMap(({ name }) =>
-    /^(lead|tail):/.test(name) ? [name.replace(/^(lead|tail):-/, '$1:')] : [],
+function walkOrderName(name: string) {
+  const flip = (step: string) =>
+    step.startsWith('-') ? step.slice(1) : `-${step}`
+  const [kind, ...rest] = name.split(':')
+  const bp = rest.pop()
+  return kind === 'join'
+    ? ['join', ...rest.reverse().map(flip), bp].join(':')
+    : [kind === 'lead' ? 'tail' : 'lead', ...rest, bp].join(':')
+}
+
+function inWalkOrder({ tracks }: Shape) {
+  const renamed = new Map<string, Set<string>>()
+  for (const { sequence } of tracks) {
+    for (const step of sequence) {
+      const name = nameOf(step)
+      if (/^(lead|tail|join):/.test(name)) {
+        renamed.set(
+          name,
+          (renamed.get(name) ?? new Set()).add(
+            step.startsWith('-') ? walkOrderName(name) : name,
+          ),
+        )
+      }
+    }
+  }
+  return renamed
+}
+
+function joinEnd({ nodes }: Shape, name: string) {
+  const end = name.split(':')[2] ?? ''
+  const node = nameOf(end)
+  const reference = (nodes ?? []).filter(n => n.kind === 'reference')
+  return end.startsWith('-')
+    ? reference.find(n => n.name === node || n.name.endsWith(`~${node}`))
+        ?.refEnd
+    : reference.find(n => n.name === node || n.name.startsWith(`${node}~`))
+        ?.refStart
+}
+
+function sharedByTwins(shape: Shape) {
+  const renamed = [...inWalkOrder(shape).values()]
+  const names = renamed.flatMap(names => [...names])
+  return (
+    renamed.some(names => names.size > 1) || new Set(names).size < names.length
   )
-  return new Set(ends).size < ends.length
 }
 
 function agrees(
@@ -264,7 +351,7 @@ function agrees(
       }),
     ),
   )
-  return clustersAny(original) || clustersAny(found) || endsBothSides(found)
+  return clustersAny(original) || clustersAny(found) || sharedByTwins(found)
     ? false
     : compared(given, original, ends)
 }

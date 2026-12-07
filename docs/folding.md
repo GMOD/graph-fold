@@ -38,12 +38,25 @@
   than the threshold bp of such a run were read, the inversion beside it is
   `open`: the read cannot tell its flanks from a walk that turns again
 - Sequence off the reference before a walk's first reference step or after its
-  last never rejoins in the window, so it is kept however short, as a node
-  `lead:<step>:<bp>` or `tail:<step>:<bp>`, `<step>` being the reference step
-  beside it, with a `-` where the walk takes that node reversed. A walk that
-  stops the threshold or more short of either end of the reference is drawn
-  stopping there. What lies past such an end can be given, see
-  [Open ends](runs.md#open-ends)
+  last never rejoins in the window, so it is kept however short, as a node named
+  by the reference node it hangs from and the side: `lead:<node>:<bp>` before
+  the node's start in reference order, `tail:<node>:<bp>` past its end. A walk
+  that takes that node reversed steps it reversed, so `r1 r2 z` and its twin
+  stored back to front, `-z -r2 -r1`, share one node and one branch,
+  `tail:r2:<bp>`, the second stepping it `-tail:r2:<bp>`. Walks that enter `r1`
+  at its two ends, `y r1` and `z -r1`, hang from two nodes, `lead:r1:<bp>` and
+  `tail:r1:<bp>`. A walk that stops the threshold or more short of either end of
+  the reference is drawn stopping there. What lies past such an end can be
+  given, see [Open ends](runs.md#open-ends)
+- Sequence a walk has of its own between two of its runs, as where it enters or
+  leaves an inversion, is a node `join:<from>:<to>:<bp>` where it reaches the
+  threshold, `<from>` and `<to>` being the reference steps on either side as the
+  walk takes them, or as its twin stored back to front takes them where the twin
+  takes fewer reversed. Where each takes one reversed, the name starts at the
+  node earlier on the reference. `r1 x -r3` and `r3 -x -r1` both step
+  `join:r1:-r3:<bp>`, the second reversed, and its branch is where the walk that
+  steps it forward leaves the reference, the end of `r1`. Under the threshold,
+  it folds into the reference beside it
 - A walk with no step on the reference in the window is one node of its own bp,
   `off:<walk>:<bp>`, `<walk>` being its index among the tracks. No other walk
   shares it, even one of the same bp or the same nodes: with no reference step,
@@ -90,7 +103,9 @@ that same node:
 - Short stretches between the same two reference steps, with no stretch at or
   over the threshold between them, join into one length-only node,
   `<first>~<last>`, where together they reach the threshold. Its `members` are
-  the stretches it joins
+  the stretches it joins. `<first>` and `<last>` follow whichever of the two
+  ways the stretches can be stored takes fewer of them reversed, so a walk and
+  its twin stored back to front name it alike, one of them stepping it reversed
 - Short stretches that together stay under the threshold fold away, as loaded
   sequence of their length would. A window of a repeat array can hold thousands
   of them, and kept, each would be a box of its own. The fold states their bp as
