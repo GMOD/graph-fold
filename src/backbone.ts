@@ -1,3 +1,6 @@
+import { entryOf, exitOf, piecesOf } from './prepare-walks.ts'
+
+import type { Passes } from './branches.ts'
 import type { ReferenceFrame } from './reference.ts'
 import type { DrawnWalk } from './sites.ts'
 
@@ -13,15 +16,15 @@ function breakpointsOf(
   threshold: number,
 ) {
   const breakpoints = new Set([0, refNames.length])
-  for (const { runs, opens } of walks) {
-    for (const open of opens) {
+  for (const { runs, lead, tail } of walks) {
+    for (const { open } of [lead, tail]) {
       if (open?.emitted === true) {
         breakpoints.add(open.boundary)
       }
     }
     runs.forEach((run, r) => {
-      const entered = run.reversed ? run.end : run.start
-      const left = run.reversed ? run.start : run.end
+      const entered = entryOf(run)
+      const left = exitOf(run)
       if (r > 0 || unwalkedPast(entered, !run.reversed) >= threshold) {
         breakpoints.add(entered)
       }
@@ -86,3 +89,19 @@ export function buildBackbone(
 }
 
 export type Backbone = ReturnType<typeof buildBackbone>
+
+export function passesOf(
+  { segments, segmentsIn }: Backbone,
+  { runs, mostlyReversed }: DrawnWalk,
+) {
+  const passes = segments.map(() => ({ total: 0, against: 0 }) satisfies Passes)
+  for (const run of runs) {
+    for (const { from, to } of piecesOf(run)) {
+      for (const s of segmentsIn(from, to)) {
+        passes[s]!.total += 1
+        passes[s]!.against += Number(run.reversed !== mostlyReversed)
+      }
+    }
+  }
+  return passes
+}

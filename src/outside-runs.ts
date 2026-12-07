@@ -1,16 +1,18 @@
-import {
-  firstLoaded,
-  hollowBoxes,
-  lastLoaded,
-  readsBackward,
-} from './length-only.ts'
+import { endStep, firstRef, lastRef } from './chain.ts'
+import { lengthOnlyGroups } from './length-only.ts'
+import { entryOf, exitOf } from './prepare-walks.ts'
 import { bpOf, stepText } from './steps.ts'
-import { ownVisit } from './visits.ts'
+import { inWalkOrder, lengthOnlyVisits, ownVisit } from './visits.ts'
+import {
+  reportLengthOnlyAt,
+  reportOpen,
+  reportOutOfOrder,
+  reportOutsideRun,
+  reportWalkEnd,
+} from './walk-branches.ts'
 
-import type { BranchDraft } from './branches.ts'
-import type { Allele } from './cluster.ts'
 import type { Fold } from './fold-window.ts'
-import type { HollowBox, LengthOnlyStep } from './length-only.ts'
+import type { OpenEnd, PlacedRun, Side } from './prepare-walks.ts'
 import type { ReferenceFrame } from './reference.ts'
 import type { Visit, WalkScope } from './visits.ts'
 
@@ -19,213 +21,217 @@ export interface Place {
   flipped: boolean
 }
 
-export function endPlace(
-  { refNameAt }: ReferenceFrame,
-  ref: number,
-  right: boolean,
-  reversed: boolean,
-) {
-  const place: Place = {
-    label: `${right ? 'tail' : 'lead'}:${refNameAt(ref)}`,
-    flipped: reversed,
-  }
-  return place
+interface Unanchored {
+  place: Place
+  from: number
+  to: number
+  bp: number
+  boundary: number
 }
 
-export function joinPlace(
+function endPlace({ refNameAt }: ReferenceFrame, run: PlacedRun, side: Side) {
+  const ref =
+    side === 'lead' ? firstRef(run.anchors[0]!) : lastRef(run.anchors.at(-1)!)
+  const onRight = (side === 'tail') !== run.reversed
+  return {
+    label: `${onRight ? 'tail' : 'lead'}:${refNameAt(ref)}`,
+    flipped: run.reversed,
+  } satisfies Place
+}
+
+function joinPlace(
   { refNameAt }: ReferenceFrame,
-  from: number,
-  fromReversed: boolean,
-  to: number,
-  toReversed: boolean,
+  before: PlacedRun,
+  run: PlacedRun,
   backward: boolean,
 ) {
+  const from = lastRef(before.anchors.at(-1)!)
+  const to = firstRef(run.anchors[0]!)
   const flipped =
-    fromReversed === toReversed
-      ? fromReversed
+    before.reversed === run.reversed
+      ? before.reversed
       : to === from
         ? backward
         : to < from
   const [a, b] = flipped
     ? [
-        stepText(refNameAt(to), !toReversed),
-        stepText(refNameAt(from), !fromReversed),
+        stepText(refNameAt(to), !run.reversed),
+        stepText(refNameAt(from), !before.reversed),
       ]
     : [
-        stepText(refNameAt(from), fromReversed),
-        stepText(refNameAt(to), toReversed),
+        stepText(refNameAt(from), before.reversed),
+        stepText(refNameAt(to), run.reversed),
       ]
-  const place: Place = { label: `join:${a}:${b}`, flipped }
-  return place
+  return { label: `join:${a}:${b}`, flipped } satisfies Place
 }
 
-export function boxVisits(
-  { frame, nodes }: Fold,
-  { walk, absorb }: WalkScope,
-  boxes: HollowBox[],
-  at?: Allele,
-) {
-  return boxes.map(({ steps, bp }) => {
-    const first = steps[0]!
-    const flipped = readsBackward(steps, walk.backward)
-    const node = nodes.lengthOnlyNode(
-      steps.length === 1
-        ? first.name
-        : nodes.joinedName(flipped ? [...steps].reverse() : steps),
-      bp,
-      at,
-    )
-    if (at !== undefined) {
-      nodes.replaces(node, frame.refPos(at.left), frame.refPos(at.right))
-    }
-    const visit = ownVisit(node, bp, flipped)
-    for (const step of steps) {
-      absorb(visit, step.at, step.at + 1, step.length)
-    }
-    return {
-      at: first.at,
-      last: steps.at(-1)!.at,
-      visit,
-      steps: steps.map(step => step.at),
-    }
-  })
-}
-
-export type BoxedVisit = ReturnType<typeof boxVisits>[number]
-
-export function inWalkOrder(
-  placed: { at: number; last: number; visit: Visit }[],
-  backward: boolean,
-) {
-  const step = ({ at, last }: (typeof placed)[number]) => (backward ? last : at)
-  return [...placed].sort((a, b) => step(a) - step(b)).map(({ visit }) => visit)
-}
-
-export function loadedAt(
-  from: number,
-  to: number,
-  hollow: LengthOnlyStep[],
-  visit: Visit,
-) {
-  return {
-    at: firstLoaded(from, hollow),
-    last: lastLoaded(to, hollow),
-    visit,
-  }
-}
-
-export function lengthOnlyBranch(
-  { branches }: Fold,
+function unanchoredEnd(
+  { frame }: Fold,
   { walk }: WalkScope,
-  visited: Visit[],
-  place: Place,
-  draft: Omit<BranchDraft, 'nodes' | 'form'>,
+  run: PlacedRun,
+  side: Side,
 ) {
-  const nodes = visited.map(visit => visit.node)
-  const along = place.flipped ? [...nodes].reverse() : nodes
-  branches.carry(
-    `length-only:${place.label}:${along.join('\0')}`,
-    walk,
-    () => ({
-      ...draft,
-      form: 'length-only',
-      nodes: along,
+  const first = run.anchors[0]!
+  const last = run.anchors.at(-1)!
+  const place = endPlace(frame, run, side)
+  return side === 'lead'
+    ? { place, from: 0, to: first.at, bp: first.bp, boundary: entryOf(run) }
+    : {
+        place,
+        from: endStep(last),
+        to: walk.steps,
+        bp: walk.bp - frame.endBp(last),
+        boundary: exitOf(run),
+      }
+}
+
+function foldUnanchored(
+  fold: Fold,
+  scope: WalkScope,
+  {
+    place,
+    from,
+    to,
+    bp,
+    boundary,
+    hideIn,
+    form,
+  }: Unanchored & { hideIn?: Visit | undefined; form: 'overhang' | 'junction' },
+) {
+  const { threshold, nodes } = fold
+  const { walk, visits, absorbAround, hide, hideLengthOnly } = scope
+  const lengthOnly = walk.lengthOnly(from, to)
+  const loadedBp = bp - bpOf(lengthOnly)
+  const groups = lengthOnlyVisits(
+    fold,
+    scope,
+    lengthOnlyGroups(lengthOnly, threshold, {
+      keepShort: hideIn === undefined,
     }),
   )
-}
-
-export function endBoxes(
-  fold: Fold,
-  scope: WalkScope,
-  place: Place,
-  from: number,
-  to: number,
-  boundary: number,
-) {
-  const { refPos } = fold.frame
-  const boxes = boxVisits(
-    fold,
-    scope,
-    hollowBoxes(scope.walk.lengthOnly(from, to), fold.threshold, true),
-  )
-  const own = boxes.map(({ visit }) => visit)
-  scope.visits.push(...own)
-  if (own.length > 0) {
-    lengthOnlyBranch(fold, scope, own, place, {
-      kind: 'other',
-      insertedBp: bpOf(own),
-      deletedBp: 0,
-      refStart: refPos(boundary),
-      refEnd: refPos(boundary),
-    })
-  }
-  return bpOf(own)
-}
-
-export function stretch(
-  fold: Fold,
-  scope: WalkScope,
-  place: Place,
-  from: number,
-  to: number,
-  bp: number,
-  boundary: number,
-  fallback: Visit | undefined,
-  form: 'overhang' | 'junction',
-) {
-  const { frame, threshold, nodes, branches } = fold
-  const { walk, visits, absorbAround, hide, hideLengthOnly } = scope
-  const hollow = walk.lengthOnly(from, to)
-  const loadedBp = bp - bpOf(hollow)
-  const boxes = boxVisits(
-    fold,
-    scope,
-    hollowBoxes(hollow, threshold, fallback === undefined),
-  )
-  const own = boxes.map(({ visit }) => visit)
-  const boxBp = bpOf(own)
-  const skipped = boxes.flatMap(box => box.steps)
+  const own = groups.map(({ visit }) => visit)
+  const groupBp = bpOf(own)
+  const skipped = groups.flatMap(group => group.steps)
   const node =
-    loadedBp >= threshold || (fallback === undefined && loadedBp > 0)
+    loadedBp >= threshold || (hideIn === undefined && loadedBp > 0)
       ? nodes.branchNode(`${place.label}:${loadedBp}`, loadedBp)
       : undefined
   const loaded =
     node === undefined ? undefined : ownVisit(node, loadedBp, place.flipped)
-  hideLengthOnly(bpOf(hollow) - boxBp)
+  hideLengthOnly(bpOf(lengthOnly) - groupBp)
   if (loaded !== undefined) {
-    absorbAround(loaded, from, to, skipped, bp - boxBp)
-  } else if (fallback !== undefined && to > from) {
-    hide(fallback, from, to, skipped, bp - boxBp, loadedBp)
+    absorbAround(loaded, from, to, skipped, bp - groupBp)
+  } else if (hideIn !== undefined && to > from) {
+    hide(hideIn, from, to, skipped, bp - groupBp, loadedBp)
   } else if (own[0] !== undefined) {
-    absorbAround(own[0], from, to, skipped, bp - boxBp)
+    absorbAround(own[0], from, to, skipped, bp - groupBp)
   }
   visits.push(
     ...inWalkOrder(
-      [
-        ...boxes,
-        ...(loaded === undefined ? [] : [loadedAt(from, to, hollow, loaded)]),
-      ],
+      groups,
+      loaded === undefined
+        ? undefined
+        : { visit: loaded, from, to, lengthOnly },
       walk.backward,
     ),
   )
   if (node !== undefined) {
-    branches.carry(node, walk, () => ({
-      kind: 'other',
+    reportOutsideRun(fold, scope, {
+      node,
       form,
       insertedBp: loadedBp,
-      deletedBp: 0,
-      refStart: frame.refPos(boundary),
-      refEnd: frame.refPos(boundary),
-      nodes: [node],
-    }))
-  }
-  if (own.length > 0) {
-    lengthOnlyBranch(fold, scope, own, place, {
-      kind: 'other',
-      insertedBp: boxBp,
-      deletedBp: 0,
-      refStart: frame.refPos(boundary),
-      refEnd: frame.refPos(boundary),
+      boundary,
     })
   }
+  if (own.length > 0) {
+    reportLengthOnlyAt(fold, scope, own, place, boundary)
+  }
+}
+
+function foldEndLengthOnly(
+  fold: Fold,
+  scope: WalkScope,
+  { place, from, to, boundary }: Unanchored,
+) {
+  const groups = lengthOnlyVisits(
+    fold,
+    scope,
+    lengthOnlyGroups(scope.walk.lengthOnly(from, to), fold.threshold, {
+      keepShort: true,
+    }),
+  )
+  const own = groups.map(({ visit }) => visit)
+  scope.visits.push(...own)
+  if (own.length > 0) {
+    reportLengthOnlyAt(fold, scope, own, place, boundary)
+  }
+  return bpOf(own)
+}
+
+function openVisit(
+  { nodes }: Fold,
+  { visits, absorb }: WalkScope,
+  { open, node, reversed }: { open: OpenEnd; node: string; reversed: boolean },
+  { from, to, bp }: Unanchored,
+) {
+  const visit = ownVisit(node, nodes.lengthOf(node), reversed)
+  absorb(visit, from, to, bp)
+  visit.clipped = Math.max(0, open.own - bp)
+  visits.push(visit)
+}
+
+export function foldWalkEnd(
+  fold: Fold,
+  scope: WalkScope,
+  run: PlacedRun,
+  side: Side,
+) {
+  const { walk, leave } = scope
+  const { read, endsHere, open } = walk[side]
+  const overhang = unanchoredEnd(fold, scope, run, side)
+  const node = open === undefined ? undefined : reportOpen(fold, scope, open)
+  const reportsEnd = open === undefined && endsHere
+  if (!read) {
+    if (reportsEnd && side === 'lead') {
+      reportWalkEnd(fold, scope, run, side)
+    }
+    foldUnanchored(fold, scope, { ...overhang, form: 'overhang' })
+    if (reportsEnd && side === 'tail') {
+      reportWalkEnd(fold, scope, run, side)
+    }
+  } else if (open !== undefined && node !== undefined) {
+    openVisit(fold, scope, { open, node, reversed: run.reversed }, overhang)
+  } else {
+    if (reportsEnd) {
+      reportWalkEnd(fold, scope, run, side)
+    }
+    const lengthOnlyBp =
+      open === undefined ? foldEndLengthOnly(fold, scope, overhang) : 0
+    if (overhang.to > overhang.from) {
+      leave(overhang.bp - lengthOnlyBp)
+    }
+  }
+}
+
+export function foldJunction(
+  fold: Fold,
+  scope: WalkScope,
+  before: PlacedRun,
+  run: PlacedRun,
+) {
+  const { frame } = fold
+  const { walk, visits } = scope
+  const first = run.anchors[0]!
+  const last = before.anchors.at(-1)!
+  const place = joinPlace(frame, before, run, walk.backward)
+  foldUnanchored(fold, scope, {
+    place,
+    from: endStep(last),
+    to: first.at,
+    bp: first.bp - frame.endBp(last),
+    boundary: place.flipped ? entryOf(run) : exitOf(before),
+    hideIn: visits.at(-1),
+    form: 'junction',
+  })
+  reportOutOfOrder(fold, scope, before, run)
 }

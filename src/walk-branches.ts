@@ -1,56 +1,58 @@
 import { kindOf } from './branches.ts'
 import { alleleKey } from './cluster.ts'
-import { lengthOnlyBranch } from './outside-runs.ts'
+import { entryOf, exitOf } from './prepare-walks.ts'
 import { bpOf } from './steps.ts'
-import { ownVisit } from './visits.ts'
 
+import type { BranchDraft } from './branches.ts'
 import type { Allele } from './cluster.ts'
 import type { Fold } from './fold-window.ts'
-import type { BoxedVisit } from './outside-runs.ts'
-import type { ChainedRun, DrawnRun, OpenEnd } from './prepare-walks.ts'
-import type { Visit, WalkScope } from './visits.ts'
+import type { Place } from './outside-runs.ts'
+import type { DrawnRun, OpenEnd, PlacedRun, Side } from './prepare-walks.ts'
+import type { LengthOnlyVisit, Visit, WalkScope } from './visits.ts'
 
-function stretchesOf(keys: (string | undefined)[]) {
-  const stretches: { from: number; to: number }[] = []
+function segmentSpans(keys: (string | undefined)[]) {
+  const spans: { from: number; to: number }[] = []
   keys.forEach((key, s) => {
     if (key !== undefined) {
-      const last = stretches.at(-1)
+      const last = spans.at(-1)
       if (last?.to === s && keys[s - 1] === key) {
         last.to = s + 1
       } else {
-        stretches.push({ from: s, to: s + 1 })
+        spans.push({ from: s, to: s + 1 })
       }
     }
   })
-  return stretches
+  return spans
 }
 
 export function reportDetour(
   { frame, backbone, branches, isOpen }: Fold,
   { walk }: WalkScope,
-  drawnSite: Allele,
-  original: Allele,
-  node?: string,
+  {
+    drawn,
+    original,
+    node,
+  }: { drawn: Allele; original: Allele; node?: string | undefined },
 ) {
   const { refPos, refBp, siteOf } = frame
-  const key = `detour:${alleleKey(drawnSite)}`
-  const deletedBp = refBp(drawnSite.left, drawnSite.right)
+  const key = `detour:${alleleKey(drawn)}`
+  const deletedBp = refBp(drawn.left, drawn.right)
   if (node !== undefined) {
     branches.listNode(key, node)
   }
   branches.carry(key, walk, () => ({
-    kind: kindOf(drawnSite.inserted, deletedBp),
+    kind: kindOf(drawn.inserted, deletedBp),
     form: 'detour',
-    insertedBp: drawnSite.inserted,
+    insertedBp: drawn.inserted,
     deletedBp,
-    refStart: refPos(drawnSite.left),
-    refEnd: refPos(drawnSite.right),
-    site: siteOf(drawnSite),
+    refStart: refPos(drawn.left),
+    refEnd: refPos(drawn.right),
+    site: siteOf(drawn),
     nodes: node === undefined ? [] : [node],
-    from: backbone.segmentNameAt(drawnSite.left - 1),
-    to: backbone.segmentNameAt(drawnSite.right),
+    from: backbone.segmentNameAt(drawn.left - 1),
+    to: backbone.segmentNameAt(drawn.right),
   }))
-  branches.tallyAllele(key, walk, isOpen(drawnSite), alleleKey(original), {
+  branches.tallyAllele(key, walk, isOpen(drawn), alleleKey(original), {
     refStart: refPos(original.left),
     refEnd: refPos(original.right),
     insertedBp: original.inserted,
@@ -108,31 +110,19 @@ export function reportOpen(
   return open.emitted ? node : undefined
 }
 
-export function openVisit(
-  { nodes }: Fold,
-  { visits, absorb }: WalkScope,
-  open: OpenEnd,
-  node: string,
-  reversed: boolean,
-  from: number,
-  to: number,
-  bp: number,
-) {
-  const visit = ownVisit(node, nodes.lengthOf(node), reversed)
-  absorb(visit, from, to, bp)
-  visit.clipped = Math.max(0, open.own - bp)
-  visits.push(visit)
-}
-
-export function walkEnd(
+export function reportWalkEnd(
   { frame, threshold, branches }: Fold,
-  { walk, mostlyReversed }: WalkScope,
-  boundary: number,
-  leftward: boolean,
-  starts: boolean,
+  { walk }: WalkScope,
+  run: PlacedRun,
+  side: Side,
 ) {
+  const boundary = side === 'lead' ? entryOf(run) : exitOf(run)
+  const leftward = (side === 'lead') !== run.reversed
   const unwalked = frame.unwalkedPast(boundary, leftward)
-  if (unwalked >= threshold && leftward === (starts !== mostlyReversed)) {
+  if (
+    unwalked >= threshold &&
+    leftward === ((side === 'lead') !== walk.mostlyReversed)
+  ) {
     branches.carry(`end:${boundary}:${leftward}`, walk, () => ({
       kind: 'other',
       form: 'walk-end',
@@ -145,17 +135,79 @@ export function walkEnd(
   }
 }
 
+export function reportOutsideRun(
+  { frame, branches }: Fold,
+  { walk }: WalkScope,
+  {
+    node,
+    form,
+    insertedBp,
+    boundary,
+  }: {
+    node: string
+    form: 'overhang' | 'junction'
+    insertedBp: number
+    boundary: number
+  },
+) {
+  branches.carry(`${form}:${node}`, walk, () => ({
+    kind: 'other',
+    form,
+    insertedBp,
+    deletedBp: 0,
+    refStart: frame.refPos(boundary),
+    refEnd: frame.refPos(boundary),
+    nodes: [node],
+  }))
+}
+
+function reportLengthOnly(
+  { branches }: Fold,
+  { walk }: WalkScope,
+  visited: Visit[],
+  place: Place,
+  draft: Omit<BranchDraft, 'nodes' | 'form'>,
+) {
+  const nodes = visited.map(visit => visit.node)
+  const along = place.flipped ? [...nodes].reverse() : nodes
+  branches.carry(
+    `length-only:${place.label}:${along.join('\0')}`,
+    walk,
+    () => ({
+      ...draft,
+      form: 'length-only',
+      nodes: along,
+    }),
+  )
+}
+
+export function reportLengthOnlyAt(
+  fold: Fold,
+  scope: WalkScope,
+  visited: Visit[],
+  place: Place,
+  boundary: number,
+) {
+  reportLengthOnly(fold, scope, visited, place, {
+    kind: 'other',
+    insertedBp: bpOf(visited),
+    deletedBp: 0,
+    refStart: fold.frame.refPos(boundary),
+    refEnd: fold.frame.refPos(boundary),
+  })
+}
+
 export function reportRepeats(
   { frame, threshold, boxed, backbone, nodes, branches }: Fold,
   { walk, passes }: WalkScope,
 ) {
   const { segments, segmentNames } = backbone
-  for (const stretch of stretchesOf(
+  for (const span of segmentSpans(
     passes.map(p => (p.total > 1 ? `${p.total}:${p.against}` : undefined)),
   )) {
-    const from = segments[stretch.from]!.start
-    const to = segments[stretch.to - 1]!.end
-    const walked = passes[stretch.from]!
+    const from = segments[span.from]!.start
+    const to = segments[span.to - 1]!.end
+    const walked = passes[span.from]!
     const names = segmentNames(from, to)
     const key = `repeat:${from}:${to}:${walked.against > 0}`
     if (frame.refBp(from, to) >= threshold) {
@@ -182,18 +234,18 @@ export function reportUnwalked(fold: Fold, scope: WalkScope) {
   const { runs } = walk
   const junctions = new Set(
     runs.flatMap((run, r) => [
-      ...(r > 0 ? [run.reversed ? run.end : run.start] : []),
-      ...(r < runs.length - 1 ? [run.reversed ? run.start : run.end] : []),
+      ...(r > 0 ? [entryOf(run)] : []),
+      ...(r < runs.length - 1 ? [exitOf(run)] : []),
     ]),
   )
   const jumped = runs.flatMap(run =>
     run.drawn.filter(detour => detour.right > detour.left),
   )
-  for (const stretch of stretchesOf(
+  for (const span of segmentSpans(
     passes.map(p => (p.total === 0 ? 'unwalked' : undefined)),
   )) {
-    const left = backbone.segments[stretch.from]!.start
-    const right = backbone.segments[stretch.to - 1]!.end
+    const left = backbone.segments[span.from]!.start
+    const right = backbone.segments[span.to - 1]!.end
     const site = { left, right, inserted: 0 }
     if (
       frame.refBp(left, right) >= threshold &&
@@ -201,7 +253,7 @@ export function reportUnwalked(fold: Fold, scope: WalkScope) {
       junctions.has(right) &&
       jumped.every(detour => detour.right <= left || detour.left >= right)
     ) {
-      reportDetour(fold, scope, site, site)
+      reportDetour(fold, scope, { drawn: site, original: site })
     }
   }
 }
@@ -209,13 +261,17 @@ export function reportUnwalked(fold: Fold, scope: WalkScope) {
 export function reportOutOfOrder(
   { frame, backbone, branches }: Fold,
   { walk, passes, against }: WalkScope,
-  run: ChainedRun,
-  entered: number,
-  reached: number,
+  before: PlacedRun,
+  run: PlacedRun,
 ) {
+  const entered = entryOf(run)
+  const reached = exitOf(before)
   const from = Math.min(entered, reached)
   const to = Math.max(entered, reached)
-  if (backbone.segmentsIn(from, to).every(s => passes[s]!.total < 2)) {
+  if (
+    before.reversed === run.reversed &&
+    backbone.segmentsIn(from, to).every(s => passes[s]!.total < 2)
+  ) {
     branches.carry(`back:${from}:${to}:${against(run)}`, walk, () => ({
       kind: 'other',
       form: 'out-of-order',
@@ -231,11 +287,11 @@ export function reportOutOfOrder(
 export function reportInversion(
   { frame, threshold, boxed, backbone, nodes, branches }: Fold,
   { walk, passes, against }: WalkScope,
-  run: ChainedRun,
+  run: PlacedRun,
   r: number,
   pieces: { from: number; to: number }[],
 ) {
-  const { runs } = walk
+  const { runs, lead, tail } = walk
   const { segments, segmentNameAt, segmentNames, segmentsIn } = backbone
   const passed = pieces.flatMap(({ from, to }) => segmentsIn(from, to))
   const alone = passed.filter(s => passes[s]!.total === 1)
@@ -245,10 +301,10 @@ export function reportInversion(
   const aloneBp = alone.reduce((bp, s) => bp + segments[s]!.length, 0)
   if (against(run) && (whole || aloneBp >= threshold)) {
     const open =
-      (r === 0 && walk.nowhere[0] !== true) ||
-      (r === runs.length - 1 && walk.nowhere[1] !== true) ||
-      (r === 1 && walk.shortAtEdge[0] === true) ||
-      (r === runs.length - 2 && walk.shortAtEdge[1] === true)
+      (r === 0 && !lead.nowhere) ||
+      (r === runs.length - 1 && !tail.nowhere) ||
+      (r === 1 && lead.shortRun) ||
+      (r === runs.length - 2 && tail.shortRun)
     branches.carry(`inversion:${start}:${end}:${open}`, walk, () => ({
       kind: 'inversion',
       form: 'inversion',
@@ -270,25 +326,28 @@ export function reportRunDetours(
   fold: Fold,
   scope: WalkScope,
   run: DrawnRun,
-  boxedAt: Map<number, BoxedVisit[]>,
-  byPair: Map<number, Visit>,
+  {
+    lengthOnlyAt,
+    byPair,
+  }: {
+    lengthOnlyAt: Map<number, LengthOnlyVisit[]>
+    byPair: Map<number, Visit>
+  },
 ) {
   const { refPos, refBp, siteOf } = fold.frame
   const { segmentNameAt } = fold.backbone
-  run.drawn.forEach((detour, k) => {
-    const own = (boxedAt.get(detour.pair) ?? []).map(({ visit }) => visit)
+  for (const detour of run.drawn) {
+    const own = (lengthOnlyAt.get(detour.pair) ?? []).map(({ visit }) => visit)
     const deletedBp = refBp(detour.left, detour.right)
-    if (!detour.hollowOnly) {
-      reportDetour(
-        fold,
-        scope,
-        detour,
-        run.detours[k]!,
-        byPair.get(detour.pair)?.node,
-      )
+    if (detour.isAllele) {
+      reportDetour(fold, scope, {
+        drawn: detour,
+        original: detour.original,
+        node: byPair.get(detour.pair)?.node,
+      })
     }
     if (own.length > 0) {
-      lengthOnlyBranch(
+      reportLengthOnly(
         fold,
         scope,
         own,
@@ -308,5 +367,5 @@ export function reportRunDetours(
         },
       )
     }
-  })
+  }
 }

@@ -1,7 +1,12 @@
 import { alleleKey, clusterLeaders } from './cluster.ts'
 
 import type { Allele } from './cluster.ts'
-import type { ChainedRun, PreparedWalk } from './prepare-walks.ts'
+import type {
+  Detour,
+  DrawnDetour,
+  DrawnRun,
+  PreparedWalk,
+} from './prepare-walks.ts'
 import type { SiteRef } from './types.ts'
 
 export function siteKeyOf({ leaves, rejoins }: SiteRef) {
@@ -29,15 +34,15 @@ export function siteLeaders(
     const seen = siteWalks.get(alleleKey(site)) ?? { site, walks: new Set() }
     siteWalks.set(alleleKey(site), { site, walks: seen.walks.add(index) })
   }
-  for (const { runs, index, opens } of walks) {
+  for (const { runs, index, lead, tail } of walks) {
     for (const { detours } of runs) {
-      for (const { left, right, inserted, hollowOnly } of detours) {
-        if (!hollowOnly) {
+      for (const { left, right, inserted, isAllele } of detours) {
+        if (isAllele) {
           tallySite({ left, right, inserted }, index)
         }
       }
     }
-    for (const open of opens) {
+    for (const { open } of [lead, tail]) {
       if (open?.site !== undefined && open.emitted) {
         tallySite(open.site, index)
       }
@@ -63,19 +68,21 @@ export function drawnWalks(
   walks: PreparedWalk[],
   leaderOf: Map<string, Allele>,
 ) {
-  const drawnDetours = (run: ChainedRun) =>
-    run.detours.map(detour =>
-      detour.hollowOnly
-        ? detour
-        : {
-            ...detour,
-            ...leaderOf.get(alleleKey(detour)),
-            pair: detour.pair,
-          },
+  const drawnDetours = (detours: Detour[]) =>
+    detours.map(
+      detour =>
+        ({
+          ...detour,
+          ...(detour.isAllele ? leaderOf.get(alleleKey(detour)) : {}),
+          original: detour,
+        }) satisfies DrawnDetour,
     )
   return walks.map(walk => ({
     ...walk,
-    runs: walk.runs.map(run => ({ ...run, drawn: drawnDetours(run) })),
+    runs: walk.runs.map(
+      ({ detours, ...run }) =>
+        ({ ...run, drawn: drawnDetours(detours) }) satisfies DrawnRun,
+    ),
   }))
 }
 

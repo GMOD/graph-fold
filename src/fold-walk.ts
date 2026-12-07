@@ -1,8 +1,13 @@
-import { hollowBoxes } from './length-only.ts'
-import { boxVisits, inWalkOrder, loadedAt } from './outside-runs.ts'
+import { lengthOnlyGroups } from './length-only.ts'
 import { foldRun } from './run-visits.ts'
 import { bpOf, stepText } from './steps.ts'
-import { foldedSteps, ownVisit, walkScope } from './visits.ts'
+import {
+  foldedSteps,
+  inWalkOrder,
+  lengthOnlyVisits,
+  ownVisit,
+  walkScope,
+} from './visits.ts'
 import { reportRepeats, reportUnwalked } from './walk-branches.ts'
 
 import type { Fold } from './fold-window.ts'
@@ -12,14 +17,14 @@ import type { WalkScope } from './visits.ts'
 
 function offReference(fold: Fold, scope: WalkScope) {
   const { walk, visits, absorbAround } = scope
-  const hollow = walk.lengthOnly(0, walk.steps)
-  const loadedBp = walk.bp - bpOf(hollow)
-  const boxes = boxVisits(
+  const lengthOnly = walk.lengthOnly(0, walk.steps)
+  const loadedBp = walk.bp - bpOf(lengthOnly)
+  const groups = lengthOnlyVisits(
     fold,
     scope,
-    hollowBoxes(hollow, fold.threshold, true),
+    lengthOnlyGroups(lengthOnly, fold.threshold, { keepShort: true }),
   )
-  const skipped = boxes.flatMap(box => box.steps)
+  const skipped = groups.flatMap(group => group.steps)
   const loaded =
     loadedBp > 0
       ? ownVisit(
@@ -28,18 +33,16 @@ function offReference(fold: Fold, scope: WalkScope) {
           false,
         )
       : undefined
-  const holder = loaded ?? boxes[0]?.visit
+  const holder = loaded ?? groups[0]?.visit
   if (holder !== undefined) {
     absorbAround(holder, 0, walk.steps, skipped, loadedBp)
   }
   visits.push(
     ...inWalkOrder(
-      [
-        ...boxes,
-        ...(loaded === undefined
-          ? []
-          : [loadedAt(0, walk.steps, hollow, loaded)]),
-      ],
+      groups,
+      loaded === undefined
+        ? undefined
+        : { visit: loaded, from: 0, to: walk.steps, lengthOnly },
       walk.backward,
     ),
   )

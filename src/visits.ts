@@ -1,37 +1,50 @@
-import { piecesOf } from './prepare-walks.ts'
+import { passesOf } from './backbone.ts'
+import { firstLoaded, lastLoaded, readsBackward } from './length-only.ts'
 
-import type { Passes } from './branches.ts'
+import type { Allele } from './cluster.ts'
 import type { Fold } from './fold-window.ts'
-import type { ChainedRun } from './prepare-walks.ts'
-import type { ReferenceFrame } from './reference.ts'
+import type { LengthOnlyGroup, LengthOnlyStep } from './length-only.ts'
+import type { PlacedRun } from './prepare-walks.ts'
 import type { DrawnWalk } from './sites.ts'
 import type { FoldedStep } from './types.ts'
 
 export interface Visit {
+  kind: 'segment' | 'own'
   node: string
   reversed: boolean
   length: number
   walked: number
-  extra: number
+  absorbed: number
   clipped: number
-  original?: number
   largestHidden: number
   largestSkipped: number
 }
 
-export function ownVisit(node: string, length: number, reversed: boolean) {
-  const visit: Visit = {
+function visitOf(
+  kind: Visit['kind'],
+  node: string,
+  length: number,
+  reversed: boolean,
+) {
+  return {
+    kind,
     node,
     reversed,
     length,
     walked: 0,
-    extra: 0,
+    absorbed: 0,
     clipped: 0,
-    original: 0,
     largestHidden: 0,
     largestSkipped: 0,
-  }
-  return visit
+  } satisfies Visit
+}
+
+export function ownVisit(node: string, length: number, reversed: boolean) {
+  return visitOf('own', node, length, reversed)
+}
+
+export function segmentVisit(node: string, length: number, reversed: boolean) {
+  return visitOf('segment', node, length, reversed)
 }
 
 function around(from: number, to: number, skipped: number[]) {
@@ -41,35 +54,12 @@ function around(from: number, to: number, skipped: number[]) {
   }))
 }
 
-function mostlyReversedOf(
-  { runs, backward }: DrawnWalk,
-  refBp: ReferenceFrame['refBp'],
-) {
-  const strandBp = [0, 0]
-  for (const run of runs) {
-    strandBp[Number(run.reversed)]! += run.anchors.reduce(
-      (bp, a) => bp + refBp(a.from, a.to),
-      0,
-    )
-  }
-  const flanksAgree = runs[0]?.reversed === runs.at(-1)?.reversed
-  return flanksAgree
-    ? runs[0]?.reversed === true
-    : strandBp[1] === strandBp[0]
-      ? backward
-      : strandBp[1]! > strandBp[0]!
-}
-
-export function walkScope({ frame, backbone, nodes }: Fold, walk: DrawnWalk) {
+export function walkScope({ boxed, backbone, nodes }: Fold, walk: DrawnWalk) {
   const visits: Visit[] = []
   const totals = { outerBp: 0, lengthOnlyBp: 0 }
   const absorb = (visit: Visit, from: number, to: number, bp: number) => {
     nodes.hold(visit.node, walk.hold(from, to))
-    if (visit.original === undefined) {
-      visit.extra += bp
-    } else {
-      visit.original += bp
-    }
+    visit.absorbed += bp
   }
   const absorbAround = (
     visit: Visit,
@@ -82,27 +72,14 @@ export function walkScope({ frame, backbone, nodes }: Fold, walk: DrawnWalk) {
       absorb(visit, range.from, range.to, k === 0 ? bp : 0)
     })
   }
-  const mostlyReversed = mostlyReversedOf(walk, frame.refBp)
-  const against = (run: ChainedRun) => run.reversed !== mostlyReversed
-  const passes: Passes[] = backbone.segments.map(() => ({
-    total: 0,
-    against: 0,
-  }))
-  for (const run of walk.runs) {
-    for (const { from, to } of piecesOf(run)) {
-      for (const s of backbone.segmentsIn(from, to)) {
-        passes[s]!.total += 1
-        passes[s]!.against += Number(against(run))
-      }
-    }
-  }
+  const against = (run: PlacedRun) => run.reversed !== walk.mostlyReversed
   return {
     walk,
     visits,
     totals,
-    mostlyReversed,
     against,
-    passes,
+    inBox: (run: PlacedRun) => boxed && against(run),
+    passes: passesOf(backbone, walk),
     absorb,
     absorbAround,
     hide: (
@@ -127,34 +104,90 @@ export function walkScope({ frame, backbone, nodes }: Fold, walk: DrawnWalk) {
 
 export type WalkScope = ReturnType<typeof walkScope>
 
+export function lengthOnlyVisits(
+  { frame, nodes }: Fold,
+  { walk, absorb }: WalkScope,
+  groups: LengthOnlyGroup[],
+  at?: Allele,
+) {
+  return groups.map(({ steps, bp }) => {
+    const first = steps[0]!
+    const flipped = readsBackward(steps, walk.backward)
+    const node = nodes.lengthOnlyNode(
+      steps.length === 1
+        ? first.name
+        : nodes.joinedName(flipped ? [...steps].reverse() : steps),
+      bp,
+      at,
+    )
+    if (at !== undefined) {
+      nodes.replaces(node, frame.refPos(at.left), frame.refPos(at.right))
+    }
+    const visit = ownVisit(node, bp, flipped)
+    for (const step of steps) {
+      absorb(visit, step.at, step.at + 1, step.length)
+    }
+    return {
+      first: first.at,
+      last: steps.at(-1)!.at,
+      visit,
+      steps: steps.map(step => step.at),
+    }
+  })
+}
+
+export type LengthOnlyVisit = ReturnType<typeof lengthOnlyVisits>[number]
+
+export function inWalkOrder(
+  groups: LengthOnlyVisit[],
+  loaded:
+    | { visit: Visit; from: number; to: number; lengthOnly: LengthOnlyStep[] }
+    | undefined,
+  backward: boolean,
+) {
+  const placed = [
+    ...groups,
+    ...(loaded === undefined
+      ? []
+      : [
+          {
+            first: firstLoaded(loaded.from, loaded.lengthOnly),
+            last: lastLoaded(loaded.to, loaded.lengthOnly),
+            visit: loaded.visit,
+          },
+        ]),
+  ]
+  const step = ({ first, last }: { first: number; last: number }) =>
+    backward ? last : first
+  return placed.sort((a, b) => step(a) - step(b)).map(({ visit }) => visit)
+}
+
 export function foldedSteps(visits: Visit[]) {
   return visits.flatMap((visit, step) => {
-    const { node, length, walked, extra, clipped, original } = visit
+    const { kind, node, length, walked, absorbed, clipped } = visit
     const { largestHidden, largestSkipped } = visit
     const insertedBp =
-      original === undefined ? extra : Math.max(0, original + clipped - length)
+      kind === 'segment' ? absorbed : Math.max(0, absorbed + clipped - length)
     const skippedBp =
-      original === undefined
+      kind === 'segment'
         ? length - clipped - walked
-        : Math.max(0, length - clipped - original)
-    const folded: FoldedStep[] =
-      insertedBp > 0 ||
+        : Math.max(0, length - clipped - absorbed)
+    return insertedBp > 0 ||
       skippedBp > 0 ||
       clipped > 0 ||
       largestHidden > 0 ||
       largestSkipped > 0
-        ? [
-            {
-              step,
-              node,
-              insertedBp,
-              skippedBp,
-              clippedBp: clipped,
-              largestInsertedBp: largestHidden,
-              largestSkippedBp: largestSkipped,
-            },
-          ]
-        : []
-    return folded
+      ? [
+          {
+            step,
+            node,
+            insertedBp,
+            skippedBp,
+            clippedBp: clipped,
+            largestInsertedBp: largestHidden,
+            largestSkippedBp: largestSkipped,
+          } satisfies FoldedStep,
+        ]
+      : []
   })
 }

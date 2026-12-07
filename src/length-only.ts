@@ -7,15 +7,15 @@ export interface LengthOnlyStep {
   length: number
 }
 
-export interface HollowBox {
+export interface LengthOnlyGroup {
   steps: LengthOnlyStep[]
   bp: number
 }
 
-export function hollowBoxes(
+export function lengthOnlyGroups(
   steps: LengthOnlyStep[],
   threshold: number,
-  keepAll: boolean,
+  { keepShort }: { keepShort: boolean },
 ) {
   const groups: LengthOnlyStep[][] = []
   for (const step of steps) {
@@ -31,17 +31,17 @@ export function hollowBoxes(
     }
   }
   return groups.flatMap(group => {
-    const box: HollowBox = { steps: group, bp: bpOf(group) }
-    return keepAll || box.bp >= threshold ? [box] : []
+    const kept = { steps: group, bp: bpOf(group) } satisfies LengthOnlyGroup
+    return keepShort || kept.bp >= threshold ? [kept] : []
   })
 }
 
-export function firstLoaded(from: number, hollow: LengthOnlyStep[]) {
-  return hollow.reduce((at, step) => (step.at === at ? at + 1 : at), from)
+export function firstLoaded(from: number, lengthOnly: LengthOnlyStep[]) {
+  return lengthOnly.reduce((at, step) => (step.at === at ? at + 1 : at), from)
 }
 
-export function lastLoaded(to: number, hollow: LengthOnlyStep[]) {
-  return hollow.reduceRight(
+export function lastLoaded(to: number, lengthOnly: LengthOnlyStep[]) {
+  return lengthOnly.reduceRight(
     (at, step) => (step.at === at ? at - 1 : at),
     to - 1,
   )

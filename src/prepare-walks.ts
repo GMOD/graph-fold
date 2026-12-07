@@ -7,33 +7,39 @@ import {
   runBp,
 } from './chain.ts'
 import { endKind } from './ends.ts'
-import { hollowBoxes } from './length-only.ts'
+import { lengthOnlyGroups } from './length-only.ts'
 import { bpOf } from './steps.ts'
 
-import type { Anchor, Run } from './chain.ts'
+import type { Run } from './chain.ts'
 import type { Allele } from './cluster.ts'
 import type { CoreWalk } from './fold-window.ts'
-import type { HollowBox } from './length-only.ts'
+import type { LengthOnlyGroup } from './length-only.ts'
 import type { ReferenceFrame } from './reference.ts'
 import type { EndTable, WalkEnds } from './types.ts'
 
 export interface Detour extends Allele {
   pair: number
-  rejoins: number
   held: { from: number; to: number }
-  boxes: HollowBox[]
-  hollowOnly: boolean
+  lengthOnly: LengthOnlyGroup[]
+  isAllele: boolean
 }
 
-export interface ChainedRun {
-  reversed: boolean
-  anchors: Anchor[]
+export interface PlacedRun extends Run {
   start: number
   end: number
+}
+
+export interface ChainedRun extends PlacedRun {
   detours: Detour[]
 }
 
-export type DrawnRun = ChainedRun & { drawn: Detour[] }
+export interface DrawnDetour extends Detour {
+  original: Detour
+}
+
+export interface DrawnRun extends PlacedRun {
+  drawn: DrawnDetour[]
+}
 
 export interface OpenEnd {
   boundary: number
@@ -45,28 +51,46 @@ export interface OpenEnd {
   emitted: boolean
 }
 
+export type Side = 'lead' | 'tail'
+
+export function entryOf(run: PlacedRun) {
+  return run.reversed ? run.end : run.start
+}
+
+export function exitOf(run: PlacedRun) {
+  return run.reversed ? run.start : run.end
+}
+
 function openEnd(
   { refPos, refNames }: ReferenceFrame,
   threshold: number,
-  table: EndTable | undefined,
-  index: number,
-  starts: boolean,
-  run: ChainedRun,
-  held: number,
+  {
+    table,
+    row,
+    side,
+    run,
+    held,
+  }: {
+    table: EndTable | undefined
+    row: number
+    side: Side
+    run: PlacedRun
+    held: number
+  },
 ) {
-  const pos = table?.pos[index] ?? Number.NaN
+  const pos = table?.pos[row] ?? Number.NaN
   const outside = pos <= refPos(0) || pos >= refPos(refNames.length)
-  const kind = table === undefined ? undefined : endKind(table, index)
-  const departs = kind === 'beyond' && table?.missingBp[index] === 0
-  const outsideLeft = starts !== run.reversed
+  const kind = table === undefined ? undefined : endKind(table, row)
+  const departs = kind === 'beyond' && table?.missingBp[row] === 0
+  const outsideLeft = (side === 'lead') !== run.reversed
   const boundary = outsideLeft ? run.start : run.end
   const at = refPos(boundary)
-  const own = table?.ownBp[index] ?? held
+  const own = table?.ownBp[row] ?? held
   const replaced = Math.abs(at - pos)
-  const farReversed = (table?.reversed[index] !== 0) !== run.reversed
+  const farReversed = (table?.reversed[row] !== 0) !== run.reversed
   const inOrder = outsideLeft ? pos <= at : pos >= at
   const inserted = own >= threshold ? own : 0
-  const end: OpenEnd = {
+  const end = {
     boundary,
     outsideLeft,
     own,
@@ -74,7 +98,7 @@ function openEnd(
     replaced,
     emitted: own >= threshold || replaced >= threshold,
     site: { left: boundary, right: boundary, inserted, beyond: pos },
-  }
+  } satisfies OpenEnd
   return departs && outside && inOrder && !farReversed ? end : undefined
 }
 
@@ -84,6 +108,23 @@ function wholeEnd(table: EndTable | undefined, row: number) {
     kind === 'nowhere' || (kind === 'elsewhere' && table?.missingBp[row] === 0)
   )
 }
+
+function endState(
+  table: EndTable | undefined,
+  row: number,
+  { shortRun, open }: { shortRun: boolean; open: OpenEnd | undefined },
+) {
+  const kind = table === undefined ? undefined : endKind(table, row)
+  return {
+    read: kind !== undefined,
+    endsHere: kind === undefined || kind === 'nowhere',
+    nowhere: kind === 'nowhere',
+    shortRun,
+    open,
+  }
+}
+
+export type EndState = ReturnType<typeof endState>
 
 function detoursOf(
   walk: CoreWalk,
@@ -100,26 +141,47 @@ function detoursOf(
       const right = Math.max(lastRef(before), firstRef(anchor))
       const deleted = refBp(left, right)
       const held = { from: endStep(before), to: anchor.at }
-      const hollow = walk.lengthOnly(held.from, held.to)
-      const loaded = inserted - bpOf(hollow)
-      const boxes = hollowBoxes(hollow, threshold, false)
-      const allele =
-        loaded >= threshold || (deleted >= threshold && boxes.length === 0)
-      if (allele || boxes.length > 0) {
+      const lengthOnly = walk.lengthOnly(held.from, held.to)
+      const loaded = inserted - bpOf(lengthOnly)
+      const groups = lengthOnlyGroups(lengthOnly, threshold, {
+        keepShort: false,
+      })
+      const isAllele =
+        loaded >= threshold || (deleted >= threshold && groups.length === 0)
+      if (isAllele || groups.length > 0) {
         detours.push({
           pair,
-          rejoins: right,
           left,
           right,
           inserted: loaded >= threshold ? loaded : 0,
           held,
-          boxes,
-          hollowOnly: !allele,
+          lengthOnly: groups,
+          isAllele,
         })
       }
     }
   })
   return detours
+}
+
+function mostlyReversedOf(
+  runs: Run[],
+  backward: boolean,
+  refBp: ReferenceFrame['refBp'],
+) {
+  const strandBp = [0, 0]
+  for (const run of runs) {
+    strandBp[Number(run.reversed)]! += run.anchors.reduce(
+      (bp, a) => bp + refBp(a.from, a.to),
+      0,
+    )
+  }
+  const flanksAgree = runs[0]?.reversed === runs.at(-1)?.reversed
+  return flanksAgree
+    ? runs[0]?.reversed === true
+    : strandBp[1] === strandBp[0]
+      ? backward
+      : strandBp[1]! > strandBp[0]!
 }
 
 export function prepareWalks(
@@ -128,7 +190,7 @@ export function prepareWalks(
   threshold: number,
   ends: WalkEnds | undefined,
 ) {
-  const { offsets, endBp } = frame
+  const { offsets, endBp, refBp } = frame
   return walks.map(walk => {
     const whole = [
       wholeEnd(ends?.before, walk.row),
@@ -140,71 +202,66 @@ export function prepareWalks(
       threshold,
       whole,
     )
-    const shortAtEdge = [
-      !whole[0] &&
-        chained[0] !== undefined &&
-        runBp(chained[0], offsets) < threshold,
-      !whole[1] &&
-        chained.at(-1) !== undefined &&
-        runBp(chained.at(-1)!, offsets) < threshold,
-    ]
-    const runs = chained.map(run => {
-      const prepared: ChainedRun = {
-        ...run,
-        ...runBounds(run),
-        detours: detoursOf(walk, run, frame, threshold),
-      }
-      return prepared
-    })
+    const runs = chained.map(
+      run =>
+        ({
+          ...run,
+          ...runBounds(run),
+          detours: detoursOf(walk, run, frame, threshold),
+        }) satisfies ChainedRun,
+    )
     const firstRun = runs[0]
     const lastRun = runs.at(-1)
+    const firstAnchor = firstRun?.anchors[0]
     const lastAnchor = lastRun?.anchors.at(-1)
-    const kinds = [
-      ends === undefined ? undefined : endKind(ends.before, walk.row),
-      ends === undefined ? undefined : endKind(ends.after, walk.row),
-    ]
     return {
       ...walk,
       backward,
       runs,
-      shortAtEdge,
-      told: kinds.map(kind => kind === undefined || kind === 'nowhere'),
-      read: kinds.map(kind => kind !== undefined),
-      nowhere: kinds.map(kind => kind === 'nowhere'),
-      opens: [
-        firstRun === undefined ||
-        walk.lengthOnly(0, firstRun.anchors[0]?.at ?? 0).length > 0
-          ? undefined
-          : openEnd(
-              frame,
-              threshold,
-              ends?.before,
-              walk.row,
-              true,
-              firstRun,
-              firstRun.anchors[0]!.bp,
-            ),
-        lastRun === undefined ||
-        lastAnchor === undefined ||
-        walk.lengthOnly(endStep(lastAnchor), walk.steps).length > 0
-          ? undefined
-          : openEnd(
-              frame,
-              threshold,
-              ends?.after,
-              walk.row,
-              false,
-              lastRun,
-              walk.bp - endBp(lastRun.anchors.at(-1)!),
-            ),
-      ],
+      mostlyReversed: mostlyReversedOf(runs, backward, refBp),
+      lead: endState(ends?.before, walk.row, {
+        shortRun:
+          !whole[0] &&
+          firstRun !== undefined &&
+          runBp(firstRun, offsets) < threshold,
+        open:
+          firstRun === undefined ||
+          firstAnchor === undefined ||
+          walk.lengthOnly(0, firstAnchor.at).length > 0
+            ? undefined
+            : openEnd(frame, threshold, {
+                table: ends?.before,
+                row: walk.row,
+                side: 'lead',
+                run: firstRun,
+                held: firstAnchor.bp,
+              }),
+      }),
+      tail: endState(ends?.after, walk.row, {
+        shortRun:
+          !whole[1] &&
+          lastRun !== undefined &&
+          runBp(lastRun, offsets) < threshold,
+        open:
+          lastRun === undefined ||
+          lastAnchor === undefined ||
+          walk.lengthOnly(endStep(lastAnchor), walk.steps).length > 0
+            ? undefined
+            : openEnd(frame, threshold, {
+                table: ends?.after,
+                row: walk.row,
+                side: 'tail',
+                run: lastRun,
+                held: walk.bp - endBp(lastAnchor),
+              }),
+      }),
     }
   })
 }
 
 export type PreparedWalk = ReturnType<typeof prepareWalks>[number]
 
-export function inRefOrder<T>(run: ChainedRun, items: T[]) {
+export function inRefOrder<T>(run: PlacedRun, items: T[]) {
   return run.reversed ? [...items].reverse() : items
 }
 

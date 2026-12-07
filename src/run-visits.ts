@@ -1,38 +1,28 @@
 import { endStep, firstRef, lastRef } from './chain.ts'
-import {
-  boxVisits,
-  endBoxes,
-  endPlace,
-  inWalkOrder,
-  joinPlace,
-  loadedAt,
-  stretch,
-} from './outside-runs.ts'
+import { foldJunction, foldWalkEnd } from './outside-runs.ts'
 import { inRefOrder, piecesOf } from './prepare-walks.ts'
 import { bpOf } from './steps.ts'
-import { ownVisit } from './visits.ts'
 import {
-  openVisit,
-  reportInversion,
-  reportOpen,
-  reportOutOfOrder,
-  reportRunDetours,
-  walkEnd,
-} from './walk-branches.ts'
+  inWalkOrder,
+  lengthOnlyVisits,
+  ownVisit,
+  segmentVisit,
+} from './visits.ts'
+import { reportInversion, reportRunDetours } from './walk-branches.ts'
 
+import type { Anchor } from './chain.ts'
 import type { Fold } from './fold-window.ts'
-import type { BoxedVisit } from './outside-runs.ts'
-import type { Detour, DrawnRun } from './prepare-walks.ts'
-import type { Visit, WalkScope } from './visits.ts'
+import type { DrawnDetour, DrawnRun } from './prepare-walks.ts'
+import type { LengthOnlyVisit, Visit, WalkScope } from './visits.ts'
 
 function insertionVisit(
   { frame, nodes }: Fold,
-  { mostlyReversed }: WalkScope,
-  detour: Detour,
-  boxing: boolean,
-  reversed: boolean,
+  { walk, inBox }: WalkScope,
+  run: DrawnRun,
+  detour: DrawnDetour,
 ) {
   const { refNameAt, refPos } = frame
+  const boxing = inBox(run)
   const name =
     detour.right > detour.left
       ? `ins:${refNameAt(detour.left - 1)}:${detour.inserted}:${refNameAt(detour.right)}`
@@ -40,85 +30,12 @@ function insertionVisit(
   const node = boxing
     ? nodes.insideInversion(name, detour.inserted, detour)
     : nodes.branchNode(name, detour.inserted, detour)
-  nodes.replaces(node, refPos(detour.left), refPos(detour.rejoins))
-  return ownVisit(node, detour.inserted, boxing ? mostlyReversed : reversed)
-}
-
-function enterRun(fold: Fold, scope: WalkScope, run: DrawnRun, r: number) {
-  const { frame } = fold
-  const { walk, visits, leave } = scope
-  const first = run.anchors[0]!
-  const before = walk.runs[r - 1]
-  const entered = run.reversed ? run.end : run.start
-  const leadOpen = before === undefined ? walk.opens[0] : undefined
-  const leadNode =
-    leadOpen === undefined ? undefined : reportOpen(fold, scope, leadOpen)
-  const leadPlace = endPlace(frame, firstRef(first), run.reversed, run.reversed)
-  let leadBoxBp = 0
-  if (before === undefined) {
-    if (leadOpen === undefined && walk.told[0] === true) {
-      walkEnd(fold, scope, entered, !run.reversed, true)
-    }
-    if (walk.read[0] !== true) {
-      stretch(
-        fold,
-        scope,
-        leadPlace,
-        0,
-        first.at,
-        first.bp,
-        entered,
-        undefined,
-        'overhang',
-      )
-    } else if (leadOpen !== undefined && leadNode !== undefined) {
-      openVisit(
-        fold,
-        scope,
-        leadOpen,
-        leadNode,
-        run.reversed,
-        0,
-        first.at,
-        first.bp,
-      )
-    } else if (leadOpen === undefined) {
-      leadBoxBp = endBoxes(fold, scope, leadPlace, 0, first.at, entered)
-    }
-  } else {
-    const reached = before.reversed ? before.start : before.end
-    const left = before.anchors.at(-1)!
-    const joined = joinPlace(
-      frame,
-      lastRef(left),
-      before.reversed,
-      firstRef(first),
-      run.reversed,
-      walk.backward,
-    )
-    stretch(
-      fold,
-      scope,
-      joined,
-      endStep(left),
-      first.at,
-      first.bp - frame.endBp(left),
-      joined.flipped ? entered : reached,
-      visits.at(-1),
-      'junction',
-    )
-    if (before.reversed === run.reversed) {
-      reportOutOfOrder(fold, scope, run, entered, reached)
-    }
-  }
-  if (
-    before === undefined &&
-    walk.read[0] === true &&
-    leadNode === undefined &&
-    first.at > 0
-  ) {
-    leave(first.bp - leadBoxBp)
-  }
+  nodes.replaces(node, refPos(detour.left), refPos(detour.right))
+  return ownVisit(
+    node,
+    detour.inserted,
+    boxing ? walk.mostlyReversed : run.reversed,
+  )
 }
 
 function runElements(
@@ -127,168 +44,151 @@ function runElements(
   run: DrawnRun,
   pieces: ReturnType<typeof piecesOf>,
 ) {
-  const { frame, boxed, backbone, nodes } = fold
-  const { walk, mostlyReversed, against } = scope
-  const boxing = boxed && against(run)
+  const { frame, backbone, nodes } = fold
+  const { walk, inBox } = scope
+  const boxing = inBox(run)
   const bySegment = new Map<number, Visit>()
   const byPair = new Map<number, Visit>()
+  const lengthOnlyAt = new Map<number, LengthOnlyVisit[]>()
   const elements: Visit[] = []
-  const boxedAt = new Map<number, BoxedVisit[]>()
   for (const { from, to, detour } of pieces) {
     for (const s of backbone.segmentsIn(from, to)) {
       const segment = backbone.segments[s]!
-      const visit: Visit = {
-        node: boxing ? nodes.invertedCopy(segment.name) : segment.name,
-        reversed: boxing ? mostlyReversed : run.reversed,
-        length: segment.length,
-        walked: 0,
-        extra: 0,
+      const visit = {
+        ...segmentVisit(
+          boxing ? nodes.invertedCopy(segment.name) : segment.name,
+          segment.length,
+          boxing ? walk.mostlyReversed : run.reversed,
+        ),
         clipped:
           segment.length -
           frame.refBp(Math.max(from, segment.start), Math.min(to, segment.end)),
-        largestHidden: 0,
-        largestSkipped: 0,
       }
       bySegment.set(s, visit)
       elements.push(visit)
     }
     if (detour !== undefined) {
-      const boxes = boxVisits(fold, scope, detour.boxes, detour)
-      boxedAt.set(detour.pair, boxes)
+      const groups = lengthOnlyVisits(fold, scope, detour.lengthOnly, detour)
+      lengthOnlyAt.set(detour.pair, groups)
       const allele =
         detour.inserted > 0
-          ? insertionVisit(fold, scope, detour, boxing, run.reversed)
+          ? insertionVisit(fold, scope, run, detour)
           : undefined
       if (allele !== undefined) {
         byPair.set(detour.pair, allele)
       }
-      const hollow = walk.lengthOnly(detour.held.from, detour.held.to)
       elements.push(
         ...inRefOrder(
           run,
           inWalkOrder(
-            [
-              ...boxes,
-              ...(allele === undefined
-                ? []
-                : [loadedAt(detour.held.from, detour.held.to, hollow, allele)]),
-            ],
+            groups,
+            allele === undefined
+              ? undefined
+              : {
+                  visit: allele,
+                  ...detour.held,
+                  lengthOnly: walk.lengthOnly(detour.held.from, detour.held.to),
+                },
             walk.backward,
           ),
         ),
       )
     }
   }
-  return { bySegment, byPair, boxedAt, runVisits: inRefOrder(run, elements) }
+  return {
+    bySegment,
+    byPair,
+    lengthOnlyAt,
+    jumps: new Set(run.drawn.flatMap(d => (d.right > d.left ? [d.pair] : []))),
+    runVisits: inRefOrder(run, elements),
+  }
+}
+
+type RunElements = ReturnType<typeof runElements>
+
+function foldGap(
+  { frame, backbone }: Fold,
+  { walk, absorbAround, hide, hideLengthOnly }: WalkScope,
+  { bySegment, byPair, lengthOnlyAt, jumps }: RunElements,
+  {
+    before,
+    anchor,
+    pair,
+    home,
+  }: {
+    before: Anchor
+    anchor: Anchor
+    pair: number
+    home: Visit
+  },
+) {
+  const { refBp, endBp } = frame
+  const drawnAs = byPair.get(pair)
+  const gapBp = anchor.bp - endBp(before)
+  const from = endStep(before)
+  const lengthOnlyBp = bpOf(walk.lengthOnly(from, anchor.at))
+  const groups = lengthOnlyAt.get(pair) ?? []
+  const groupBp = bpOf(groups.map(({ visit }) => visit))
+  const skipped = groups.flatMap(group => group.steps)
+  hideLengthOnly(lengthOnlyBp - groupBp)
+  if (drawnAs === undefined) {
+    hide(home, from, anchor.at, skipped, gapBp - groupBp, gapBp - lengthOnlyBp)
+  } else {
+    absorbAround(drawnAs, from, anchor.at, skipped, gapBp - groupBp)
+  }
+  const left = Math.min(lastRef(before), firstRef(anchor)) + 1
+  const right = Math.max(lastRef(before), firstRef(anchor))
+  if (!jumps.has(pair) && right > left) {
+    for (const s of backbone.segmentsIn(left, right)) {
+      const visit = bySegment.get(s) ?? home
+      visit.largestSkipped = Math.max(visit.largestSkipped, refBp(left, right))
+    }
+  }
+}
+
+function followAnchor(
+  { frame, backbone }: Fold,
+  { absorb }: WalkScope,
+  { bySegment }: RunElements,
+  anchor: Anchor,
+  home: Visit,
+) {
+  const { segments, segmentOf } = backbone
+  const lowest = segmentOf[anchor.from]!
+  const highest = segmentOf[anchor.to - 1]!
+  let reached = home
+  for (let k = 0; k <= highest - lowest; k++) {
+    const s = anchor.reversed ? highest - k : lowest + k
+    const from = Math.max(anchor.from, segments[s]!.start)
+    const to = Math.min(anchor.to, segments[s]!.end)
+    const visit = bySegment.get(s)
+    if (visit === undefined) {
+      const at = anchor.reversed
+        ? anchor.at + anchor.to - to
+        : anchor.at + from - anchor.from
+      absorb(reached, at, at + to - from, frame.refBp(from, to))
+    } else {
+      visit.walked += frame.refBp(from, to)
+      reached = visit
+    }
+  }
+  return reached
 }
 
 function followAnchors(
-  { frame, backbone }: Fold,
-  { walk, absorb, absorbAround, hide, hideLengthOnly }: WalkScope,
+  fold: Fold,
+  scope: WalkScope,
   run: DrawnRun,
-  { bySegment, byPair, boxedAt, runVisits }: ReturnType<typeof runElements>,
+  elements: RunElements,
 ) {
-  const { refBp, endBp } = frame
-  const { segments, segmentOf, segmentsIn } = backbone
-  const skips = new Set(
-    run.drawn.flatMap(d => (d.right > d.left ? [d.pair] : [])),
-  )
-  let home = runVisits[0]!
+  let home = elements.runVisits[0]!
   run.anchors.forEach((anchor, pair) => {
-    if (pair > 0) {
-      const before = run.anchors[pair - 1]!
-      const drawnAs = byPair.get(pair)
-      const gapBp = anchor.bp - endBp(before)
-      const from = endStep(before)
-      const hollowBp = bpOf(walk.lengthOnly(from, anchor.at))
-      const boxes = boxedAt.get(pair) ?? []
-      const boxBp = bpOf(boxes.map(({ visit }) => visit))
-      const skipped = boxes.flatMap(box => box.steps)
-      hideLengthOnly(hollowBp - boxBp)
-      if (drawnAs === undefined) {
-        hide(home, from, anchor.at, skipped, gapBp - boxBp, gapBp - hollowBp)
-      } else {
-        absorbAround(drawnAs, from, anchor.at, skipped, gapBp - boxBp)
-      }
-      const left = Math.min(lastRef(before), firstRef(anchor)) + 1
-      const right = Math.max(lastRef(before), firstRef(anchor))
-      if (!skips.has(pair) && right > left) {
-        for (const s of segmentsIn(left, right)) {
-          const visit = bySegment.get(s) ?? home
-          visit.largestSkipped = Math.max(
-            visit.largestSkipped,
-            refBp(left, right),
-          )
-        }
-      }
+    const before = run.anchors[pair - 1]
+    if (before !== undefined) {
+      foldGap(fold, scope, elements, { before, anchor, pair, home })
     }
-    const lowest = segmentOf[anchor.from]!
-    const highest = segmentOf[anchor.to - 1]!
-    for (let k = 0; k <= highest - lowest; k++) {
-      const s = anchor.reversed ? highest - k : lowest + k
-      const from = Math.max(anchor.from, segments[s]!.start)
-      const to = Math.min(anchor.to, segments[s]!.end)
-      const visit = bySegment.get(s)
-      if (visit === undefined) {
-        const at = anchor.reversed
-          ? anchor.at + anchor.to - to
-          : anchor.at + from - anchor.from
-        absorb(home, at, at + to - from, refBp(from, to))
-      } else {
-        visit.walked += refBp(from, to)
-        home = visit
-      }
-    }
+    home = followAnchor(fold, scope, elements, anchor, home)
   })
-}
-
-function leaveWalk(fold: Fold, scope: WalkScope, run: DrawnRun) {
-  const { frame } = fold
-  const { walk, leave } = scope
-  const last = run.anchors.at(-1)!
-  const left = run.reversed ? run.start : run.end
-  const tailOpen = walk.opens[1]
-  const tailNode =
-    tailOpen === undefined ? undefined : reportOpen(fold, scope, tailOpen)
-  const tailPlace = endPlace(frame, lastRef(last), !run.reversed, run.reversed)
-  if (tailOpen === undefined && walk.read[1] !== true) {
-    stretch(
-      fold,
-      scope,
-      tailPlace,
-      endStep(last),
-      walk.steps,
-      walk.bp - frame.endBp(last),
-      left,
-      undefined,
-      'overhang',
-    )
-    if (walk.told[1] === true) {
-      walkEnd(fold, scope, left, run.reversed, false)
-    }
-  } else if (tailOpen !== undefined && tailNode !== undefined) {
-    openVisit(
-      fold,
-      scope,
-      tailOpen,
-      tailNode,
-      run.reversed,
-      endStep(last),
-      walk.steps,
-      walk.bp - frame.endBp(last),
-    )
-  } else {
-    if (tailOpen === undefined && walk.told[1] === true) {
-      walkEnd(fold, scope, left, run.reversed, false)
-    }
-    const tailBoxBp =
-      tailOpen === undefined
-        ? endBoxes(fold, scope, tailPlace, endStep(last), walk.steps, left)
-        : 0
-    if (walk.steps > endStep(last)) {
-      leave(walk.bp - frame.endBp(last) - tailBoxBp)
-    }
-  }
 }
 
 export function foldRun(
@@ -297,16 +197,22 @@ export function foldRun(
   run: DrawnRun,
   r: number,
 ) {
-  enterRun(fold, scope, run, r)
+  const { walk, visits } = scope
+  const before = walk.runs[r - 1]
+  if (before === undefined) {
+    foldWalkEnd(fold, scope, run, 'lead')
+  } else {
+    foldJunction(fold, scope, before, run)
+  }
   const pieces = piecesOf(run)
   reportInversion(fold, scope, run, r, pieces)
   const elements = runElements(fold, scope, run, pieces)
   for (const visit of elements.runVisits) {
-    scope.visits.push(visit)
+    visits.push(visit)
   }
   followAnchors(fold, scope, run, elements)
-  reportRunDetours(fold, scope, run, elements.boxedAt, elements.byPair)
-  if (r === scope.walk.runs.length - 1) {
-    leaveWalk(fold, scope, run)
+  reportRunDetours(fold, scope, run, elements)
+  if (r === walk.runs.length - 1) {
+    foldWalkEnd(fold, scope, run, 'tail')
   }
 }
