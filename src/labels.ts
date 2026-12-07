@@ -5,7 +5,7 @@ function scaled(value: number) {
 }
 
 export function bpLabel(bp: number) {
-  return bp >= 1_000_000
+  return bp >= 999_500
     ? `${scaled(bp / 1_000_000)} Mb`
     : bp >= 1000
       ? `${scaled(bp / 1000)} kb`

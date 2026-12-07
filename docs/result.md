@@ -133,8 +133,8 @@ Every renderer should print the same text, so the package makes it:
 
 - `variationLabel(track)`: `439 haplotypes, 8 bp to 795 bp folded away in each`
 - `bpLabel(bp)`: `584 bp`, `45.5 kb`, `2.5 Mb`. Under 1,000 bp it prints bp,
-  from 1,000 kb, and from 1,000,000 Mb, each to one decimal with a trailing `.0`
-  dropped, and to none from 100 of the unit
+  from 1,000 kb, and from 999,500, which kb would round to 1000, Mb, each to one
+  decimal with a trailing `.0` dropped, and to none from 100 of the unit
 - `track.label`, or `trackLabel(haplotypes, names)`
 - The reference's `label` is its name, followed by `and 1 identical haplotype`
   where its track came with a `freq` over 1; `referenceLabel(name, haplotypes)`
