@@ -46,7 +46,7 @@ for (const { refName: contig, start, end, file } of windows) {
       contig,
       start,
       end,
-      { ...CUT_PRESETS.figure, expand: () => true, links: 'none' },
+      { ...CUT_PRESETS.figure, unabridged: 'all', links: 'none' },
     )
     const tables = graph.tables(kept, fragments, [])
     const window = {

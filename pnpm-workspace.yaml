@@ -11,6 +11,7 @@ minimumReleaseAgeExclude:
   - '@typescript/typescript-*'
   - '@gmod/*'
   - '@jbrowse/*'
+  - generic-filehandle2
 allowBuilds:
   esbuild: true
   unrs-resolver: true

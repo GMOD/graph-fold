@@ -42,8 +42,8 @@
     "postversion": "git push --follow-tags"
   },
   "devDependencies": {
-    "@gmod/gfa-tabix": "^10.2.0",
-    "@jbrowse/tubemap-core": "^4.0.0",
+    "@gmod/gfa-tabix": "^13.3.0",
+    "@jbrowse/tubemap-core": "^5.0.0",
     "@types/node": "^26.6.11",
     "git-cliff": "^2.14.2",
     "oxfmt": "^0.81.0",
