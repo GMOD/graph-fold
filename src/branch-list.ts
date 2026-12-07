@@ -11,6 +11,12 @@ interface Listing {
   trackOfWalk: Map<number, number>
 }
 
+function tracksOf(walks: Iterable<number>, trackOfWalk: Map<number, number>) {
+  return [...new Set([...walks].map(w => trackOfWalk.get(w) ?? 0))].sort(
+    (a, b) => a - b,
+  )
+}
+
 function lengthGroupsOf(tally: BranchTally, openLeaderOf: Map<string, Allele>) {
   const groups = new Map<string, LengthGroup>()
   for (const [key, { allele }] of tally.alleles) {
@@ -78,17 +84,15 @@ function copiesOf(
       walks: [...(counts.get(key)?.walks ?? []), index],
     })
   }
-  const copies = [...counts.values()].map(({ passes, walks: held }) => {
-    const count: BranchCopies = {
-      passes: passes.total,
-      reversed: passes.against,
-      haplotypes: haplotypesIn(held),
-      tracks: [...new Set(held.map(w => trackOfWalk.get(w) ?? 0))].sort(
-        (a, b) => a - b,
-      ),
-    }
-    return count
-  })
+  const copies = [...counts.values()].map(
+    ({ passes, walks: held }) =>
+      ({
+        passes: passes.total,
+        reversed: passes.against,
+        haplotypes: haplotypesIn(held),
+        tracks: tracksOf(held, trackOfWalk),
+      }) satisfies BranchCopies,
+  )
   return walked.length > 0
     ? {
         copies: copies.sort(
@@ -100,7 +104,7 @@ function copiesOf(
 
 export function listBranches(
   { drafts, carriers, tallies, repeats }: BranchRegistry,
-  { folded }: NodeRegistry,
+  nodes: NodeRegistry,
   listing: Listing,
 ) {
   const { haplotypesIn, trackOfWalk } = listing
@@ -109,27 +113,19 @@ export function listBranches(
       const clustered = clusterOf(tallies.get(key), listing)
       if (clustered !== undefined) {
         for (const name of draft.nodes) {
-          const node = folded.get(name)
-          if (node !== undefined) {
-            node.cluster = clustered.cluster
-          }
+          nodes.setCluster(name, clustered.cluster)
         }
       }
-      const branch: Branch = {
+      return {
         ...draft,
         haplotypes: haplotypesIn(carriers.get(key) ?? []),
         ...clustered,
         ...copiesOf(repeats.get(key), listing),
-        tracks: [
-          ...new Set(
-            [...(carriers.get(key) ?? [])].map(w => trackOfWalk.get(w) ?? 0),
-          ),
-        ].sort((a, b) => a - b),
+        tracks: tracksOf(carriers.get(key) ?? [], trackOfWalk),
         anchored:
           draft.nodes.length > 0 ||
           (draft.from !== undefined && draft.to !== undefined),
-      }
-      return branch
+      } satisfies Branch
     })
     .sort((a, b) => a.refStart - b.refStart || a.refEnd - b.refEnd)
 }

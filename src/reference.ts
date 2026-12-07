@@ -1,3 +1,5 @@
+import { offsetsOf } from './steps.ts'
+
 import type { Anchor } from './chain.ts'
 import type { Allele } from './cluster.ts'
 import type { SiteRef } from './types.ts'
@@ -7,10 +9,7 @@ export function referenceFrame(
   refLengths: number[],
   refBase: number,
 ) {
-  const offsets = [0]
-  for (const length of refLengths) {
-    offsets.push(offsets.at(-1)! + length)
-  }
+  const offsets = offsetsOf(refLengths)
   const refPos = (boundary: number) => refBase + offsets[boundary]!
   const refBp = (from: number, to: number) => offsets[to]! - offsets[from]!
   const siteOf = ({ left, right, beyond }: Allele): SiteRef =>

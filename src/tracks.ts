@@ -65,12 +65,20 @@ function haplotypeVariation<T extends WalkFields>(
 }
 
 export function foldedTracks<T extends WalkFields>(
-  tracks: T[],
-  reference: number,
-  referenceSequence: string[],
   foldedWalks: FoldedWalkDraft[],
-  marked: Map<number, string[]>,
-  haplotypesIn: (walks: Iterable<number>) => number,
+  {
+    tracks,
+    reference,
+    referenceSequence,
+    marked,
+    haplotypesIn,
+  }: {
+    tracks: T[]
+    reference: number
+    referenceSequence: string[]
+    marked: Map<number, string[]>
+    haplotypesIn: (walks: Iterable<number>) => number
+  },
 ) {
   const groups = groupWalks(foldedWalks, marked)
   const trackOfWalk = new Map<number, number>()

@@ -1,12 +1,9 @@
 import type { ReferenceFrame } from './reference.ts'
 import type { DrawnWalk } from './sites.ts'
 
-export function unusedNamer(
-  taken: (name: string) => boolean,
-  reserved: Set<string>,
-) {
+export function unusedNamer(taken: (name: string) => boolean) {
   const unusedName = (name: string): string =>
-    taken(name) || reserved.has(name) ? unusedName(`${name}'`) : name
+    taken(name) ? unusedName(`${name}'`) : name
   return unusedName
 }
 
@@ -52,7 +49,7 @@ export function buildBackbone(
   const { refNames, refBp } = frame
   const bounds = breakpointsOf(walks, frame, threshold)
   const names = new Set<string>()
-  const unusedName = unusedNamer(taken, names)
+  const unusedName = unusedNamer(name => taken(name) || names.has(name))
   const segmentOf: number[] = []
   const segments = bounds.slice(0, -1).map((start, segment) => {
     const end = bounds[segment + 1]!
@@ -70,28 +67,21 @@ export function buildBackbone(
       length: refBp(start, end),
     }
   })
+  const segmentsIn = (from: number, to: number) =>
+    from < to
+      ? segments
+          .slice(segmentOf[from], segmentOf[to - 1]! + 1)
+          .map((_, k) => segmentOf[from]! + k)
+      : []
   return {
     segments,
     segmentOf,
     names,
     unusedName,
+    segmentsIn,
     segmentNameAt: (ref: number) => segments[segmentOf[ref]!]!.name,
     segmentNames: (from: number, to: number) =>
-      from < to
-        ? segments
-            .slice(segmentOf[from], segmentOf[to - 1]! + 1)
-            .map(segment => segment.name)
-        : [],
-    segmentNamed: (side: 'from' | 'to', segment: number | undefined) => {
-      const name = segment === undefined ? undefined : segments[segment]?.name
-      return name === undefined ? {} : { [side]: name }
-    },
-    segmentsIn: (from: number, to: number) =>
-      from < to
-        ? segments
-            .slice(segmentOf[from], segmentOf[to - 1]! + 1)
-            .map((_, k) => segmentOf[from]! + k)
-        : [],
+      segmentsIn(from, to).map(s => segments[s]!.name),
   }
 }
 

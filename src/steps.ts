@@ -1,5 +1,9 @@
+export function isReversedStep(step: string) {
+  return step.charCodeAt(0) === 45
+}
+
 export function nodeName(step: string) {
-  return step.charCodeAt(0) === 45 ? step.slice(1) : step
+  return isReversedStep(step) ? step.slice(1) : step
 }
 
 export function stepText(name: string, reversed: boolean) {
@@ -8,4 +12,12 @@ export function stepText(name: string, reversed: boolean) {
 
 export function bpOf(items: { length: number }[]) {
   return items.reduce((sum, item) => sum + item.length, 0)
+}
+
+export function offsetsOf(lengths: number[]) {
+  const offsets = [0]
+  for (const length of lengths) {
+    offsets.push(offsets.at(-1)! + length)
+  }
+  return offsets
 }

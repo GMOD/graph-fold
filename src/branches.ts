@@ -35,11 +35,12 @@ export function branchRegistry(ends: WalkEnds | undefined) {
     walk: { index: number },
     branch: () => BranchDraft,
   ) => {
-    drafts.set(key, drafts.get(key) ?? branch())
+    const draft = drafts.get(key) ?? branch()
+    drafts.set(key, draft)
     carriers.set(key, (carriers.get(key) ?? new Set()).add(walk.index))
     if (
       ends !== undefined &&
-      (key.startsWith('open:') || key.startsWith('end:'))
+      (draft.form === 'departure' || draft.form === 'walk-end')
     ) {
       const marks = marked.get(walk.index)
       if (marks === undefined) {

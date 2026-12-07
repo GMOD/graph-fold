@@ -1,5 +1,6 @@
 import { whyEndsUnreadable } from './ends.ts'
 import { foldWindow } from './fold-window.ts'
+import { offsetsOf } from './steps.ts'
 import { unfolded, whyRefused } from './unfolded.ts'
 
 import type { Anchor } from './chain.ts'
@@ -14,10 +15,7 @@ import type {
 
 export function referenceIndex({ reference }: RunsInput) {
   const { nodes, starts } = reference
-  const offsets = [0]
-  for (const node of nodes) {
-    offsets.push(offsets.at(-1)! + node.sequenceLength)
-  }
+  const offsets = offsetsOf(nodes.map(node => node.sequenceLength))
   const atStart = new Map<number, number>()
   const atEnd = new Map<number, number>()
   nodes.forEach((node, i) => {
@@ -92,32 +90,32 @@ function whyRunsUnreadable(
               whyRefused(threshold, referenceRevisits, repeats))
 }
 
-interface Stretch {
+interface RefSpan {
   step: number
   from: number
   to: number
   reversed: boolean
 }
 
-function namesBetween(names: string[], stretches: Stretch[]) {
+function namesBetween(names: string[], spans: RefSpan[]) {
   return function* (from: number, to: number) {
     let lo = 0
-    let hi = stretches.length
+    let hi = spans.length
     while (lo < hi) {
       const mid = (lo + hi) >> 1
-      const { step, from: first, to: last } = stretches[mid]!
+      const { step, from: first, to: last } = spans[mid]!
       if (step + last - first > from) {
         hi = mid
       } else {
         lo = mid + 1
       }
     }
-    for (let k = lo; k < stretches.length && stretches[k]!.step < to; k++) {
-      const stretch = stretches[k]!
-      const end = Math.min(to, stretch.step + stretch.to - stretch.from)
-      for (let s = Math.max(from, stretch.step); s < end; s++) {
-        const i = s - stretch.step
-        yield names[stretch.reversed ? stretch.to - 1 - i : stretch.from + i]!
+    for (let k = lo; k < spans.length && spans[k]!.step < to; k++) {
+      const span = spans[k]!
+      const end = Math.min(to, span.step + span.to - span.from)
+      for (let s = Math.max(from, span.step); s < end; s++) {
+        const i = s - span.step
+        yield names[span.reversed ? span.to - 1 - i : span.from + i]!
       }
     }
   }
@@ -132,7 +130,7 @@ function runsWindow<T extends WalkFields>(
   const named = new Set(names)
   const walks = tracks.map((track, t) => {
     const anchors: Anchor[] = []
-    const held: Stretch[] = []
+    const spans: RefSpan[] = []
     const first = offsets[t]!
     const last = offsets[t + 1]!
     let step = 0
@@ -149,12 +147,12 @@ function runsWindow<T extends WalkFields>(
       const { from, to } = span(stretches.starts[k]!, stretches.bp[k]!)!
       const reversed = stretches.against[k] !== 0
       anchors.push({ from, to, reversed, at: step, bp })
-      held.push({ step, from, to, reversed })
+      spans.push({ step, from, to, reversed })
       step += to - from
       bp += refOffsets[to]! - refOffsets[from]!
     }
     own(first === last ? 0 : tailBp[t]!)
-    const walk: CoreWalk = {
+    return {
       index: t + 1,
       row: t,
       name: track.name ?? `track ${t + 1}`,
@@ -162,12 +160,11 @@ function runsWindow<T extends WalkFields>(
       anchors,
       steps: step,
       bp,
-      hold: namesBetween(names, held),
+      hold: namesBetween(names, spans),
       lengthOnly: () => [],
-    }
-    return walk
+    } satisfies CoreWalk
   })
-  const window: FoldWindow<T> = {
+  return {
     tracks: [reference.track, ...tracks],
     reference: 0,
     refNames: names,
@@ -175,8 +172,7 @@ function runsWindow<T extends WalkFields>(
     refBase: reference.starts[0] ?? 0,
     walks,
     taken: name => named.has(name),
-  }
-  return window
+  } satisfies FoldWindow<T>
 }
 
 export function foldRuns<T extends WalkFields>(
@@ -194,14 +190,13 @@ export function foldRuns<T extends WalkFields>(
   const reason = whyRunsUnreadable(input, index, threshold, referenceRevisits)
   const result: FoldResult<ReferenceNode, T> =
     reason === undefined
-      ? foldWindow(
-          runsWindow(input, index),
+      ? foldWindow(runsWindow(input, index), {
           threshold,
           cluster,
-          inversions === 'box',
-          input.ends,
+          boxed: inversions === 'box',
+          ends: input.ends,
           openSites,
-        )
+        })
       : unfolded(
           input.reference.nodes,
           [input.reference.track, ...input.tracks],

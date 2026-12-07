@@ -68,13 +68,12 @@ export function boxVisits(
   return boxes.map(({ steps, bp }) => {
     const first = steps[0]!
     const flipped = readsBackward(steps, walk.backward)
-    const node = nodes.branchNode(
+    const node = nodes.lengthOnlyNode(
       steps.length === 1
         ? first.name
         : nodes.joinedName(flipped ? [...steps].reverse() : steps),
       bp,
       at,
-      true,
     )
     if (at !== undefined) {
       nodes.replaces(node, frame.refPos(at.left), frame.refPos(at.right))

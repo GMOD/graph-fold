@@ -79,7 +79,7 @@ export function reportOpen(
       : undefined
   if (node !== undefined && open.emitted) {
     nodes.replaces(node, Math.min(at, open.beyond), Math.max(at, open.beyond))
-    nodes.folded.get(node)!.site = siteOf(drawnSite)
+    nodes.placeSite(node, siteOf(drawnSite))
   }
   const span = open.outsideLeft
     ? { refStart: refPos(0), refEnd: at }
@@ -118,7 +118,7 @@ export function openVisit(
   to: number,
   bp: number,
 ) {
-  const visit = ownVisit(node, nodes.folded.get(node)!.sequenceLength, reversed)
+  const visit = ownVisit(node, nodes.lengthOf(node), reversed)
   absorb(visit, from, to, bp)
   visit.clipped = Math.max(0, open.own - bp)
   visits.push(visit)
@@ -274,7 +274,7 @@ export function reportRunDetours(
   byPair: Map<number, Visit>,
 ) {
   const { refPos, refBp, siteOf } = fold.frame
-  const { segmentOf, segmentNamed } = fold.backbone
+  const { segmentNameAt } = fold.backbone
   run.drawn.forEach((detour, k) => {
     const own = (boxedAt.get(detour.pair) ?? []).map(({ visit }) => visit)
     const deletedBp = refBp(detour.left, detour.right)
@@ -303,8 +303,8 @@ export function reportRunDetours(
           refStart: refPos(detour.left),
           refEnd: refPos(detour.right),
           site: siteOf(detour),
-          ...segmentNamed('from', segmentOf[detour.left - 1]),
-          ...segmentNamed('to', segmentOf[detour.right]),
+          from: segmentNameAt(detour.left - 1),
+          to: segmentNameAt(detour.right),
         },
       )
     }

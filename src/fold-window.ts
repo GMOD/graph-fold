@@ -46,6 +46,14 @@ export interface FoldWindow<T extends WalkFields> {
   taken: (name: string) => boolean
 }
 
+export interface FoldWindowOptions {
+  threshold: number
+  cluster: boolean
+  boxed: boolean
+  ends: WalkEnds | undefined
+  openSites: readonly SiteRef[] | 'all' | undefined
+}
+
 export interface Fold {
   frame: ReferenceFrame
   threshold: number
@@ -67,11 +75,7 @@ export function foldWindow<T extends WalkFields>(
     walks: input,
     taken,
   }: FoldWindow<T>,
-  threshold: number,
-  cluster: boolean,
-  boxed: boolean,
-  ends: WalkEnds | undefined,
-  openSites: readonly SiteRef[] | 'all' = [],
+  { threshold, cluster, boxed, ends, openSites = [] }: FoldWindowOptions,
 ) {
   const haplotypesIn = haplotypeCounter(tracks)
   const frame = referenceFrame(refNames, refLengths, refBase)
@@ -98,15 +102,17 @@ export function foldWindow<T extends WalkFields>(
   }
   const foldedWalks = drawn.map(walk => foldWalk(fold, walk))
   const { referenceTrack, haplotypeTracks, trackOfWalk } = foldedTracks(
-    tracks,
-    reference,
-    backbone.segments.map(segment => segment.name),
     foldedWalks,
-    fold.branches.marked,
-    haplotypesIn,
+    {
+      tracks,
+      reference,
+      referenceSequence: backbone.segments.map(segment => segment.name),
+      marked: fold.branches.marked,
+      haplotypesIn,
+    },
   )
   const refLength = frame.offsets.at(-1)!
-  const refWalk: FoldedWalk = {
+  const refWalk = {
     name: referenceTrack.name,
     freq: referenceTrack.freq,
     track: 0,
@@ -118,17 +124,17 @@ export function foldWindow<T extends WalkFields>(
     outerBp: 0,
     lengthOnlyBp: 0,
     steps: [],
-  }
+  } satisfies FoldedWalk
   const walkOfInput = new Map(
-    foldedWalks.map(({ walk, sequence: _, ...amounts }) => {
-      const folded: FoldedWalk = {
+    foldedWalks.map(({ walk, sequence: _, ...amounts }) => [
+      walk.index,
+      {
         name: walk.name,
         freq: walk.freq,
         track: trackOfWalk.get(walk.index) ?? 0,
         ...amounts,
-      }
-      return [walk.index, folded]
-    }),
+      } satisfies FoldedWalk,
+    ]),
   )
   const branches = listBranches(fold.branches, fold.nodes, {
     haplotypesIn,

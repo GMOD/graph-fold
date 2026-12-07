@@ -1,10 +1,11 @@
+import { unusedNamer } from './backbone.ts'
 import { siteKeyOf } from './sites.ts'
 
 import type { Backbone } from './backbone.ts'
 import type { Allele } from './cluster.ts'
 import type { LengthOnlyStep } from './length-only.ts'
 import type { ReferenceFrame } from './reference.ts'
-import type { FoldedNode } from './types.ts'
+import type { ClusterInfo, FoldedNode, SiteRef } from './types.ts'
 
 export function nodeRegistry(
   { refNames, refPos, siteOf }: ReferenceFrame,
@@ -37,13 +38,12 @@ export function nodeRegistry(
 
   const placedAt = new Map<string, string>()
   const unplaced = new Set<string>()
-  const branchNode = (
-    given: string,
+  const placeNode = (
+    name: string,
     length: number,
-    at?: Allele,
-    lengthOnly = false,
+    at: Allele | undefined,
+    lengthOnly: boolean,
   ) => {
-    const name = lengthOnly ? given : unusedName(given)
     const place = at === undefined ? '' : siteKeyOf(siteOf(at))
     if ((placedAt.get(name) ?? place) !== place) {
       unplaced.add(name)
@@ -68,17 +68,19 @@ export function nodeRegistry(
     }
     return name
   }
+  const branchNode = (name: string, length: number, at?: Allele) =>
+    placeNode(unusedName(name), length, at, false)
 
   const joinedNames = new Map<string, string>()
   const joinedTaken = new Set<string>()
-  const fresh = (name: string): string =>
-    taken(name) || backbone.has(name) || joinedTaken.has(name)
-      ? fresh(`${name}'`)
-      : name
+  const unusedJoinedName = unusedNamer(
+    name => taken(name) || backbone.has(name) || joinedTaken.has(name),
+  )
   const joinedName = (steps: LengthOnlyStep[]) => {
     const key = steps.map(step => step.name).join('\0')
     const name =
-      joinedNames.get(key) ?? fresh(`${steps[0]!.name}~${steps.at(-1)!.name}`)
+      joinedNames.get(key) ??
+      unusedJoinedName(`${steps[0]!.name}~${steps.at(-1)!.name}`)
     joinedNames.set(key, name)
     joinedTaken.add(name)
     return name
@@ -100,14 +102,33 @@ export function nodeRegistry(
   }
 
   return {
-    folded,
-    members,
     replaces,
     branchNode,
+    lengthOnlyNode: (name: string, length: number, at?: Allele) =>
+      placeNode(name, length, at, true),
     joinedName,
     invertedCopy,
     insideInversion: (name: string, length: number, at: Allele) =>
       branchNode(`inv:${name}`, length, at),
+    lengthOf: (name: string) => folded.get(name)!.sequenceLength,
+    hold: (name: string, held: Iterable<string>) => {
+      const holding = members.get(name)!
+      for (const member of held) {
+        holding.add(member)
+      }
+    },
+    placeSite: (name: string, site: SiteRef) => {
+      const node = folded.get(name)
+      if (node !== undefined) {
+        node.site = site
+      }
+    },
+    setCluster: (name: string, cluster: ClusterInfo) => {
+      const node = folded.get(name)
+      if (node !== undefined) {
+        node.cluster = cluster
+      }
+    },
     nodeList: () =>
       [...folded.values()].map(node => {
         const replaced = replacedBy.get(node.name)

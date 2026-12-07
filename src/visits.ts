@@ -64,10 +64,7 @@ export function walkScope({ frame, backbone, nodes }: Fold, walk: DrawnWalk) {
   const visits: Visit[] = []
   const totals = { outerBp: 0, lengthOnlyBp: 0 }
   const absorb = (visit: Visit, from: number, to: number, bp: number) => {
-    const held = nodes.members.get(visit.node)!
-    for (const name of walk.hold(from, to)) {
-      held.add(name)
-    }
+    nodes.hold(visit.node, walk.hold(from, to))
     if (visit.original === undefined) {
       visit.extra += bp
     } else {

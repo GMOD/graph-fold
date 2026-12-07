@@ -2,7 +2,7 @@ import { endStep } from './chain.ts'
 import { whyEndsUnreadable } from './ends.ts'
 import { foldWindow } from './fold-window.ts'
 import { stepsBetween } from './length-only.ts'
-import { nodeName } from './steps.ts'
+import { isReversedStep, nodeName } from './steps.ts'
 import { trackName } from './tracks.ts'
 import { unfolded, whyRefused } from './unfolded.ts'
 
@@ -37,7 +37,7 @@ function stepsWindow<T extends InputTrack>(
     const node = known.get(refNames[ref]!)
     if (node !== undefined) {
       node.ref = ref
-      node.reversed = step.charCodeAt(0) === 45
+      node.reversed = isReversedStep(step)
     }
   })
   const missing: string[] = []
@@ -57,7 +57,7 @@ function stepsWindow<T extends InputTrack>(
       } else {
         if (node.ref >= 0 && index !== reference) {
           const ref = node.ref
-          const reversed = (step.charCodeAt(0) === 45) !== node.reversed
+          const reversed = isReversedStep(step) !== node.reversed
           const last = anchors.at(-1)
           const continues =
             last?.reversed === reversed &&
@@ -74,14 +74,14 @@ function stepsWindow<T extends InputTrack>(
           lengthOnly.push({
             at,
             name,
-            reversed: step.charCodeAt(0) === 45,
+            reversed: isReversedStep(step),
             length: node.length,
           })
         }
         bp += node.length
       }
     })
-    const walk: CoreWalk = {
+    const walk = {
       index,
       row: index,
       name: trackName(track, index),
@@ -91,10 +91,10 @@ function stepsWindow<T extends InputTrack>(
       bp,
       hold: (from, to) => track.sequence.slice(from, to).map(nodeName),
       lengthOnly: (from, to) => stepsBetween(lengthOnly, from, to),
-    }
+    } satisfies CoreWalk
     return index === reference ? [] : [walk]
   })
-  const window: FoldWindow<T> = {
+  const window = {
     tracks,
     reference,
     refNames,
@@ -102,7 +102,7 @@ function stepsWindow<T extends InputTrack>(
     refBase: tracks[reference]?.indexOfFirstBase ?? 0,
     walks,
     taken: name => known.has(name),
-  }
+  } satisfies FoldWindow<T>
   return { window, missing: missing[0] }
 }
 
@@ -134,13 +134,12 @@ export function foldGraph<N extends InputNode, T extends InputTrack>(
           window.refNames.length - new Set(window.refNames).size,
         ))
   return reason === undefined
-    ? foldWindow(
-        window,
+    ? foldWindow(window, {
         threshold,
         cluster,
-        inversions === 'box',
+        boxed: inversions === 'box',
         ends,
         openSites,
-      )
+      })
     : unfolded(nodes, tracks, threshold, reason)
 }
