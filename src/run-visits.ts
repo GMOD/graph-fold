@@ -1,5 +1,4 @@
 import { endStep, firstRef, lastRef } from './chain.ts'
-import { firstLoaded } from './length-only.ts'
 import { bpOf } from './steps.ts'
 import {
   boxVisits,
@@ -7,6 +6,7 @@ import {
   endPlace,
   inWalkOrder,
   joinPlace,
+  loadedAt,
   stretch,
 } from './stretches.ts'
 import { ownVisit } from './visits.ts'
@@ -94,6 +94,7 @@ function enterRun(fold: Fold, scope: WalkScope, run: DrawnRun, r: number) {
       before.reversed,
       firstRef(first),
       run.reversed,
+      walk.backward,
     )
     stretch(
       fold,
@@ -165,17 +166,15 @@ function runElements(
       elements.push(
         ...inRefOrder(
           run,
-          inWalkOrder([
-            ...boxes,
-            ...(allele === undefined
-              ? []
-              : [
-                  {
-                    at: firstLoaded(detour.held.from, hollow),
-                    visit: allele,
-                  },
-                ]),
-          ]),
+          inWalkOrder(
+            [
+              ...boxes,
+              ...(allele === undefined
+                ? []
+                : [loadedAt(detour.held.from, detour.held.to, hollow, allele)]),
+            ],
+            walk.backward,
+          ),
         ),
       )
     }

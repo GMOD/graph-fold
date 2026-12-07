@@ -1,7 +1,7 @@
-import { firstLoaded, hollowBoxes } from './length-only.ts'
+import { hollowBoxes } from './length-only.ts'
 import { foldRun } from './run-visits.ts'
 import { bpOf, stepText } from './steps.ts'
-import { boxVisits, inWalkOrder } from './stretches.ts'
+import { boxVisits, inWalkOrder, loadedAt } from './stretches.ts'
 import { foldedSteps, ownVisit, walkScope } from './visits.ts'
 import { reportRepeats, reportUnwalked } from './walk-branches.ts'
 
@@ -33,12 +33,15 @@ function offReference(fold: Fold, scope: WalkScope) {
     absorbAround(holder, 0, walk.steps, skipped, loadedBp)
   }
   visits.push(
-    ...inWalkOrder([
-      ...boxes,
-      ...(loaded === undefined
-        ? []
-        : [{ at: firstLoaded(0, hollow), visit: loaded }]),
-    ]),
+    ...inWalkOrder(
+      [
+        ...boxes,
+        ...(loaded === undefined
+          ? []
+          : [loadedAt(0, walk.steps, hollow, loaded)]),
+      ],
+      walk.backward,
+    ),
   )
 }
 

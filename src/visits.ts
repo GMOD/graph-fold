@@ -41,7 +41,10 @@ function around(from: number, to: number, skipped: number[]) {
   }))
 }
 
-function mostlyReversedOf(runs: ChainedRun[], refBp: ReferenceFrame['refBp']) {
+function mostlyReversedOf(
+  { runs, backward }: DrawnWalk,
+  refBp: ReferenceFrame['refBp'],
+) {
   const strandBp = [0, 0]
   for (const run of runs) {
     strandBp[Number(run.reversed)]! += run.anchors.reduce(
@@ -50,7 +53,11 @@ function mostlyReversedOf(runs: ChainedRun[], refBp: ReferenceFrame['refBp']) {
     )
   }
   const flanksAgree = runs[0]?.reversed === runs.at(-1)?.reversed
-  return flanksAgree ? runs[0]?.reversed === true : strandBp[1]! > strandBp[0]!
+  return flanksAgree
+    ? runs[0]?.reversed === true
+    : strandBp[1] === strandBp[0]
+      ? backward
+      : strandBp[1]! > strandBp[0]!
 }
 
 export function walkScope({ frame, backbone, nodes }: Fold, walk: DrawnWalk) {
@@ -78,7 +85,7 @@ export function walkScope({ frame, backbone, nodes }: Fold, walk: DrawnWalk) {
       absorb(visit, range.from, range.to, k === 0 ? bp : 0)
     })
   }
-  const mostlyReversed = mostlyReversedOf(walk.runs, frame.refBp)
+  const mostlyReversed = mostlyReversedOf(walk, frame.refBp)
   const against = (run: ChainedRun) => run.reversed !== mostlyReversed
   const passes: Passes[] = backbone.segments.map(() => ({
     total: 0,

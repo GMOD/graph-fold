@@ -1364,6 +1364,144 @@ describe('a pggb graph', () => {
   })
 })
 
+describe('a walk and its twin stored back to front', () => {
+  const twinOf = (sequence: string[]) =>
+    [...sequence]
+      .reverse()
+      .map(step => (step.startsWith('-') ? step.slice(1) : `-${step}`))
+
+  const foldTwins = (
+    lengths: Record<string, number>,
+    walk: string,
+    threshold: number,
+  ) => {
+    const reference = Object.keys(lengths)
+      .filter(name => name.startsWith('r'))
+      .join(' ')
+    const twin = twinOf(walk.split(' ')).join(' ')
+    const result = fold(lengths, [reference, walk, twin], { threshold })
+    const [, forward, backward] = sequences(result)
+    expect(twinOf(backward!.split(' ')).join(' ')).toBe(forward)
+    return result
+  }
+
+  test('keep the same copy of a repeat shorter than the threshold, where the twin kept the other copy and drew the walk as an overhang', () => {
+    const result = foldTwins({ r0: 10, r1: 1000, x: 100 }, 'r0 x r0 r1', 50)
+    expect(sequences(result).slice(1)).toEqual([
+      'r0 ins:r0:110 r1',
+      '-r1 -ins:r0:110 -r0',
+    ])
+    expect(result.branches).toMatchObject([
+      { kind: 'insertion', refStart: 10, insertedBp: 110, tracks: [1, 2] },
+    ])
+  })
+
+  test('drop the same one of two runs of one length that both read between two others', () => {
+    const result = foldTwins(
+      { r0: 1000, r1: 10, r2: 10, r3: 1000 },
+      'r0 -r1 r1 r0',
+      50,
+    )
+    expect(sequences(result).slice(1)).toEqual(['r0 r1 r0', '-r0 -r1 -r0'])
+    expect(result.branches.map(branch => branch.tracks)).toEqual([
+      [1, 2],
+      [1, 2],
+    ])
+  })
+
+  test('invert the same run where the two runs walk as many reference bp each way', () => {
+    const result = foldTwins({ r0: 25, r1: 25 }, 'r0 -r1', 50)
+    expect(sequences(result).slice(1)).toEqual(['r0 -r1', 'r1 -r0'])
+    expect(result.branches).toMatchObject([
+      { kind: 'inversion', refStart: 25, refEnd: 50, tracks: [1, 2] },
+    ])
+  })
+
+  test('step the node between two runs that turn on one reference node opposite ways', () => {
+    const result = foldTwins(
+      { r0: 10, r1: 10, r2: 1000, x: 100 },
+      'r0 r1 x -r1',
+      50,
+    )
+    expect(sequences(result).slice(1)).toEqual([
+      'r0~r1 join:r1:-r1:100 -r0~r1',
+      'r0~r1 -join:r1:-r1:100 -r0~r1',
+    ])
+    expect(result.branches).toMatchObject([
+      { form: 'junction', nodes: ['join:r1:-r1:100'], tracks: [1, 2] },
+    ])
+  })
+
+  test.each([false, true])(
+    'fold to one route and one set of branches on 3,000 seeded random graphs, some nodes length only: %s',
+    lengthOnly => {
+      const apart: [number, number][] = []
+      for (let seed = 1; seed <= 3000; seed++) {
+        const graph = randomGraph(seed, true)
+        const nodes = graph.nodes.map((node, i) =>
+          lengthOnly && node.name.startsWith('x') && (i + seed) % 2 === 0
+            ? { ...node, lengthOnly: true }
+            : node,
+        )
+        const { tracks, options } = graph
+        const reference = options.reference ?? 0
+        const onReference = new Set(
+          tracks[reference]?.sequence.map(step => step.replace(/^-/, '')),
+        )
+        const unsignedOff = (sequence: string[]) =>
+          sequence
+            .map(step =>
+              onReference.has(step.replace(/^-/, ''))
+                ? step
+                : step.replace(/^-/, ''),
+            )
+            .join(' ')
+        const twins = tracks.map((track, i) =>
+          i === reference
+            ? track
+            : { ...track, sequence: twinOf(track.sequence) },
+        )
+        const given = foldGraph(nodes, tracks, options)
+        const twinned = foldGraph(nodes, twins, options)
+        const route = (
+          result: typeof given,
+          walk: number,
+          flipped: boolean,
+        ) => {
+          const track = result.walks[walk]?.track ?? -1
+          const sequence = result.tracks[track]?.sequence ?? []
+          return {
+            sequence: flipped ? twinOf(sequence) : sequence,
+            branches: result.branches
+              .filter(branch => branch.tracks.includes(track))
+              .map(branch => JSON.stringify(branch))
+              .sort(),
+          }
+        }
+        if (given.folded && twinned.folded) {
+          tracks.forEach(({ sequence }, walk) => {
+            const own = unsignedOff(sequence) === unsignedOff(twinOf(sequence))
+            const placed = sequence.some(step =>
+              onReference.has(step.replace(/^-/, '')),
+            )
+            if (
+              walk !== reference &&
+              placed &&
+              !own &&
+              JSON.stringify(route(given, walk, false)) !==
+                JSON.stringify(route(twinned, walk, true))
+            ) {
+              apart.push([seed, walk])
+            }
+          })
+        }
+      }
+      expect(apart).toEqual([])
+    },
+    60_000,
+  )
+})
+
 describe('a haplotype that walks reference twice', () => {
   test('a large repeat is kept as a branch of kind other', () => {
     const result = fold({ a: 100, b: 300, c: 100 }, ['a b c', 'a b b c'], {

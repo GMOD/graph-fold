@@ -40,6 +40,13 @@ export function firstLoaded(from: number, hollow: LengthOnlyStep[]) {
   return hollow.reduce((at, step) => (step.at === at ? at + 1 : at), from)
 }
 
+export function lastLoaded(to: number, hollow: LengthOnlyStep[]) {
+  return hollow.reduceRight(
+    (at, step) => (step.at === at ? at - 1 : at),
+    to - 1,
+  )
+}
+
 export function stepsBetween(
   steps: LengthOnlyStep[],
   from: number,
@@ -62,11 +69,16 @@ export function stepsBetween(
   return steps.slice(low, end)
 }
 
-export function readsBackward(steps: LengthOnlyStep[]) {
+export function readsBackward(steps: LengthOnlyStep[], backward: boolean) {
   const reversed = steps.filter(step => step.reversed).length
-  const along = steps.map(step => stepText(step.name, step.reversed))
-  const against = steps.map(step => stepText(step.name, !step.reversed))
+  const along = steps.map(step => stepText(step.name, step.reversed)).join('\0')
+  const against = steps
+    .map(step => stepText(step.name, !step.reversed))
+    .reverse()
+    .join('\0')
   return 2 * reversed === steps.length
-    ? against.reverse().join('\0') < along.join('\0')
+    ? against === along
+      ? backward
+      : against < along
     : 2 * reversed > steps.length
 }

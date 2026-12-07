@@ -32,7 +32,8 @@
   there, or the departure's. A repeat of reference shorter than the threshold
   folds the same way. A run beside a `beyond` end is kept: the walk goes on
   along the reference past the read, which cannot tell how far. A walk's only
-  run is kept
+  run is kept. Of two runs equally short, the one the walk reaches first, read
+  as below, goes first
 - A first or last run whose outer end was not read is never dropped, so an
   inversion whose flanks are shorter than the threshold survives. Where fewer
   than the threshold bp of such a run were read, the inversion beside it is
@@ -55,8 +56,10 @@
   takes fewer reversed. Where each takes one reversed, the name starts at the
   node earlier on the reference. `r1 x -r3` and `r3 -x -r1` both step
   `join:r1:-r3:<bp>`, the second reversed, and its branch is where the walk that
-  steps it forward leaves the reference, the end of `r1`. Under the threshold,
-  it folds into the reference beside it
+  steps it forward leaves the reference, the end of `r1`. Where the walk turns
+  back on one node, `r0 r1 x -r1`, the node is `join:r1:-r1:<bp>`, stepped
+  forward by the walk read forward and reversed by its twin. Under the
+  threshold, it folds into the reference beside it
 - A walk with no step on the reference in the window is one node of its own bp,
   `off:<walk>:<bp>`, `<walk>` being its index among the tracks. No other walk
   shares it, even one of the same bp or the same nodes: with no reference step,
@@ -70,6 +73,20 @@
   `lead:…` or `off:…`, a copy or a join of length-only nodes, takes a `'` more
   where an input node or a merged node has it already, until none does, so it
   never merges with another node
+- A walk folds the same however it is stored: its twin stored back to front,
+  steps in reverse order with every `-` flipped, folds to the walk's track
+  reversed and flipped, with the same branches. The fold reads a walk as stored
+  back to front where its first and last runs are both reversed, or, where they
+  run opposite ways, where it walks more reference bp reversed than forward, and
+  then folds it as its twin. Where it walks as many bp each way, it reads the
+  walk whichever way puts its reference steps, with their places in the walk,
+  first in order. The rules above apply to the walk read that way, so a tie they
+  meet, two runs equally short, two runs that walk as many bp each way or a walk
+  that turns back on one node, falls the same way for the walk and its twin. Of
+  `r0 x r0 r1`, with `r0` under the threshold, both keep the first `r0` and draw
+  `x r0` as an insertion. A walk whose twin has the same reference steps at the
+  same places, `r0 x -r0` and `r0 -x -r0`, cannot be told from it, and folds
+  alike stored either way
 - Walks that fold to the same steps become one track whose `freq` is their sum
   and whose `haplotypes` counts their distinct haplotypes
 - Each branch's `form` names which of these it is: a `detour`, an `inversion`, a
@@ -97,15 +114,17 @@ that same node:
   as one `other` branch would for the stretch loaded
 - A stretch at or over the threshold comes back as itself, its name and its
   length, with `lengthOnly: true`, never merged into another walk's allele or
-  into a cluster. It sits beside the loaded allele there, in walk order. Walks
-  that step the same node between the same two reference steps share it and its
-  branch
+  into a cluster. It sits beside the loaded allele there, in the order of the
+  walk read forward, as [above](#the-rule). Walks that step the same node
+  between the same two reference steps share it and its branch
 - Short stretches between the same two reference steps, with no stretch at or
   over the threshold between them, join into one length-only node,
   `<first>~<last>`, where together they reach the threshold. Its `members` are
   the stretches it joins. `<first>` and `<last>` follow whichever of the two
-  ways the stretches can be stored takes fewer of them reversed, so a walk and
-  its twin stored back to front name it alike, one of them stepping it reversed
+  ways the stretches can be stored takes fewer of them reversed, or, where both
+  take as many, puts its names first in order, or, where the two read alike, the
+  way the walk is read, so a walk and its twin stored back to front name it
+  alike, one of them stepping it reversed
 - Short stretches that together stay under the threshold fold away, as loaded
   sequence of their length would. A window of a repeat array can hold thousands
   of them, and kept, each would be a box of its own. The fold states their bp as
@@ -184,8 +203,10 @@ With `inversions: 'box'` the carriers step through a copy of the block instead,
 - A copy is named `inv:` and the node's name. Where an input node has that name
   already, the copy takes a `'` more until none does
 - Which steps are the inverted pass is decided walk by walk: a run against the
-  direction of the walk's first and last runs. A walk stored back to front with
-  no inversion gets no copy, and one with an inversion steps `-inv:B`
+  direction of the walk's first and last runs, or, where those run opposite
+  ways, against the direction of most of its reference bp, and where it walks as
+  many each way, against the way it is read. A walk stored back to front with no
+  inversion gets no copy, and one with an inversion steps `-inv:B`
 - A block that another kept branch cuts is one copy per piece, in the order the
   carrier walks them. An insertion inside the block becomes a node of its own,
   `inv:ins:…`, with no `invertedOf`, listed in the insertion's `nodes` beside

@@ -1,4 +1,11 @@
-import { chain, endStep, firstRef, lastRef, runBounds, runBp } from './chain.ts'
+import {
+  chainWalk,
+  endStep,
+  firstRef,
+  lastRef,
+  runBounds,
+  runBp,
+} from './chain.ts'
 import { endKind } from './ends.ts'
 import { hollowBoxes } from './length-only.ts'
 import { bpOf } from './steps.ts'
@@ -127,7 +134,12 @@ export function prepareWalks(
       wholeEnd(ends?.before, walk.row),
       wholeEnd(ends?.after, walk.row),
     ] as const
-    const chained = chain(walk.anchors, offsets, threshold, whole)
+    const { runs: chained, backward } = chainWalk(
+      walk,
+      offsets,
+      threshold,
+      whole,
+    )
     const shortAtEdge = [
       !whole[0] &&
         chained[0] !== undefined &&
@@ -153,6 +165,7 @@ export function prepareWalks(
     ]
     return {
       ...walk,
+      backward,
       runs,
       shortAtEdge,
       told: kinds.map(kind => kind === undefined || kind === 'nowhere'),

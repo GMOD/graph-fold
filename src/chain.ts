@@ -131,7 +131,7 @@ function withoutShortRun(
   return shortest >= 0 ? runs.filter((_, r) => r !== shortest) : undefined
 }
 
-export function chain(
+function chain(
   anchors: Anchor[],
   offsets: number[],
   threshold: number,
@@ -150,4 +150,95 @@ export function chain(
     }
   }
   return runs
+}
+
+export interface StoredWalk {
+  anchors: Anchor[]
+  steps: number
+  bp: number
+}
+
+function twinAnchors(
+  { steps, bp }: StoredWalk,
+  anchors: Anchor[],
+  offsets: number[],
+) {
+  return [...anchors].reverse().map(anchor => {
+    const { from, to, reversed, at } = anchor
+    const twin: Anchor = {
+      from,
+      to,
+      reversed: !reversed,
+      at: steps - at - (to - from),
+      bp: bp - anchor.bp - (offsets[to]! - offsets[from]!),
+    }
+    return twin
+  })
+}
+
+function strandBp(anchors: Anchor[], offsets: number[]) {
+  let forward = 0
+  let reversed = 0
+  for (const anchor of anchors) {
+    const bp = offsets[anchor.to]! - offsets[anchor.from]!
+    if (anchor.reversed) {
+      reversed += bp
+    } else {
+      forward += bp
+    }
+  }
+  return { forward, reversed }
+}
+
+function sortsBefore(anchors: Anchor[], others: Anchor[]) {
+  const key = (list: Anchor[]) =>
+    list.flatMap(({ from, to, reversed, at, bp }) => [
+      from,
+      to,
+      Number(reversed),
+      at,
+      bp,
+    ])
+  const own = key(anchors)
+  const other = key(others)
+  const k = own.findIndex((value, n) => value !== other[n])
+  return k >= 0 && own[k]! < other[k]!
+}
+
+export function storedBackward(walk: StoredWalk, offsets: number[]) {
+  const { anchors } = walk
+  const first = anchors[0]
+  const strands =
+    first?.reversed === anchors.at(-1)?.reversed
+      ? undefined
+      : strandBp(anchors, offsets)
+  return strands === undefined
+    ? first?.reversed === true
+    : strands.forward !== strands.reversed
+      ? strands.reversed > strands.forward
+      : sortsBefore(twinAnchors(walk, anchors, offsets), anchors)
+}
+
+export function chainWalk(
+  walk: StoredWalk,
+  offsets: number[],
+  threshold: number,
+  read: readonly [boolean, boolean],
+) {
+  const backward = storedBackward(walk, offsets)
+  const runs = backward
+    ? chain(twinAnchors(walk, walk.anchors, offsets), offsets, threshold, [
+        read[1],
+        read[0],
+      ])
+        .reverse()
+        .map(run => {
+          const forward: Run = {
+            reversed: !run.reversed,
+            anchors: twinAnchors(walk, run.anchors, offsets),
+          }
+          return forward
+        })
+    : chain(walk.anchors, offsets, threshold, read)
+  return { runs, backward }
 }

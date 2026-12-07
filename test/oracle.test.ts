@@ -2,6 +2,7 @@ import { describe, expect, test } from 'vitest'
 
 import { foldGraph } from '../src/index.ts'
 import { firstDifference } from './compare.ts'
+import { chain as oracleChain } from './oracle/chain.ts'
 import { foldGraph as oracleFold } from './oracle/fold.ts'
 import { randomEnds, randomGraph } from './random.ts'
 import { readWindow, windowFiles } from './windows.ts'
@@ -27,6 +28,7 @@ interface Graph {
 }
 
 interface Allowance {
+  input?: (graph: Graph, endsRead: boolean) => Graph | undefined
   oracleInput?: (graph: Graph) => Graph
   results?: (found: Shape, expected: Shape) => [Shape, Shape]
 }
@@ -55,7 +57,7 @@ interface Shape {
     tracks?: number[]
     haplotypes?: number
   }[]
-  walks: { outerBp?: number; lengthOnlyBp?: number }[]
+  walks: { outerBp?: number; lengthOnlyBp?: number; track?: number }[]
   nodes?: {
     name: string
     kind?: string
@@ -69,6 +71,8 @@ interface Shape {
 const nameOf = (step: string) => step.replace(/^-/, '')
 
 const allowances: Record<string, Allowance> = {
+  'a walk stored back to front folds as its twin stored forward, where the oracle chained or turned the two apart, so each such walk is given to both folds as its twin; a graph where one has as many reference bp each way, so that which way it is stored is told by a tie-break, is not compared':
+    { input: asForwardTwins },
   'a branch has no description or length, as the fold writes no sentence and its sizes are insertedBp, deletedBp, refStart and refEnd':
     {
       results: (found, expected) => [
@@ -331,13 +335,143 @@ function sharedByTwins(shape: Shape) {
   )
 }
 
+const twinOf = (sequence: string[]) =>
+  [...sequence]
+    .reverse()
+    .map(step => (step.startsWith('-') ? step.slice(1) : `-${step}`))
+
+function oracleAnchors(
+  sequence: string[],
+  reference: Map<string, { ref: number; reversed: boolean }>,
+) {
+  return sequence.flatMap((step, at) => {
+    const placed = reference.get(nameOf(step))
+    return placed === undefined
+      ? []
+      : [
+          {
+            ref: placed.ref,
+            reversed: step.startsWith('-') !== placed.reversed,
+            step: at,
+          },
+        ]
+  })
+}
+
+function asForwardTwins({ nodes, tracks, options }: Graph, endsRead: boolean) {
+  const referenceIndex = options.reference ?? 0
+  const refSteps = tracks[referenceIndex]?.sequence ?? []
+  const reference = new Map(
+    refSteps.map((step, ref) => [
+      nameOf(step),
+      { ref, reversed: step.startsWith('-') },
+    ]),
+  )
+  const lengths = new Map(
+    nodes.map(n => [n.name, n.sequenceLength ?? n.seq?.length ?? 0]),
+  )
+  const offsets = [0]
+  for (const step of refSteps) {
+    offsets.push(offsets.at(-1)! + (lengths.get(nameOf(step)) ?? 0))
+  }
+  const threshold = options.threshold ?? 50
+  const refBp = (ref: number) => offsets[ref + 1]! - offsets[ref]!
+  const strandBp = (anchors: { ref: number; reversed: boolean }[]) => {
+    const bp = [0, 0]
+    for (const { ref, reversed } of anchors) {
+      bp[Number(reversed)]! += refBp(ref)
+    }
+    return bp
+  }
+  const runsOf = (sequence: string[]) =>
+    oracleChain(
+      oracleAnchors(sequence, reference),
+      offsets,
+      threshold,
+      endsRead,
+    )
+  const keptSteps = (sequence: string[]) =>
+    runsOf(sequence).flatMap(run => run.anchors.map(anchor => anchor.step))
+  const chainedApart = (sequence: string[]) => {
+    const last = sequence.length - 1
+    const mirrored = keptSteps(twinOf(sequence))
+      .map(step => last - step)
+      .reverse()
+    return keptSteps(sequence).join() !== mirrored.join()
+  }
+  const turnsOnATie = (sequence: string[]) => {
+    const runs = runsOf(sequence)
+    const [forward, reversed] = strandBp(
+      runs.flatMap(run =>
+        run.anchors.map(({ ref }) => ({ ref, reversed: run.reversed })),
+      ),
+    )
+    const hairpin = runs.some(
+      (run, r) =>
+        r > 0 &&
+        runs[r - 1]!.reversed !== run.reversed &&
+        runs[r - 1]!.anchors.at(-1)!.ref === run.anchors[0]!.ref,
+    )
+    return (
+      hairpin ||
+      (runs[0]?.reversed !== runs.at(-1)?.reversed && forward === reversed)
+    )
+  }
+  const orientation = (sequence: string[]) => {
+    const anchors = oracleAnchors(sequence, reference)
+    const first = anchors[0]?.reversed
+    const [forward, reversed] = strandBp(anchors)
+    return first === anchors.at(-1)?.reversed
+      ? first === true
+        ? 'backward'
+        : 'forward'
+      : forward === reversed
+        ? 'tied'
+        : forward! < reversed!
+          ? 'backward'
+          : 'forward'
+  }
+  const read = tracks.map(({ sequence }, index) =>
+    index !== referenceIndex &&
+    (chainedApart(sequence) || turnsOnATie(sequence))
+      ? orientation(sequence)
+      : 'forward',
+  )
+  return read.includes('tied')
+    ? undefined
+    : {
+        nodes,
+        options,
+        tracks: tracks.map((track, index) =>
+          read[index] === 'backward'
+            ? { ...track, sequence: twinOf(track.sequence) }
+            : track,
+        ),
+      }
+}
+
+function allowedInput(graph: Graph, endsRead: boolean) {
+  return Object.values(allowances).reduce<Graph | undefined>(
+    (input, allowance) =>
+      input === undefined || allowance.input === undefined
+        ? input
+        : allowance.input(input, endsRead),
+    graph,
+  )
+}
+
 function agrees(
   nodes: InputNode[],
   tracks: InputTrack[],
   options: FoldOptions,
   ends?: WalkEnds,
 ) {
-  const given = { nodes, tracks, options }
+  const given = allowedInput({ nodes, tracks, options }, ends !== undefined)
+  return given === undefined ? false : agreesOn(given, ends)
+}
+
+function agreesOn(given: Graph, ends?: WalkEnds) {
+  const { nodes, tracks, options } = given
   const original: Shape = JSON.parse(
     JSON.stringify(
       oracleFold(nodes, tracks, { ...options, endsRead: ends !== undefined }),
@@ -443,12 +577,13 @@ describe('foldGraph agrees with the 1.2.0 oracle', () => {
   test('on 3,000 seeded random graphs given every end as nowhere, where no inversion is open and no walk has sequence off the reference past its first or last step', () => {
     let compared = 0
     for (let seed = 1; seed <= 3000; seed++) {
-      const { nodes, tracks, options } = randomGraph(seed)
-      const ends = randomEnds(seed, tracks.length, 0, 100_000)
+      const graph = randomGraph(seed)
+      const ends = randomEnds(seed, graph.tracks.length, 0, 100_000)
       const unread = (table: RandomEnds['before']) => ({
         ...table,
         kinds: table.kinds.map(() => 'nowhere' as const),
       })
+      const { nodes, tracks, options } = allowedInput(graph, true) ?? graph
       const oracle = oracleFold(nodes, tracks, { ...options, endsRead: true })
       const openInversion = oracle.branches.some(
         branch => branch.kind === 'inversion' && branch.open === true,

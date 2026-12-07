@@ -50,8 +50,16 @@
 - **A walk that lies wholly inside an inversion** takes every step reversed, as
   does a walk written against the reference. The fold cannot tell them apart,
   reports no inversion for either, and draws both reversed over the merged
-  nodes. A walk whose two ends run opposite ways takes the direction most of its
-  reference runs
+  nodes, each as its twin stored forward would be drawn. A walk whose two ends
+  run opposite ways takes the direction of most of its reference bp, and where
+  it walks as many bp each way, the direction it is read in, the same for the
+  walk and its twin, see [the rule](folding.md#the-rule)
+- **A walk folds alike stored either way only where it can be told from its
+  twin.** One whose twin steps the same reference nodes at the same places and
+  differs only in the direction of sequence off the reference, `r0 x -r0` and
+  `r0 -x -r0`, folds to one track both ways, so the twin's track is not the
+  walk's reversed. A walk with no reference step is one `off:` node stepped
+  forward however it is stored
 - **Fragments are walks unless the caller names their haplotype.** Without
   `haplotype`, a haplotype in two walks counts twice in `haplotypes` and in a
   branch both walks carry. The AMY1 window has 490 walks under 464 haplotype

@@ -1,11 +1,16 @@
-import { firstLoaded, hollowBoxes, readsBackward } from './length-only.ts'
+import {
+  firstLoaded,
+  hollowBoxes,
+  lastLoaded,
+  readsBackward,
+} from './length-only.ts'
 import { bpOf, stepText } from './steps.ts'
 import { ownVisit } from './visits.ts'
 
 import type { BranchDraft } from './branches.ts'
 import type { Allele } from './cluster.ts'
 import type { Fold } from './fold-state.ts'
-import type { HollowBox } from './length-only.ts'
+import type { HollowBox, LengthOnlyStep } from './length-only.ts'
 import type { ReferenceFrame } from './reference.ts'
 import type { Visit, WalkScope } from './visits.ts'
 
@@ -33,8 +38,14 @@ export function joinPlace(
   fromReversed: boolean,
   to: number,
   toReversed: boolean,
+  backward: boolean,
 ) {
-  const flipped = fromReversed === toReversed ? fromReversed : to < from
+  const flipped =
+    fromReversed === toReversed
+      ? fromReversed
+      : to === from
+        ? backward
+        : to < from
   const [a, b] = flipped
     ? [
         stepText(refNameAt(to), !toReversed),
@@ -50,13 +61,13 @@ export function joinPlace(
 
 export function boxVisits(
   { frame, nodes }: Fold,
-  { absorb }: WalkScope,
+  { walk, absorb }: WalkScope,
   boxes: HollowBox[],
   at?: Allele,
 ) {
   return boxes.map(({ steps, bp }) => {
     const first = steps[0]!
-    const flipped = readsBackward(steps)
+    const flipped = readsBackward(steps, walk.backward)
     const node = nodes.branchNode(
       steps.length === 1
         ? first.name
@@ -72,14 +83,36 @@ export function boxVisits(
     for (const step of steps) {
       absorb(visit, step.at, step.at + 1, step.length)
     }
-    return { at: first.at, visit, steps: steps.map(step => step.at) }
+    return {
+      at: first.at,
+      last: steps.at(-1)!.at,
+      visit,
+      steps: steps.map(step => step.at),
+    }
   })
 }
 
 export type BoxedVisit = ReturnType<typeof boxVisits>[number]
 
-export function inWalkOrder(placed: { at: number; visit: Visit }[]) {
-  return [...placed].sort((a, b) => a.at - b.at).map(({ visit }) => visit)
+export function inWalkOrder(
+  placed: { at: number; last: number; visit: Visit }[],
+  backward: boolean,
+) {
+  const step = ({ at, last }: (typeof placed)[number]) => (backward ? last : at)
+  return [...placed].sort((a, b) => step(a) - step(b)).map(({ visit }) => visit)
+}
+
+export function loadedAt(
+  from: number,
+  to: number,
+  hollow: LengthOnlyStep[],
+  visit: Visit,
+) {
+  return {
+    at: firstLoaded(from, hollow),
+    last: lastLoaded(to, hollow),
+    visit,
+  }
 }
 
 export function lengthOnlyBranch(
@@ -97,7 +130,7 @@ export function lengthOnlyBranch(
     () => ({
       ...draft,
       form: 'length-only',
-      nodes,
+      nodes: along,
     }),
   )
 }
@@ -168,12 +201,13 @@ export function stretch(
     absorbAround(own[0], from, to, skipped, bp - boxBp)
   }
   visits.push(
-    ...inWalkOrder([
-      ...boxes,
-      ...(loaded === undefined
-        ? []
-        : [{ at: firstLoaded(from, hollow), visit: loaded }]),
-    ]),
+    ...inWalkOrder(
+      [
+        ...boxes,
+        ...(loaded === undefined ? [] : [loadedAt(from, to, hollow, loaded)]),
+      ],
+      walk.backward,
+    ),
   )
   if (node !== undefined) {
     branches.carry(node, walk, () => ({
