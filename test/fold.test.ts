@@ -2243,6 +2243,57 @@ describe("inversions: 'box'", () => {
     expect(result.nodes.find(n => n.invertedOf === 'b')?.name).toBe("inv:b'")
   })
 
+  test('reference a carrier alone takes reversed at its end, under the threshold beside a reversed pass of a repeat, is drawn as the walk steps it, and the repeat lists the copies', () => {
+    const result = fold(
+      { a: 100, b: 100, c: 100, d: 40 },
+      ['a b c d', 'a b c -d -c -b'],
+      box,
+    )
+    expect(sequences(result)).toEqual(['a b~c d', 'a b~c -d inv:b~c'])
+    expect(result.branches).toMatchObject([
+      {
+        form: 'repeat',
+        nodes: ['b~c', 'inv:b~c'],
+        copies: [{ passes: 2, reversed: 1, tracks: [1] }],
+      },
+    ])
+  })
+
+  test('reference a carrier alone takes reversed beside a repeat it passes reversed is drawn as the walk steps it, the same for the walk and its twin stored back to front', () => {
+    const lengths = { a: 100, b: 100, c: 40, d: 100, e: 100 }
+    const walk = 'a b -c -b d e'
+    const result = fold(
+      lengths,
+      ['a b c d e', walk, twinOf(walk.split(' ')).join(' ')],
+      box,
+    )
+    expect(sequences(result)).toEqual([
+      'a b c d~e',
+      'a b -c inv:b d~e',
+      '-d~e -inv:b c -b -a',
+    ])
+    expect(
+      result.branches.map(({ form, nodes, tracks }) => [form, nodes, tracks]),
+    ).toEqual([['repeat', ['b', 'inv:b'], [1, 2]]])
+  })
+
+  test('a copy beside reference the carrier passes with no base of its own is joined to it as the copy is to the node it copies', () => {
+    const result = fold(
+      { a: 100, b: 40, c: 9, d: 100, e: 100, f: 100, x: 200 },
+      ['a b c d e f', 'b d c -f -e -d', 'a b x c d e f'],
+      box,
+    )
+    expect(sequences(result)).toEqual([
+      'a b c d e~f',
+      'b c -inv:d -e~f -d',
+      'a b ins:b:200 c d e~f',
+    ])
+    expect(result.walks[1]!.steps).toMatchObject([
+      { step: 1, node: 'c', skippedBp: 9 },
+      { step: 2, node: 'inv:d', insertedBp: 9 },
+    ])
+  })
+
   test('the chr15 window, which has no inversion, folds the same either way', () => {
     const window: { nodes: InputNode[]; tracks: InputTrack[] } = JSON.parse(
       readFileSync(
@@ -2709,6 +2760,26 @@ describe('what foldProblems finds', () => {
     ])
   })
 
+  test('a track that steps an inverted copy no branch lists', () => {
+    const { nodes, tracks } = graph({ a: 100, b: 30, c: 40, d: 30, e: 100 }, [
+      'a b c d e',
+      'a -d -c -b e',
+    ])
+    const result = foldGraph(nodes, tracks, {
+      threshold: 50,
+      inversions: 'box',
+    })
+    expect(result.branches.map(branch => branch.nodes)).toEqual([['inv:b~d']])
+    expect(foldProblems(nodes, tracks, result)).toEqual([])
+    const uncopied = {
+      ...result,
+      branches: result.branches.map(branch => ({ ...branch, nodes: ['b~d'] })),
+    }
+    expect(foldProblems(nodes, tracks, uncopied)).toEqual([
+      'hap1 steps inv:b~d, which no branch lists',
+    ])
+  })
+
   test('a walk that states a difference on a node its track does not step there', () => {
     const { nodes, tracks, result } = folded()
     const misplaced = {
@@ -2770,6 +2841,33 @@ describe('foldProblems on 3,000 seeded random graphs', () => {
           seed,
           [],
         ])
+      }
+    },
+    120_000,
+  )
+
+  test.each([false, true])(
+    'finds nothing with every inversion boxed, without ends and with ends, some nodes off the reference length only: %s',
+    lengthOnly => {
+      for (let seed = 1; seed <= 3000; seed++) {
+        for (const placed of [false, true]) {
+          const graph = randomGraph(seed, placed)
+          const nodes = graph.nodes.map((node, i) =>
+            lengthOnly && node.name.startsWith('x') && (i + seed) % 2 === 0
+              ? { ...node, lengthOnly: true }
+              : node,
+          )
+          const { tracks } = graph
+          const options = { ...graph.options, inversions: 'box' as const }
+          const plain = foldGraph(nodes, tracks, options)
+          const ends = randomEndsHolding(seed, nodes, tracks, options.reference)
+          const read = foldGraph(nodes, tracks, { ...options, ends })
+          expect([seed, foldProblems(nodes, tracks, plain)]).toEqual([seed, []])
+          expect([seed, foldProblems(nodes, tracks, read, ends)]).toEqual([
+            seed,
+            [],
+          ])
+        }
       }
     },
     120_000,

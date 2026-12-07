@@ -179,7 +179,8 @@ debugging:
 - `p`, `p~q`: a `length-only` branch's node, an input node or the short ones it
   joins
 - `inv:r1`, `inv:ins:…`: with `inversions: 'box'`, a copy of `r1` that an
-  `inversion` lists, and an insertion inside the box, which its `detour` lists
+  `inversion` or a `repeat` lists, and an insertion inside the box, which its
+  `detour` lists
 - `off:2:30`: the 30 bp of input track 2, a walk with no reference step and no
   branch
 - `ins:r0:80'`: a name the fold makes takes a `'` more where a node has it
@@ -208,12 +209,12 @@ whose fields are not those of its `form`, a step that hides a piece off the
 reference or a skip of it at or over the threshold, a track whose `variation` is
 not its walks', reference nodes that do not tile the reference in the reference
 track's order, a branch outside the reference or whose `deletedBp` is not the
-reference it spans, or for a departure less than it, a branch node other than an
-inverted copy that a track on the reference steps and no branch lists, a walk's
-step named for a node its track does not step there, two nodes of one name, a
-node of sequence that a walk with no `outerBp` steps and no node's `members`
-hold, and an `outerBp` other than 0 without `ends`, or short of the bp past an
-end given as anything but a whole `beyond` departure.
+reference it spans, or for a departure less than it, a branch node that a track
+on the reference steps and no branch lists, a walk's step named for a node its
+track does not step there, two nodes of one name, a node of sequence that a walk
+with no `outerBp` steps and no node's `members` hold, and an `outerBp` other
+than 0 without `ends`, or short of the bp past an end given as anything but a
+whole `beyond` departure.
 
 ## What a tube hides
 

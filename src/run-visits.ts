@@ -8,21 +8,26 @@ import {
   ownVisit,
   segmentVisit,
 } from './visits.ts'
-import { reportInversion, reportRunDetours } from './walk-branches.ts'
+import {
+  invertedSpan,
+  reportInversion,
+  reportRunDetours,
+} from './walk-branches.ts'
 
 import type { Anchor } from './chain.ts'
 import type { Fold } from './fold-window.ts'
 import type { DrawnDetour, DrawnRun } from './prepare-walks.ts'
 import type { LengthOnlyVisit, Visit, WalkScope } from './visits.ts'
+import type { InvertedSpan } from './walk-branches.ts'
 
 function insertionVisit(
   { frame, nodes }: Fold,
-  { walk, inBox }: WalkScope,
+  { walk }: WalkScope,
   run: DrawnRun,
   detour: DrawnDetour,
+  boxing: boolean,
 ) {
   const { refNameAt, refPos } = frame
-  const boxing = inBox(run)
   const name =
     detour.right > detour.left
       ? `ins:${refNameAt(detour.left - 1)}:${detour.inserted}:${refNameAt(detour.right)}`
@@ -43,10 +48,11 @@ function runElements(
   scope: WalkScope,
   run: DrawnRun,
   pieces: ReturnType<typeof piecesOf>,
+  inverted: InvertedSpan | undefined,
 ) {
   const { frame, backbone, nodes } = fold
-  const { walk, inBox } = scope
-  const boxing = inBox(run)
+  const { walk } = scope
+  const inBox = scope.boxesIn(run, inverted)
   const bySegment = new Map<number, Visit>()
   const byPair = new Map<number, Visit>()
   const lengthOnlyAt = new Map<number, LengthOnlyVisit[]>()
@@ -56,9 +62,9 @@ function runElements(
       const segment = backbone.segments[s]!
       const visit = {
         ...segmentVisit(
-          boxing ? nodes.invertedCopy(segment.name) : segment.name,
+          inBox(s) ? nodes.invertedCopy(segment.name) : segment.name,
           segment.length,
-          boxing ? walk.mostlyReversed : run.reversed,
+          inBox(s) ? walk.mostlyReversed : run.reversed,
         ),
         clipped:
           segment.length -
@@ -72,7 +78,14 @@ function runElements(
       lengthOnlyAt.set(detour.pair, groups)
       const allele =
         detour.inserted > 0
-          ? insertionVisit(fold, scope, run, detour)
+          ? insertionVisit(
+              fold,
+              scope,
+              run,
+              detour,
+              inBox(backbone.segmentOf[detour.left - 1]!) &&
+                inBox(backbone.segmentOf[detour.right]!),
+            )
           : undefined
       if (allele !== undefined) {
         byPair.set(detour.pair, allele)
@@ -205,8 +218,9 @@ export function foldRun(
     foldJunction(fold, scope, before, run)
   }
   const pieces = piecesOf(run)
-  reportInversion(fold, scope, run, r, pieces)
-  const elements = runElements(fold, scope, run, pieces)
+  const inverted = invertedSpan(fold, scope, run, pieces)
+  reportInversion(fold, scope, r, inverted)
+  const elements = runElements(fold, scope, run, pieces, inverted)
   for (const visit of elements.runVisits) {
     visits.push(visit)
   }

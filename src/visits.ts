@@ -1,5 +1,6 @@
 import { passesOf } from './backbone.ts'
 import { firstLoaded, lastLoaded, readsBackward } from './length-only.ts'
+import { repeatSpans } from './walk-branches.ts'
 
 import type { Allele } from './cluster.ts'
 import type { Fold } from './fold-window.ts'
@@ -7,6 +8,7 @@ import type { LengthOnlyGroup, LengthOnlyStep } from './length-only.ts'
 import type { PlacedRun } from './prepare-walks.ts'
 import type { DrawnWalk } from './sites.ts'
 import type { FoldedStep } from './types.ts'
+import type { InvertedSpan } from './walk-branches.ts'
 
 export interface Visit {
   kind: 'segment' | 'own'
@@ -54,7 +56,8 @@ function around(from: number, to: number, skipped: number[]) {
   }))
 }
 
-export function walkScope({ boxed, backbone, nodes }: Fold, walk: DrawnWalk) {
+export function walkScope(fold: Fold, walk: DrawnWalk) {
+  const { boxed, backbone, nodes } = fold
   const visits: Visit[] = []
   const totals = { outerBp: 0, lengthOnlyBp: 0 }
   const absorb = (visit: Visit, from: number, to: number, bp: number) => {
@@ -73,13 +76,27 @@ export function walkScope({ boxed, backbone, nodes }: Fold, walk: DrawnWalk) {
     })
   }
   const against = (run: PlacedRun) => run.reversed !== walk.mostlyReversed
+  const passes = passesOf(backbone, walk)
+  const repeats = repeatSpans(fold, passes)
+  const reversedRepeats = repeats.flatMap(({ from, to, walked }) =>
+    walked.against > 0 ? backbone.segmentsIn(from, to) : [],
+  )
   return {
     walk,
     visits,
     totals,
     against,
-    inBox: (run: PlacedRun) => boxed && against(run),
-    passes: passesOf(backbone, walk),
+    boxesIn: (run: PlacedRun, inverted: InvertedSpan | undefined) => {
+      const copied = new Set([
+        ...reversedRepeats,
+        ...(inverted === undefined
+          ? []
+          : backbone.segmentsIn(inverted.start, inverted.end)),
+      ])
+      return (s: number) => boxed && against(run) && copied.has(s)
+    },
+    passes,
+    repeats,
     absorb,
     absorbAround,
     hide: (

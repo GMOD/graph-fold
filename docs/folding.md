@@ -201,18 +201,25 @@ With `inversions: 'box'` the carriers step through a copy of the block instead,
 - A copy node has `kind: 'branch'`, the length and reference span of the node it
   copies, and `invertedOf`, that node's name. The inversion branch's `nodes`
   name the copies, and `members` lists what each holds
+- The box marks reference the fold reports reversed, so every copy a track steps
+  is in a branch's `nodes`: an inversion's, or a repeat's, which names the
+  copies its reversed passes step beside the nodes its other passes step.
+  Reference a walk takes reversed that neither reports, under the threshold and
+  beside a repeat, is drawn as the walk steps it, so one pass can be part box
+  and part loop: at 50 bp, with `d` 40 bp and the rest 100, `a b c -d -c -b`
+  steps `a b~c -d inv:b~c`
 - **A renderer must mark a copy.** It is the reference box read backwards, not
   new sequence, and `invertedOf` is the only thing that says so. The picture
   above fills it with arrows against the reference and ties it to the box it
   copies
 - A copy is named `inv:` and the node's name, `inv:B`
-- Which steps are the inverted pass is decided walk by walk: a run against the
+- Which runs are the inverted pass is decided walk by walk: a run against the
   direction of the walk's first and last runs, or, where those run opposite
   ways, against the direction of most of its reference bp, and where it walks as
   many each way, against the way it is read. A walk stored back to front with no
   inversion gets no copy, and one with an inversion steps `-inv:B`
 - A block that another kept branch cuts is one copy per piece, in the order the
-  carrier walks them. An insertion inside the block becomes a node of its own,
+  carrier walks them. An insertion between two copies becomes a node of its own,
   `inv:ins:…`, with no `invertedOf`, listed in the insertion's `nodes` beside
   the node forward carriers take
 - A [length-only node](#length-only-nodes) inside the block stays itself, shared

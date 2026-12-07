@@ -43,6 +43,10 @@
 - **Nothing is nested.** A variant inside a kept insertion changes that
   insertion's length and makes it another allele. A big detour inside an
   inversion is kept
+- **A reversed pass can be part box and part loop.** With `inversions: 'box'`,
+  where a pass takes a repeat and, beside it, reference it alone walks that is
+  under the threshold, the repeat's copies are boxed and the rest is drawn as
+  the walk steps it, since no branch reports it reversed
 - **Close breakpoints leave short backbone nodes.** The chr1 window keeps a 1 bp
   node between a deletion's end and a replacement's end one bp apart; chr14
   keeps one of 1 bp and C4 ones of 6 and 9 bp

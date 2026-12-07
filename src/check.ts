@@ -172,12 +172,7 @@ function foldedProblems(
       const name = nodeName(step)
       if (!foldedLength.has(name)) {
         problems.push(`${track.name} steps ${name}, which is not a folded node`)
-      } else if (
-        placed &&
-        kindOf.get(name) === 'branch' &&
-        nodeNamed.get(name)?.invertedOf === undefined &&
-        !listed.has(name)
-      ) {
+      } else if (placed && kindOf.get(name) === 'branch' && !listed.has(name)) {
         problems.push(`${track.name} steps ${name}, which no branch lists`)
       }
       const before = track.sequence[s - 1]
@@ -369,7 +364,9 @@ function foldedProblems(
   const copied = (from: string, to: string) => {
     const a = copyOf.get(nodeName(from))
     const b = copyOf.get(nodeName(to))
-    return a === undefined || b === undefined ? undefined : pairKey(a, b)
+    return a === undefined && b === undefined
+      ? undefined
+      : pairKey(a ?? nodeName(from), b ?? nodeName(to))
   }
   const holders = new Map<string, string[]>()
   for (const [name, held] of Object.entries(result.members)) {

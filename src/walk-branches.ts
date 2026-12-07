@@ -3,7 +3,7 @@ import { alleleKey } from './cluster.ts'
 import { entryOf, exitOf } from './prepare-walks.ts'
 import { bpOf } from './steps.ts'
 
-import type { BranchDraft } from './branches.ts'
+import type { BranchDraft, Passes } from './branches.ts'
 import type { Allele } from './cluster.ts'
 import type { Fold } from './fold-window.ts'
 import type { Place } from './outside-runs.ts'
@@ -197,34 +197,42 @@ export function reportLengthOnlyAt(
   })
 }
 
-export function reportRepeats(
-  { frame, threshold, boxed, backbone, nodes, branches }: Fold,
-  { walk, passes }: WalkScope,
+export function repeatSpans(
+  { frame, threshold, backbone }: Fold,
+  passes: Passes[],
 ) {
-  const { segments, segmentNames } = backbone
-  for (const span of segmentSpans(
+  const { segments } = backbone
+  return segmentSpans(
     passes.map(p => (p.total > 1 ? `${p.total}:${p.against}` : undefined)),
-  )) {
+  ).flatMap(span => {
     const from = segments[span.from]!.start
     const to = segments[span.to - 1]!.end
-    const walked = passes[span.from]!
-    const names = segmentNames(from, to)
+    return frame.refBp(from, to) >= threshold
+      ? [{ from, to, walked: passes[span.from]! }]
+      : []
+  })
+}
+
+export function reportRepeats(
+  { frame, boxed, backbone, nodes, branches }: Fold,
+  { walk, repeats }: WalkScope,
+) {
+  for (const { from, to, walked } of repeats) {
+    const names = backbone.segmentNames(from, to)
     const key = `repeat:${from}:${to}:${walked.against > 0}`
-    if (frame.refBp(from, to) >= threshold) {
-      branches.countRepeat(key, walk, walked)
-      branches.carry(key, walk, () => ({
-        kind: 'other',
-        form: 'repeat',
-        insertedBp: 0,
-        deletedBp: 0,
-        refStart: frame.refPos(from),
-        refEnd: frame.refPos(to),
-        nodes:
-          boxed && walked.against > 0
-            ? [...names, ...names.map(nodes.invertedCopy)]
-            : names,
-      }))
-    }
+    branches.countRepeat(key, walk, walked)
+    branches.carry(key, walk, () => ({
+      kind: 'other',
+      form: 'repeat',
+      insertedBp: 0,
+      deletedBp: 0,
+      refStart: frame.refPos(from),
+      refEnd: frame.refPos(to),
+      nodes:
+        boxed && walked.against > 0
+          ? [...names, ...names.map(nodes.invertedCopy)]
+          : names,
+    }))
   }
 }
 
@@ -284,22 +292,40 @@ export function reportOutOfOrder(
   }
 }
 
-export function reportInversion(
-  { frame, threshold, boxed, backbone, nodes, branches }: Fold,
-  { walk, passes, against }: WalkScope,
+export interface InvertedSpan {
+  start: number
+  end: number
+}
+
+export function invertedSpan(
+  { threshold, backbone }: Fold,
+  { passes, against }: WalkScope,
   run: PlacedRun,
-  r: number,
   pieces: { from: number; to: number }[],
 ) {
-  const { runs, lead, tail } = walk
-  const { segments, segmentNameAt, segmentNames, segmentsIn } = backbone
+  const { segments, segmentsIn } = backbone
   const passed = pieces.flatMap(({ from, to }) => segmentsIn(from, to))
   const alone = passed.filter(s => passes[s]!.total === 1)
   const whole = alone.length === passed.length
-  const start = whole ? run.start : (segments[alone[0] ?? 0]?.start ?? 0)
-  const end = whole ? run.end : (segments[alone.at(-1) ?? 0]?.end ?? 0)
   const aloneBp = alone.reduce((bp, s) => bp + segments[s]!.length, 0)
-  if (against(run) && (whole || aloneBp >= threshold)) {
+  return against(run) && (whole || aloneBp >= threshold)
+    ? {
+        start: whole ? run.start : (segments[alone[0] ?? 0]?.start ?? 0),
+        end: whole ? run.end : (segments[alone.at(-1) ?? 0]?.end ?? 0),
+      }
+    : undefined
+}
+
+export function reportInversion(
+  { frame, boxed, backbone, nodes, branches }: Fold,
+  { walk }: WalkScope,
+  r: number,
+  inverted: InvertedSpan | undefined,
+) {
+  const { runs, lead, tail } = walk
+  const { segmentNameAt, segmentNames } = backbone
+  if (inverted !== undefined) {
+    const { start, end } = inverted
     const open =
       (r === 0 && !lead.nowhere) ||
       (r === runs.length - 1 && !tail.nowhere) ||
