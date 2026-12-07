@@ -7,6 +7,7 @@ import { layoutTubeMap } from './tubemap.ts'
 import { expectedBranches, windows } from './windows.ts'
 
 import type { Folded, InputNode, InputTrack } from '../src/index.ts'
+import type { TubeMapSpec } from '@jbrowse/tubemap-core'
 
 interface Window {
   revisited: number
@@ -14,18 +15,28 @@ interface Window {
   tracks: InputTrack[]
 }
 
-const banded = {
-  nodeWidthOption: 'compressed' as const,
-  layers: [{ data: 'haplotypes' as const, stat: 'coarsen' as const }],
-}
-const unbanded = { nodeWidthOption: 'compressed' as const }
+const banded = { tubes: { stat: 'band' } } satisfies TubeMapSpec
+const unbanded = {} satisfies TubeMapSpec
 
-function layout(nodes: InputNode[], tracks: InputTrack[], options: object) {
+const linear = (basesPerPixel: number) =>
+  ({
+    nodes: {
+      encoding: {
+        width: { scale: { domain: [0, basesPerPixel], range: [0, 1] } },
+      },
+    },
+  }) satisfies TubeMapSpec
+
+const logTubes = {
+  encoding: { strokeWidth: { field: 'frequency', scale: { type: 'log' } } },
+} satisfies TubeMapSpec['tubes']
+
+function layout(nodes: InputNode[], tracks: InputTrack[], spec: TubeMapSpec) {
   const laid = layoutTubeMap(
     nodes,
     tracks.map((track, id) => ({ sourceTrackID: id, ...track, id })),
     [],
-    options,
+    spec,
   )
   if (!laid) {
     throw new Error('the layout came back empty')
@@ -34,8 +45,8 @@ function layout(nodes: InputNode[], tracks: InputTrack[], options: object) {
 }
 
 function measure(nodes: InputNode[], tracks: InputTrack[]) {
-  const [bandedLayout, unbandedLayout] = [banded, unbanded].map(options =>
-    layout(nodes, tracks, options),
+  const [bandedLayout, unbandedLayout] = [banded, unbanded].map(spec =>
+    layout(nodes, tracks, spec),
   )
   const size = (laid: ReturnType<typeof layout>) => ({
     columns: laid.maxOrder + 1,
@@ -75,7 +86,7 @@ function expectBranch(
   haplotypes: number,
 ) {
   const found = fold.branches.find(
-    b => b.kind === kind && branchSize(b) >= minBp && !b.open,
+    b => b.kind === kind && branchSize(b) >= minBp && b.form !== 'departure',
   )
   const line = `${id} at ${fold.threshold} bp: ${found ? branchCaption(found) : `no ${kind} of ${bpLabel(minBp)} or more`}`
   invariants.push(line)
@@ -207,9 +218,8 @@ for (const { id, title, file, drawnAt } of windows) {
         `${id}-fold-${threshold}-clustered`,
         drawTubeMap(
           layout(shown.nodes, shown.tracks, {
-            nodeWidthOption: 'small',
-            basesPerPixel,
-            freqWidth: 'log',
+            ...linear(basesPerPixel),
+            tubes: logTubes,
           }),
           [
             `${title}: folded at ${label}`,
@@ -238,10 +248,8 @@ for (const { id, title, file, drawnAt } of windows) {
       rows.push(row(`folded at ${label}`, after))
       const boxed = inversions === 'box'
       const tubes = layout(fold.nodes, fold.tracks, {
-        ...(boxed ? banded : {}),
-        nodeWidthOption: 'small',
-        basesPerPixel,
-        freqWidth: 'log',
+        ...linear(basesPerPixel),
+        tubes: boxed ? { ...logTubes, ...banded.tubes } : logTubes,
       })
       const inversion = fold.branches.find(
         b => b.kind === 'inversion' && !b.open,
@@ -273,9 +281,8 @@ for (const { id, title, file, drawnAt } of windows) {
           `${id}-fold-${threshold}${cluster ? '-clustered' : ''}-banded`,
           drawTubeMap(
             layout(fold.nodes, fold.tracks, {
+              ...linear(basesPerPixel),
               ...banded,
-              nodeWidthOption: 'small',
-              basesPerPixel,
             }),
             [
               `${title}: folded at ${label}, banded`,

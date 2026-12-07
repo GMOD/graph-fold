@@ -21,7 +21,9 @@ export function branchCaption(branch: Branch) {
   const size =
     insertedBp > 0 && deletedBp > 0
       ? `${bpLabel(insertedBp)} for ${bpLabel(deletedBp)}`
-      : bpLabel(branchSize(branch))
+      : branchSize(branch) > 0
+        ? bpLabel(branchSize(branch))
+        : branch.form.replace('-', ' ')
   return `${size}, ${haplotypes} ${haplotypes === 1 ? 'haplotype' : 'haplotypes'}`
 }
 
