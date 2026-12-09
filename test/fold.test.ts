@@ -28,7 +28,7 @@ import type {
 function graph(
   lengths: Record<string, number>,
   walks: string[],
-  freqs: number[] = [],
+  counts: number[] = [],
 ) {
   const nodes: InputNode[] = Object.entries(lengths).map(
     ([name, sequenceLength]) => ({ name, sequenceLength }),
@@ -36,7 +36,7 @@ function graph(
   const tracks: InputTrack[] = walks.map((walk, i) => ({
     name: i === 0 ? 'ref' : `hap${i}`,
     sequence: walk.split(' '),
-    freq: freqs[i] ?? 1,
+    count: counts[i] ?? 1,
   }))
   return { nodes, tracks }
 }
@@ -45,9 +45,9 @@ function fold(
   lengths: Record<string, number>,
   walks: string[],
   options: FoldOptions,
-  freqs?: number[],
+  counts?: number[],
 ) {
-  const { nodes, tracks } = graph(lengths, walks, freqs)
+  const { nodes, tracks } = graph(lengths, walks, counts)
   const result = foldGraph(nodes, tracks, options)
   expect(foldProblems(nodes, tracks, result)).toEqual([])
   if (!result.folded) {
@@ -94,7 +94,10 @@ describe('detours under the threshold', () => {
       { threshold: 50 },
     )
     expect(sequences(result)).toEqual(['a~c', 'a~c'])
-    expect(result.tracks[1]).toMatchObject({ freq: 2, names: ['hap1', 'hap2'] })
+    expect(result.tracks[1]).toMatchObject({
+      count: 2,
+      names: ['hap1', 'hap2'],
+    })
   })
 
   test('a small inversion folds', () => {
@@ -1044,7 +1047,7 @@ describe('what a consumer passed', () => {
         name: 'h1',
         label: '2 haplotypes',
         names: ['h1', 'h2'],
-        freq: 2,
+        count: 2,
         sourceTrackID: 7,
         color: 'red',
       },
@@ -1130,7 +1133,7 @@ describe('what a tube stands for', () => {
       ['a b c', 'a c', 'a c', 'a b c'],
       { threshold: 50 },
     )
-    expect(result.tracks.map(t => [t.freq, t.names])).toEqual([
+    expect(result.tracks.map(t => [t.count, t.names])).toEqual([
       [1, ['ref']],
       [3, ['hap1', 'hap2', 'hap3']],
     ])
@@ -1824,10 +1827,10 @@ describe('reference left unwalked beside an inversion', () => {
 describe('clustering near-equal alleles', () => {
   const lengths = { a: 500, b: 500, x: 1000, y: 1010, z: 2000 }
   const walks = ['a b', 'a x b', 'a y b', 'a z b']
-  const freqs = [1, 5, 2, 4]
+  const counts = [1, 5, 2, 4]
 
   test('is off by default: every length is its own branch, none marked', () => {
-    const result = fold(lengths, walks, { threshold: 50 }, freqs)
+    const result = fold(lengths, walks, { threshold: 50 }, counts)
     expect(result.branches.map(b => [b.insertedBp, b.haplotypes])).toEqual([
       [1000, 5],
       [1010, 2],
@@ -1838,7 +1841,12 @@ describe('clustering near-equal alleles', () => {
   })
 
   test('when on, every length at a site that carries sequence is one band', () => {
-    const result = fold(lengths, walks, { threshold: 50, cluster: true }, freqs)
+    const result = fold(
+      lengths,
+      walks,
+      { threshold: 50, cluster: true },
+      counts,
+    )
     expect(sequences(result)).toEqual(['a b', 'a ins:a:1000 b'])
     expect(result.branches).toMatchObject([
       {
@@ -1859,7 +1867,7 @@ describe('clustering near-equal alleles', () => {
       lengths,
       walks,
       { threshold: 50, cluster: true, openSites: 'all' },
-      freqs,
+      counts,
     )
     const cluster = {
       members: 2,
@@ -2047,7 +2055,7 @@ describe('chr15:92768150-92768700 of the HPRC v2.1 graph', () => {
     expect(window.nodes).toHaveLength(439)
     expect(window.tracks).toHaveLength(88)
     expect(result.nodes).toHaveLength(15)
-    expect(result.tracks.map(t => t.freq)).toEqual([1, 151, 177, 2, 39, 92, 2])
+    expect(result.tracks.map(t => t.count)).toEqual([1, 151, 177, 2, 39, 92, 2])
     expect(
       result.branches.map(b => [
         b.kind,
@@ -2075,7 +2083,7 @@ describe('chr15:92768150-92768700 of the HPRC v2.1 graph', () => {
   test('at 1000 bp is one node', () => {
     const result = foldAt(1000)
     expect(result.nodes).toHaveLength(1)
-    expect(result.tracks.map(t => t.freq)).toEqual([1, 463])
+    expect(result.tracks.map(t => t.count)).toEqual([1, 463])
     expect(result.branches).toEqual([])
   })
 })
@@ -2375,7 +2383,7 @@ describe('what a track hides', () => {
       lengthOnlyBp: { min: 0, median: 0, max: 0 },
     })
     expect(result.tracks[1]).toMatchObject({
-      freq: 11,
+      count: 11,
       variation: {
         foldedAwayBp: { min: 0, median: 10, max: 30 },
         insertedBp: { min: 0, median: 0, max: 30 },
@@ -2420,7 +2428,7 @@ describe('fragments of one haplotype', () => {
     )
     expect(result.haplotypes).toBe(3)
     expect(
-      result.tracks.map(t => [t.label, t.freq, t.haplotypes, t.names]),
+      result.tracks.map(t => [t.label, t.count, t.haplotypes, t.names]),
     ).toEqual([
       ['ref', 1, 1, ['ref']],
       ['S#1', 2, 1, ['S#1#contigA', 'S#1#contigB']],
@@ -2432,7 +2440,7 @@ describe('fragments of one haplotype', () => {
     expect(variationLabel(result.tracks[1]!)).toBe(
       '1 haplotype, 10 bp folded away in each',
     )
-    expect(result.walks.map(w => w.freq)).toEqual([1, 1, 1, 1])
+    expect(result.walks.map(w => w.count)).toEqual([1, 1, 1, 1])
   })
 
   test('two fragments on different routes count on each track and once in the total', () => {
@@ -2473,7 +2481,7 @@ describe('fragments of one haplotype', () => {
       { kind: 'insertion', haplotypes: 1, tracks: [1] },
     ])
     expect(result.branches[0]!.insertedBp).toBe(2000)
-    expect(result.tracks.map(t => [t.label, t.freq, t.haplotypes])).toEqual([
+    expect(result.tracks.map(t => [t.label, t.count, t.haplotypes])).toEqual([
       ['ref', 1, 1],
       ['S#1#contigA', 1, 1],
       ['2 haplotypes', 2, 2],
@@ -2493,7 +2501,7 @@ describe('fragments of one haplotype', () => {
     expect(result.haplotypes).toBe(3)
     expect(result.tracks[1]).toMatchObject({
       label: '2 haplotypes',
-      freq: 2,
+      count: 2,
       haplotypes: 2,
     })
     expect(result.branches).toMatchObject([
@@ -2527,7 +2535,7 @@ describe('fragments of one haplotype', () => {
         ],
       },
     ])
-    expect(result.tracks[1]).toMatchObject({ freq: 5, haplotypes: 3 })
+    expect(result.tracks[1]).toMatchObject({ count: 5, haplotypes: 3 })
     expect(variationLabel(result.tracks[1]!)).toBe(
       '3 haplotypes, 0 bp to 30 bp folded away in each',
     )
@@ -2550,7 +2558,7 @@ describe('fragments of one haplotype', () => {
       foldProblems(nodes, tracks, {
         ...result,
         haplotypes: 3,
-        tracks: result.tracks.map(t => ({ ...t, haplotypes: t.freq })),
+        tracks: result.tracks.map(t => ({ ...t, haplotypes: t.count })),
       })
     expect(miscounted).toEqual([
       '2 haplotypes went in and the result counts 3',
@@ -2943,4 +2951,14 @@ describe('foldProblems on 3,000 seeded random graphs', () => {
       }
     }
   }, 120_000)
+})
+
+describe('a track that states freq', () => {
+  test('is refused, naming the track and count', () => {
+    const { nodes, tracks } = graph({ a: 100, b: 100 }, ['a b', 'a b'])
+    const stale = tracks.map(({ count, ...rest }) => ({ ...rest, freq: count }))
+    expect(() => foldGraph(nodes, stale)).toThrow(
+      'Track ref states freq, which is count since 4.0: the haplotypes a track stands for',
+    )
+  })
 })

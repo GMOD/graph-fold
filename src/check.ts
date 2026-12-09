@@ -26,8 +26,8 @@ function bpOf(sequence: string[], lengths: Map<string, number>) {
   )
 }
 
-function records(list: { freq?: number }[]) {
-  return list.reduce((sum, track) => sum + (track.freq ?? 1), 0)
+function records(list: { count?: number }[]) {
+  return list.reduce((sum, track) => sum + (track.count ?? 1), 0)
 }
 
 function spreadOf(amounts: { bp: number; weight: number }[]) {
@@ -248,7 +248,7 @@ function foldedProblems(
         insertedBp: (seen?.insertedBp ?? 0) + walk.insertedBp,
         skippedBp: (seen?.skippedBp ?? 0) + walk.skippedBp,
         lengthOnlyBp: (seen?.lengthOnlyBp ?? 0) + walk.lengthOnlyBp,
-        weight: Math.max(seen?.weight ?? 0, walk.freq),
+        weight: Math.max(seen?.weight ?? 0, walk.count),
       })
     }
     for (const [field, pick] of variationFields) {

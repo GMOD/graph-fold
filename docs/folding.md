@@ -91,7 +91,7 @@
   `x r0` as an insertion. A walk whose twin has the same reference steps at the
   same places, `r0 x -r0` and `r0 -x -r0`, cannot be told from it, and folds
   alike stored either way
-- Walks that fold to the same steps become one track whose `freq` is their sum
+- Walks that fold to the same steps become one track whose `count` is their sum
   and whose `haplotypes` counts their distinct haplotypes
 - Each branch's `form` names which of these it is: a `detour`, an `inversion`, a
   `repeat`, reference taken `out-of-order`, an `overhang` before a walk's first
@@ -163,17 +163,17 @@ const named = tracks.map(t => ({
 ```
 
 - Walks that share a `haplotype` are one haplotype, counted once, as the largest
-  `freq` among them. A walk without one is a haplotype of its own, `freq` of
+  `count` among them. A walk without one is a haplotype of its own, `count` of
   them, so a caller that passes none gets the counts it always had
 - Name a haplotype only on a track that is one walk. A track that already merges
-  several walks under its first walk's name, with `freq` counting them, stands
+  several walks under its first walk's name, with `count` counting them, stands
   for haplotypes whose names are gone; given that one name, it would merge with
-  another of that haplotype's tracks and count as the larger `freq` alone. Leave
-  `haplotype` off it and it counts as its `freq`
+  another of that haplotype's tracks and count as the larger `count` alone.
+  Leave `haplotype` off it and it counts as its `count`
 - The line above takes `sample#hap` from a PanSN name `sample#hap#contig` and
   leaves a name with fewer fields as it is. The fold reads no names itself,
   since not every name is PanSN
-- A folded track's `freq` is the walks it holds, each by its `freq`, and its
+- A folded track's `count` is the walks it holds, each by its `count`, and its
   `haplotypes` the distinct haplotypes they are. Labels print `haplotypes`
 - A haplotype whose walks fold to two tracks counts once on each, so the tracks'
   `haplotypes` can add up to more than the fold's `haplotypes`, which counts it

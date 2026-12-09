@@ -7,8 +7,8 @@
   stretch whose length the caller knows and whose sequence it did not read, see
   [Length-only nodes](folding.md#length-only-nodes)
 - `tracks` are
-  `{ name, sequence, freq, haplotype, indexOfFirstBase, sourceTrackID }`, where
-  `sequence` lists node names with a `-` prefix for a reversed step, `freq`
+  `{ name, sequence, count, haplotype, indexOfFirstBase, sourceTrackID }`, where
+  `sequence` lists node names with a `-` prefix for a reversed step, `count`
   counts the haplotypes that take the walk, 1 when absent, and `haplotype` names
   the haplotype the walk is part of, see [Fragments](folding.md#fragments). Any
   other field a track has comes back on the folded track
@@ -36,7 +36,7 @@
 `Unfolded` by its `folded`. Both have:
 
 - `threshold`, and `haplotypes`, the distinct haplotypes of every input track,
-  the reference among them: the summed `freq` where no track has a `haplotype`
+  the reference among them: the summed `count` where no track has a `haplotype`
 - `nodes` and `tracks`, `layoutTubeMap` input
 - `members`, `branches` and `walks`, empty when `folded` is false
 
@@ -75,7 +75,7 @@
   - `label`: the one walk's name, the haplotype where several walks of one
     haplotype share the track, or `439 haplotypes`
   - `sequence`
-  - `freq`: the walks it holds, each by its own `freq`, and `haplotypes`: the
+  - `count`: the walks it holds, each by its own `count`, and `haplotypes`: the
     distinct haplotypes they are
   - `sourceTrackID`: its `id` when the input walk had none
   - `variation`: what the track hides, see
@@ -196,7 +196,7 @@ Every renderer should print the same text, so the package makes it:
   decimal with a trailing `.0` dropped, none from 100 of the unit
 - `track.label`, or `trackLabel(haplotypes, names)`
 - The reference's `label` is its name, followed by `and 1 identical haplotype`
-  where its track came with a `freq` over 1; `referenceLabel(name, haplotypes)`
+  where its track came with a `count` over 1; `referenceLabel(name, haplotypes)`
   gives the same text
 - Every count a label prints is of haplotypes, never of walks
 

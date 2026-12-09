@@ -25,7 +25,7 @@ const fold = foldRuns(
 - `reference.nodes` are the reference's nodes in its order, each
   `{ name, sequenceLength }` of 1 bp or more, and `starts` where each begins
 - `tracks` are the other walks, each
-  `{ name, freq, haplotype, sourceTrackID, indexOfFirstBase }` as in
+  `{ name, count, haplotype, sourceTrackID, indexOfFirstBase }` as in
   [Input](result.md#input) without `sequence`
 - Walk `t`'s stretches are entries `offsets[t]` to `offsets[t + 1]` of the
   `stretches` arrays, in the walk's order. A stretch is reference nodes the walk

@@ -4,17 +4,17 @@ export interface WalkVariation {
   insertedBp: number
   skippedBp: number
   lengthOnlyBp: number
-  freq: number
+  count: number
 }
 
-function spread(amounts: { bp: number; freq: number }[]) {
+function spread(amounts: { bp: number; count: number }[]) {
   const sorted = [...amounts].sort((a, b) => a.bp - b.bp)
-  const half = sorted.reduce((sum, a) => sum + a.freq, 0) / 2
+  const half = sorted.reduce((sum, a) => sum + a.count, 0) / 2
   let passed = 0
   let median = 0
   let found = false
-  for (const { bp, freq } of sorted) {
-    passed += freq
+  for (const { bp, count } of sorted) {
+    passed += count
     if (!found && passed >= half) {
       median = bp
       found = true
@@ -31,17 +31,17 @@ function spread(amounts: { bp: number; freq: number }[]) {
 export function variationOf(walks: WalkVariation[]) {
   const result: TrackVariation = {
     foldedAwayBp: spread(
-      walks.map(w => ({ bp: w.insertedBp + w.skippedBp, freq: w.freq })),
+      walks.map(w => ({ bp: w.insertedBp + w.skippedBp, count: w.count })),
     ),
-    insertedBp: spread(walks.map(w => ({ bp: w.insertedBp, freq: w.freq }))),
-    skippedBp: spread(walks.map(w => ({ bp: w.skippedBp, freq: w.freq }))),
+    insertedBp: spread(walks.map(w => ({ bp: w.insertedBp, count: w.count }))),
+    skippedBp: spread(walks.map(w => ({ bp: w.skippedBp, count: w.count }))),
     lengthOnlyBp: spread(
-      walks.map(w => ({ bp: w.lengthOnlyBp, freq: w.freq })),
+      walks.map(w => ({ bp: w.lengthOnlyBp, count: w.count })),
     ),
   }
   return result
 }
 
 export const noVariation = variationOf([
-  { insertedBp: 0, skippedBp: 0, lengthOnlyBp: 0, freq: 1 },
+  { insertedBp: 0, skippedBp: 0, lengthOnlyBp: 0, count: 1 },
 ])

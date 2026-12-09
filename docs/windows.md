@@ -59,7 +59,7 @@ by `tubes: { stat: 'band' }` and unbanded.
 
 - The folded pictures are tubes, one per distinct folded walk, laid out with a
   linear node width at a bp to the px that fits the window and a tube width log
-  of the frequency; linear makes the 439 haplotype tube 6,585 px wide
+  of the count; linear makes the 439 haplotype tube 6,585 px wide
 - chr15 reads better banded, above: its seven walks each carry several alleles,
   so a tube cannot take one branch's colour. `chr15-alleles-fold-50.png` is the
   same fold as tubes, and `chr1-deletion-fold-1000-clustered-banded.png` the

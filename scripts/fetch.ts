@@ -8,7 +8,12 @@ import type { GraphTables } from '@gmod/gfa-tabix'
 function distinctTracks({ nodes, walks }: GraphTables, reference: string) {
   const groups = new Map<
     string,
-    { name: string; sequence: string[]; freq: number; indexOfFirstBase: number }
+    {
+      name: string
+      sequence: string[]
+      count: number
+      indexOfFirstBase: number
+    }
   >()
   walks.names.forEach((name, p) => {
     const sequence: string[] = []
@@ -19,12 +24,12 @@ function distinctTracks({ nodes, walks }: GraphTables, reference: string) {
     const key = name === reference ? reference : sequence.join()
     const group = groups.get(key)
     if (group) {
-      group.freq++
+      group.count++
     } else {
       groups.set(key, {
         name,
         sequence,
-        freq: 1,
+        count: 1,
         indexOfFirstBase: walks.starts[p]!,
       })
     }

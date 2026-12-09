@@ -253,7 +253,7 @@ export function drawTubeMap(
               ? [{ folded, first }]
               : []
           })
-          .sort((a, b) => b.folded.freq - a.folded.freq)
+          .sort((a, b) => b.folded.count - a.folded.count)
           .slice(0, 8)
   const colors = trackColors(layout, fold)
   const { minX, maxX, minY, maxY } = layout.bounds

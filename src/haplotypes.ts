@@ -11,7 +11,7 @@ export function haplotypeCounter(tracks: WalkFields[]) {
       const key = haplotypeKey(tracks, index)
       weights.set(
         key,
-        Math.max(weights.get(key) ?? 0, tracks[index]?.freq ?? 1),
+        Math.max(weights.get(key) ?? 0, tracks[index]?.count ?? 1),
       )
     }
     return [...weights.values()].reduce((sum, weight) => sum + weight, 0)

@@ -28,7 +28,7 @@ const linear = (basesPerPixel: number) =>
   }) satisfies TubeMapSpec
 
 const logTubes = {
-  encoding: { strokeWidth: { field: 'frequency', scale: { type: 'log' } } },
+  encoding: { strokeWidth: { field: 'count', scale: { type: 'log' } } },
 } satisfies TubeMapSpec['tubes']
 
 function layout(nodes: InputNode[], tracks: InputTrack[], spec: TubeMapSpec) {
@@ -102,7 +102,7 @@ function mostCarried(fold: Folded, most: number) {
     fold.tracks[0]!,
     ...fold.tracks
       .slice(1)
-      .sort((a, b) => b.freq - a.freq)
+      .sort((a, b) => b.count - a.count)
       .slice(0, most),
   ]
   const stepped = new Set(tracks.flatMap(t => t.sequence.map(nodeName)))
@@ -121,7 +121,7 @@ for (const { id, title, file, drawnAt } of windows) {
     throw new Error(`${file} is missing; run pnpm fetch`)
   }
   const window: Window = JSON.parse(readFileSync(file, 'utf8'))
-  const haplotypes = window.tracks.reduce((sum, t) => sum + (t.freq ?? 1), 0)
+  const haplotypes = window.tracks.reduce((sum, t) => sum + (t.count ?? 1), 0)
   const row = (label: string, m: ReturnType<typeof measure>) =>
     `| ${id} | ${label} | ${count(m.nodes)} | ${count(m.walks)} | ${count(m.banded.columns)} | ${count(m.banded.px)} | ${count(m.unbanded.columns)} | ${count(m.unbanded.px)} |`
   if (drawnAt === undefined) {

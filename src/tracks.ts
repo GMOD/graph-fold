@@ -10,6 +10,16 @@ export function trackName(track: WalkFields, index: number) {
   return track.name ?? `track ${index}`
 }
 
+export function refuseFreq(tracks: WalkFields[]) {
+  tracks.forEach((track, index) => {
+    if ('freq' in track) {
+      throw new Error(
+        `Track ${trackName(track, index)} states freq, which is count since 4.0: the haplotypes a track stands for`,
+      )
+    }
+  })
+}
+
 function groupWalks(
   foldedWalks: FoldedWalkDraft[],
   marked: Map<number, string[]>,
@@ -50,14 +60,14 @@ function haplotypeVariation<T extends WalkFields>(
             insertedBp,
             skippedBp,
             lengthOnlyBp,
-            freq: walk.freq,
+            count: walk.count,
           }
         : {
             ...seen,
             insertedBp: seen.insertedBp + insertedBp,
             skippedBp: seen.skippedBp + skippedBp,
             lengthOnlyBp: seen.lengthOnlyBp + lengthOnlyBp,
-            freq: Math.max(seen.freq, walk.freq),
+            count: Math.max(seen.count, walk.count),
           },
     )
   }
@@ -91,7 +101,7 @@ export function foldedTracks<T extends WalkFields>(
     name: refName,
     label: referenceLabel(refName, refHaplotypes),
     sequence: referenceSequence,
-    freq: refTrack.freq ?? 1,
+    count: refTrack.count ?? 1,
     haplotypes: refHaplotypes,
     sourceTrackID: refTrack.sourceTrackID ?? 0,
     names: [refName],
@@ -104,7 +114,7 @@ export function foldedTracks<T extends WalkFields>(
     for (const { walk } of held) {
       trackOfWalk.set(walk.index, id)
     }
-    const freq = held.reduce((sum, { walk }) => sum + walk.freq, 0)
+    const count = held.reduce((sum, { walk }) => sum + walk.count, 0)
     const haplotypes = haplotypesIn(held.map(({ walk }) => walk.index))
     const names = held.map(({ walk }) => walk.name)
     const byHaplotype = haplotypeVariation(tracks, held)
@@ -117,7 +127,7 @@ export function foldedTracks<T extends WalkFields>(
         held.length === 1 ? names : byHaplotype.map(h => h.name),
       ),
       sequence: first.sequence,
-      freq,
+      count,
       haplotypes,
       sourceTrackID: tracks[first.walk.index]!.sourceTrackID ?? id,
       names,

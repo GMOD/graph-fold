@@ -28,7 +28,7 @@ export interface CoreWalk {
   index: number
   row: number
   name: string
-  freq: number
+  count: number
   anchors: Anchor[]
   steps: number
   bp: number
@@ -114,7 +114,7 @@ export function foldWindow<T extends WalkFields>(
   const refLength = frame.offsets.at(-1)!
   const refWalk = {
     name: referenceTrack.name,
-    freq: referenceTrack.freq,
+    count: referenceTrack.count,
     track: 0,
     originalBp: refLength,
     foldedBp: refLength,
@@ -130,7 +130,7 @@ export function foldWindow<T extends WalkFields>(
       walk.index,
       {
         name: walk.name,
-        freq: walk.freq,
+        count: walk.count,
         track: trackOfWalk.get(walk.index) ?? 0,
         ...amounts,
       } satisfies FoldedWalk,

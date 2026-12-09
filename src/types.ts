@@ -7,7 +7,7 @@ export interface InputNode {
 
 export interface WalkFields {
   name?: string
-  freq?: number
+  count?: number
   haplotype?: string
   indexOfFirstBase?: number
   sourceTrackID?: number
@@ -131,7 +131,7 @@ export interface FoldedTrackFields {
   name: string
   label: string
   sequence: string[]
-  freq: number
+  count: number
   haplotypes: number
   sourceTrackID: number
   names: string[]
@@ -202,7 +202,7 @@ export interface FoldedStep {
 
 export interface FoldedWalk {
   name: string
-  freq: number
+  count: number
   track: number
   originalBp: number
   foldedBp: number

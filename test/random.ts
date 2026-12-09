@@ -123,7 +123,7 @@ export function randomGraph(seed: number, placed = false) {
   const walks: InputTrack[] = Array.from({ length: walkCount }, (_, w) => ({
     ...(random.chance(0.95) ? { name: `hap${w}` } : {}),
     sequence: random.chance(0.02) ? [] : randomWalk(random, refSteps, offNode),
-    ...(random.chance(0.7) ? {} : { freq: 1 + random.below(3) }),
+    ...(random.chance(0.7) ? {} : { count: 1 + random.below(3) }),
     ...(named ? { haplotype: `h${random.below(haplotypes)}` } : {}),
     ...(random.chance(0.3) ? { indexOfFirstBase: random.below(1000) } : {}),
     ...(random.chance(0.2) ? { sourceTrackID: random.below(50) } : {}),
@@ -139,7 +139,7 @@ export function randomGraph(seed: number, placed = false) {
     name: 'ref',
     sequence: refSteps,
     indexOfFirstBase: random.below(100_000),
-    ...(random.chance(0.2) ? { freq: 2 } : {}),
+    ...(random.chance(0.2) ? { count: 2 } : {}),
   }
   const tracks = [
     ...walks.slice(0, reference),

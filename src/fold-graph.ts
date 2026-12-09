@@ -3,7 +3,7 @@ import { whyEndsUnreadable } from './ends.ts'
 import { foldWindow } from './fold-window.ts'
 import { stepsBetween } from './length-only.ts'
 import { isReversedStep, nodeName } from './steps.ts'
-import { trackName } from './tracks.ts'
+import { refuseFreq, trackName } from './tracks.ts'
 import { unfolded, whyRefused } from './unfolded.ts'
 
 import type { Anchor } from './chain.ts'
@@ -85,7 +85,7 @@ function stepsWindow<T extends InputTrack>(
       index,
       row: index,
       name: trackName(track, index),
-      freq: track.freq ?? 1,
+      count: track.count ?? 1,
       anchors,
       steps: track.sequence.length,
       bp,
@@ -120,6 +120,7 @@ export function foldGraph<N extends InputNode, T extends InputTrack>(
     ends,
     openSites,
   } = options
+  refuseFreq(tracks)
   const { window, missing } = stepsWindow(nodes, tracks, reference)
   const reason =
     window.refNames.length === 0

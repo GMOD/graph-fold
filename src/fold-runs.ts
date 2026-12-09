@@ -1,6 +1,7 @@
 import { whyEndsUnreadable } from './ends.ts'
 import { foldWindow } from './fold-window.ts'
 import { offsetsOf } from './steps.ts'
+import { refuseFreq } from './tracks.ts'
 import { unfolded, whyRefused } from './unfolded.ts'
 
 import type { Anchor } from './chain.ts'
@@ -156,7 +157,7 @@ function runsWindow<T extends WalkFields>(
       index: t + 1,
       row: t,
       name: track.name ?? `track ${t + 1}`,
-      freq: track.freq ?? 1,
+      count: track.count ?? 1,
       anchors,
       steps: step,
       bp,
@@ -186,6 +187,7 @@ export function foldRuns<T extends WalkFields>(
     inversions = 'walk',
     openSites,
   } = options
+  refuseFreq(input.tracks)
   const index = referenceIndex(input)
   const reason = whyRunsUnreadable(input, index, threshold, referenceRevisits)
   const result: FoldResult<ReferenceNode, T> =
