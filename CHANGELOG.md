@@ -1,3 +1,21 @@
+## [4.0.0](https://github.com/GMOD/graph-fold/compare/v3.0.0...v4.0.0) (2026-12-09)
+
+### Bug Fixes
+
+- Prove lays out its pictures with tubemap-core's TubeMapSpec, where it passed nodeWidthOption, layers, basesPerPixel and freqWidth, which tubemap-core 4 and 5 ignore, so every picture and the table's banded columns came out at default widths; it looks for an expected branch among all but departures, where it skipped every open branch and so missed chr16's inversion at 5000 bp, open since 2.0.0 because the 2.2 kb of reference read before it is under the threshold; and a branch with no bp is captioned by its form, walk end, where it read 0 bp. The pictures are redrawn from 3.0.0's folds ([5f33efc](https://github.com/GMOD/graph-fold/commit/5f33efc3dc5adb7ae7f546c27abda68120e065ef))
+
+### Chores
+
+- Typecheck covers scripts/, so an option prove passes that tubemap-core does not take fails the check, as nodeWidthOption, layers, basesPerPixel and freqWidth did unseen ([f25a9f4](https://github.com/GMOD/graph-fold/commit/f25a9f4fcd42c29e70628663e6dd5a7fdd5388e9))
+
+### Documentation
+
+- The windows table and the AMY1, C4 and chr16 lines are those pnpm prove gives on 3.0.0: AMY1 keeps 95 junction branches at every threshold, in groups tens to hundreds of bp wide rather than within a few bp, 25 repeat branches at 5000 bp where it said 23, and 166 distinct folded walks; C4's 26.4 kb copy folds as a replacement; chr16's inversion is open at 5000 bp ([6c93430](https://github.com/GMOD/graph-fold/commit/6c9343058a4b784eacb61fb814444e3b9b14a84f))
+
+### Features
+
+- The haplotypes a track or walk stands for are its count, where they were its freq, as tubemap-core 6.0.0 spells them; a track that still states freq is refused naming the track, where it counted as 1, tubemap-core moves to ^6.0.0 and docs/upgrading-to-4.0.md lists the change; the golden corpus and fixtures carry the new key, and random.json's hashes are recomputed since they cover the key ([13d3517](https://github.com/GMOD/graph-fold/commit/13d351766f105f149feb80fd9ffe2db26b135acb))
+
 ## [3.0.0](https://github.com/GMOD/graph-fold/compare/v2.2.0...v3.0.0) (2026-12-07)
 
 ### Bug Fixes
