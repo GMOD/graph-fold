@@ -12,6 +12,14 @@ minimumReleaseAgeExclude:
   - '@gmod/*'
   - '@jbrowse/*'
   - generic-filehandle2
+  # Dev tools taken ahead of the quarantine, with the platform binaries their
+  # versions pull in
+  - oxlint@1.97.0
+  - '@oxlint/*'
+  - oxfmt@0.82.0
+  - '@oxfmt/*'
+  - tsrs@7.1.0-rc.2
+  - '@tsrs/*'
 allowBuilds:
   esbuild: true
   unrs-resolver: true
