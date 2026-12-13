@@ -1,3 +1,13 @@
+## [4.1.0](https://github.com/GMOD/graph-fold/compare/v4.0.0...v4.1.0) (2026-12-13)
+
+### Features
+
+- A folded result lists in mergedSites the sites it merged into the backbone, each { leaves, rejoins } as a branch's site with the haplotypes of its walks: every pair of steps of a run the chain kept whose walk leaves the reference there by less than the threshold, at a site no walk draws a branch at, so a run the chain drops or trims is part of the site around it. A reversed run of 4950 bp drawn as one inversion merges no site, where reading the reference steps alone finds one in its last 50 bp, and a 10 bp reversed run inside a 1.6 kb detour merges none, where reading them finds two. The goldens add the field and are otherwise unchanged ([18cc9b0](https://github.com/GMOD/graph-fold/commit/18cc9b0f132d9301fa7041aa2b83f675725d3286))
+
+### Other Changes
+
+- Dev dependencies move to their latest ahead of the release-age wait, which lets oxlint 1.97.0, oxfmt 0.82.0 and tsrs 7.1.0-rc.2 and their platform binaries past it by name: lint, format check, typecheck and the 253 tests pass on them ([4650ffa](https://github.com/GMOD/graph-fold/commit/4650ffaac700301fb3849d1b6b6fd5105dbac178))
+
 ## [4.0.0](https://github.com/GMOD/graph-fold/compare/v3.0.0...v4.0.0) (2026-12-09)
 
 ### Bug Fixes
