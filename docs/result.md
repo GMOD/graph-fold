@@ -142,6 +142,13 @@
   - `beyond`, only on a departure that continues past the window: where on the
     reference its far end is
   - `cluster` and `alleles`, only on a clustered branch
+- `mergedSites`, in reference order: each site, `{ leaves, rejoins }` as a
+  branch's `site`, where every walk that leaves the reference between two steps
+  of one of its runs does so by less than the threshold of its own sequence and
+  of reference it skips, so the fold merged it into the backbone and drew
+  nothing for it, with the `haplotypes` of those walks. A site where any walk
+  draws a branch is not merged, and a run the fold drops or trims is part of the
+  site between the steps around it, never a site of its own
 - `walks`: one per input track, in the order of the input: `track` is the `id`
   of its folded track, and
   `originalBp = foldedBp - skippedBp - clippedBp + insertedBp + outerBp`.

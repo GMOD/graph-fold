@@ -1,3 +1,4 @@
+import { firstRef, lastRef } from './chain.ts'
 import { alleleKey, clusterLeaders } from './cluster.ts'
 
 import type { Allele } from './cluster.ts'
@@ -7,7 +8,8 @@ import type {
   DrawnRun,
   PreparedWalk,
 } from './prepare-walks.ts'
-import type { SiteRef } from './types.ts'
+import type { ReferenceFrame } from './reference.ts'
+import type { MergedSite, SiteRef } from './types.ts'
 
 export function siteKeyOf({ leaves, rejoins }: SiteRef) {
   return `${leaves}:${rejoins}`
@@ -87,3 +89,41 @@ export function drawnWalks(
 }
 
 export type DrawnWalk = ReturnType<typeof drawnWalks>[number]
+
+export function mergedSites(
+  walks: PreparedWalk[],
+  { refBp, endBp, siteOf }: ReferenceFrame,
+  haplotypesIn: (walks: Iterable<number>) => number,
+) {
+  const sites = new Map<string, { site: SiteRef; walks: Set<number> }>()
+  const drawn = new Set<string>()
+  for (const { runs, index } of walks) {
+    for (const { anchors, detours } of runs) {
+      const drawnPairs = new Set(detours.map(detour => detour.pair))
+      anchors.forEach((anchor, pair) => {
+        const before = anchors[pair - 1]
+        if (before !== undefined) {
+          const left = Math.min(lastRef(before), firstRef(anchor)) + 1
+          const right = Math.max(lastRef(before), firstRef(anchor))
+          if (anchor.bp > endBp(before) || refBp(left, right) > 0) {
+            const site = siteOf({ left, right, inserted: 0 })
+            const key = siteKeyOf(site)
+            if (drawnPairs.has(pair)) {
+              drawn.add(key)
+            } else {
+              const seen = sites.get(key) ?? { site, walks: new Set() }
+              sites.set(key, { site, walks: seen.walks.add(index) })
+            }
+          }
+        }
+      })
+    }
+  }
+  return [...sites]
+    .filter(([key]) => !drawn.has(key))
+    .map(([, { site, walks: carried }]): MergedSite => ({
+      ...site,
+      haplotypes: haplotypesIn(carried),
+    }))
+    .sort((a, b) => a.leaves - b.leaves || a.rejoins - b.rejoins)
+}

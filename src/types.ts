@@ -67,6 +67,10 @@ export interface SiteRef {
   rejoins: number
 }
 
+export interface MergedSite extends SiteRef {
+  haplotypes: number
+}
+
 export interface FoldOptions {
   threshold?: number
   // every allele of a site that carries sequence of its own is one band,
@@ -226,6 +230,7 @@ export interface Folded<T extends WalkFields = InputTrack> extends FoldSummary {
   folded: true
   nodes: FoldedNode[]
   tracks: FoldedTrack<T>[]
+  mergedSites: MergedSite[]
 }
 
 export interface Unfolded<

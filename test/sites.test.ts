@@ -305,3 +305,51 @@ describe('a site past the window', () => {
     ])
   })
 })
+
+describe('the merged sites', () => {
+  const ref = (sequence: string[]): InputTrack => ({ name: 'ref', sequence })
+  const walk = (haplotype: string, sequence: string[]): InputTrack => ({
+    name: `${haplotype}#c`,
+    haplotype,
+    sequence,
+  })
+  const merged = (
+    lengths: Record<string, number>,
+    tracks: InputTrack[],
+    threshold = 1000,
+  ) => {
+    const result = foldGraph(nodesOf(lengths), tracks, { threshold })
+    return result.folded ? result.mergedSites : undefined
+  }
+
+  test('are each site whose every walk leaves the reference by less than the threshold, with the haplotypes that walk it', () => {
+    expect(
+      merged({ a: 1000, b: 1000, c: 1000, x: 10, y: 20, z: 2000 }, [
+        ref(['a', 'b', 'c']),
+        walk('h1', ['a', 'x', 'b', 'c']),
+        walk('h2', ['a', 'y', 'b', 'c']),
+        walk('h3', ['a', 'b', 'z', 'c']),
+        walk('h4', ['a', 'b', 'x', 'c']),
+        walk('h5', ['a', 'c']),
+      ]),
+    ).toEqual([{ leaves: 1000, rejoins: 1000, haplotypes: 2 }])
+  })
+
+  test('hold none of a reversed run the fold draws as one inversion', () => {
+    expect(
+      merged({ a: 1000, b1: 4900, b2: 50, c: 1000 }, [
+        ref(['a', 'b1', 'b2', 'c']),
+        walk('h1', ['a', '-b2', '-b1', 'c']),
+      ]),
+    ).toEqual([])
+  })
+
+  test('hold none of a short reversed run the fold drops inside a longer detour', () => {
+    expect(
+      merged({ a: 1000, m: 600, b: 10, n: 600, c: 1000, x: 800, y: 800 }, [
+        ref(['a', 'm', 'b', 'n', 'c']),
+        walk('h1', ['a', 'x', '-b', 'y', 'c']),
+      ]),
+    ).toEqual([])
+  })
+})

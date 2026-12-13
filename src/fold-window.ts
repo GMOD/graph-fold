@@ -6,7 +6,7 @@ import { haplotypeCounter, haplotypesOf } from './haplotypes.ts'
 import { nodeRegistry } from './node-registry.ts'
 import { prepareWalks } from './prepare-walks.ts'
 import { referenceFrame } from './reference.ts'
-import { drawnWalks, openSiteTest, siteLeaders } from './sites.ts'
+import { drawnWalks, mergedSites, openSiteTest, siteLeaders } from './sites.ts'
 import { foldedTracks } from './tracks.ts'
 
 import type { Backbone } from './backbone.ts'
@@ -149,6 +149,7 @@ export function foldWindow<T extends WalkFields>(
     tracks: [referenceTrack, ...haplotypeTracks],
     members: fold.nodes.memberLists(),
     branches,
+    mergedSites: mergedSites(walks, frame, haplotypesIn),
     walks: tracks.map((_, index) => walkOfInput.get(index) ?? refWalk),
   }
   return result
