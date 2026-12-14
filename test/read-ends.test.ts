@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'vitest'
 
 import { foldGraph, foldProblems } from '../src/index.ts'
-import { branchNodes, nodesOf } from './helpers.ts'
+import { branchNodes, nodeName, nodesOf } from './helpers.ts'
 
 import type { EndKind, InputTrack, WalkEnds } from '../src/index.ts'
 
@@ -276,5 +276,37 @@ describe('a run under the threshold at the edge of a read where the walk goes on
     )
     expect(narrow).toEqual(wide)
     expect(narrow).toEqual(['-c', 'a,b'])
+  })
+})
+
+// HG03942#1 at AMY1, chr1:103.73 Mb: its contig starts on the reference, walks
+// 2,099 bp of it, 74,997 bp of its own and turns back over the same 2,099 bp
+// against the reference, a run under a 2,500 bp threshold at an end the walk
+// starts at
+describe('a run under the threshold at an end the walk starts at, before a turn through its own sequence', () => {
+  const nowhere = { kind: 'nowhere' as const }
+  const nodes = nodesOf({ p: 5000, q: 5000, r: 300, x: 5000 })
+  const tracks: InputTrack[] = [
+    { name: 'ref', sequence: ['p', 'q', 'r'] },
+    { name: 'hap', sequence: ['r', 'x', '-r', '-q', '-p'] },
+  ]
+  const walkEnds = ends([
+    [edge, edge],
+    [nowhere, edge],
+  ])
+  const fold = (threshold: number) =>
+    foldGraph(nodes, tracks, { threshold, ends: walkEnds })
+
+  test('keeps the walk through its own sequence over the threshold, as a lower threshold draws it', () => {
+    for (const threshold of [200, 1000]) {
+      const folded = fold(threshold)
+      expect(foldProblems(nodes, tracks, folded, walkEnds)).toEqual([])
+      const route = folded.tracks[folded.walks[1]!.track]!.sequence
+      const own = branchNodes(folded).filter(node =>
+        route.some(step => nodeName(step) === node.name),
+      )
+      expect(own.map(node => node.sequenceLength)).toEqual([5000])
+      expect(folded.walks[1]!.outerBp).toBe(0)
+    }
   })
 })

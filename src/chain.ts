@@ -118,6 +118,11 @@ export const runBp = (run: Run, offsets: number[]) => {
   return offsets[end]! - offsets[start]!
 }
 
+function ownBpBetween(before: Run, after: Run, offsets: number[]) {
+  const { from, to, bp } = before.anchors.at(-1)!
+  return after.anchors[0]!.bp - bp - (offsets[to]! - offsets[from]!)
+}
+
 function withoutShortRun(
   runs: Run[],
   offsets: number[],
@@ -128,9 +133,15 @@ function withoutShortRun(
   let shortestBp = threshold
   const first = read[0] ? 0 : 1
   const last = read[1] ? runs.length - 1 : runs.length - 2
+  const outermost = runs.length - 1
+  const endBesideLongOwn = (r: number) =>
+    r === 0
+      ? ownBpBetween(runs[0]!, runs[1]!, offsets) >= threshold
+      : r === outermost &&
+        ownBpBetween(runs[r - 1]!, runs[r]!, offsets) >= threshold
   for (let r = first; r <= last && runs.length > 1; r++) {
     const bp = runBp(runs[r]!, offsets)
-    if (bp < shortestBp) {
+    if (bp < shortestBp && !endBesideLongOwn(r)) {
       shortest = r
       shortestBp = bp
     }

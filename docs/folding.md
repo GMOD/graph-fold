@@ -41,6 +41,12 @@
     the threshold, both runs are drawn
   - a run beside a `beyond` end: the walk goes on along the reference past the
     read, which cannot tell how far
+  - a first or last run with the threshold or more of the walk's own sequence
+    between it and the next run in: dropped, that sequence would lie before the
+    walk's first reference step or after its last, where it is drawn as nothing.
+    At chr1:103.73 Mb HG03942#1's contig starts on 2,099 bp of reference, walks
+    74,997 bp of its own and turns back over the same reference, which a 2,500
+    bp threshold drew as starting at the turn
   - a walk's only run
 - Short runs are dropped one at a time, shortest first, and of two equally
   short, the one the walk reaches first, read as below. A step back into the
