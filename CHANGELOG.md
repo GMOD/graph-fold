@@ -1,3 +1,9 @@
+## [4.1.1](https://github.com/GMOD/graph-fold/compare/v4.1.0...v4.1.1) (2026-12-15)
+
+### Bug Fixes
+
+- A first or last run under the threshold is kept where the threshold or more of the walk's own sequence lies between it and the next run, since dropping it put that sequence before the walk's first reference step or after its last, drawn as nothing ([66317e0](https://github.com/GMOD/graph-fold/commit/66317e07e9f68a8c36fe168dd7700417d01b4046))
+
 ## [4.1.0](https://github.com/GMOD/graph-fold/compare/v4.0.0...v4.1.0) (2026-12-13)
 
 ### Features
