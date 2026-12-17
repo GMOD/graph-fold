@@ -1,4 +1,5 @@
 import { passesOf } from './backbone.ts'
+import { droppedFrom } from './chain.ts'
 import { firstLoaded, lastLoaded, readsBackward } from './length-only.ts'
 import { repeatSpans } from './walk-branches.ts'
 
@@ -20,6 +21,10 @@ export interface Visit {
   clipped: number
   largestHidden: number
   largestSkipped: number
+  // of the bp not walked, those the walk passes in a run the fold dropped, and
+  // of them those it reads the other way than the step
+  passed: number
+  turned: number
 }
 
 function visitOf(
@@ -38,6 +43,8 @@ function visitOf(
     clipped: 0,
     largestHidden: 0,
     largestSkipped: 0,
+    passed: 0,
+    turned: 0,
   } satisfies Visit
 }
 
@@ -83,6 +90,7 @@ export function walkScope(fold: Fold, walk: DrawnWalk) {
   )
   return {
     walk,
+    dropped: droppedFrom(walk.anchors, walk.runs),
     visits,
     totals,
     against,
@@ -182,7 +190,7 @@ export function inWalkOrder(
 export function foldedSteps(visits: Visit[]) {
   return visits.flatMap((visit, step) => {
     const { kind, node, length, walked, absorbed, clipped } = visit
-    const { largestHidden, largestSkipped } = visit
+    const { largestHidden, largestSkipped, passed, turned } = visit
     const insertedBp =
       kind === 'segment' ? absorbed : Math.max(0, absorbed + clipped - length)
     const skippedBp =
@@ -203,6 +211,7 @@ export function foldedSteps(visits: Visit[]) {
             clippedBp: clipped,
             largestInsertedBp: largestHidden,
             largestSkippedBp: largestSkipped,
+            ...(passed > 0 ? { passedBp: passed, turnedBp: turned } : {}),
           } satisfies FoldedStep,
         ]
       : []

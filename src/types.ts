@@ -202,6 +202,11 @@ export interface FoldedStep {
   clippedBp: number
   largestInsertedBp: number
   largestSkippedBp: number
+  // of skippedBp, the bp the walk does pass, in a run too short to keep, as an
+  // inversion under the threshold is, and of those the bp it reads the other
+  // way than the step; absent where it passes none
+  passedBp?: number
+  turnedBp?: number
 }
 
 export interface FoldedWalk {

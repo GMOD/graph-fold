@@ -2962,3 +2962,104 @@ describe('a track that states freq', () => {
     )
   })
 })
+
+describe('a run the fold drops is told from reference the walk skips', () => {
+  // `kept` takes b's inversion with a long insertion beside it, which cuts the
+  // backbone at b's ends
+  const lengths = { a: 5000, b: 800, c: 5000, x: 3000, y: 780 }
+  const stepOn = (walk: string, node: string) => {
+    const result = fold(lengths, ['a b c', 'a x b c', 'a b x c', walk], {
+      threshold: 1000,
+    })
+    const { track, steps } = result.walks[3]!
+    const at = result.tracks[track]!.sequence.indexOf(node)
+    expect(at).toBeGreaterThanOrEqual(0)
+    return steps.find(step => step.step === at)
+  }
+
+  test('a short inversion is passed, and turned', () => {
+    expect(stepOn('a -b c', 'b')).toMatchObject({
+      skippedBp: 800,
+      insertedBp: 0,
+      passedBp: 800,
+      turnedBp: 800,
+    })
+  })
+
+  test('other sequence in its place, and a short deletion, are not', () => {
+    for (const walk of ['a y c', 'a c']) {
+      const step = stepOn(walk, 'b')
+      expect(step).toMatchObject({ skippedBp: 800 })
+      expect(step).not.toHaveProperty('passedBp')
+      expect(step).not.toHaveProperty('turnedBp')
+    }
+  })
+
+  test('the same walk stored back to front says the same', () => {
+    expect(stepOn('-c b -a', '-b')).toMatchObject({
+      skippedBp: 800,
+      passedBp: 800,
+      turnedBp: 800,
+    })
+  })
+
+  // on 3,000 random graphs, over the folded reference nodes a walk's track steps
+  // once: the walk is on the node exactly where it steps some node merged into it
+  test('a walk is on a node its track steps exactly where it steps some of it', () => {
+    let passing = 0
+    const wrong: string[] = []
+    for (let seed = 1; seed <= 3000; seed++) {
+      const { nodes, tracks, options } = randomGraph(seed, true)
+      const result = foldGraph(nodes, tracks, {
+        ...options,
+        inversions: 'walk',
+      })
+      if (result.folded) {
+        const reference = options.reference ?? 0
+        const bp = new Map(
+          nodes.map(n => [n.name, n.sequenceLength ?? n.seq?.length ?? 0]),
+        )
+        const start = new Map<string, number>()
+        let at = tracks[reference]!.indexOfFirstBase ?? 0
+        for (const step of tracks[reference]!.sequence) {
+          start.set(nodeName(step), at)
+          at += bp.get(nodeName(step)) ?? 0
+        }
+        const folded = new Map(result.nodes.map(n => [n.name, n]))
+        result.walks.forEach((walk, w) => {
+          const own = new Set(tracks[w]!.sequence.map(nodeName))
+          const sequence = result.tracks[walk.track]!.sequence
+          const names = sequence.map(nodeName)
+          const differs = new Map(walk.steps.map(s => [s.step, s]))
+          names.forEach((name, s) => {
+            const node = folded.get(name)!
+            if (
+              node.kind === 'reference' &&
+              names.indexOf(name) === names.lastIndexOf(name)
+            ) {
+              const held = [...start].filter(
+                ([n, p]) =>
+                  p >= node.refStart! &&
+                  p < node.refEnd! &&
+                  (bp.get(n) ?? 0) > 0,
+              )
+              const step = differs.get(s)
+              passing += step?.passedBp ? 1 : 0
+              const on =
+                node.sequenceLength -
+                  (step?.skippedBp ?? 0) -
+                  (step?.clippedBp ?? 0) +
+                  (step?.passedBp ?? 0) >
+                0
+              if (on !== held.some(([n]) => own.has(n))) {
+                wrong.push(`${seed} ${walk.name} ${name} ${on}`)
+              }
+            }
+          })
+        })
+      }
+    }
+    expect(passing).toBeGreaterThan(100)
+    expect(wrong).toEqual([])
+  })
+})

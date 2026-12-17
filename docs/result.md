@@ -162,8 +162,13 @@
   `largestInsertedBp`, the most bp off the reference between two consecutive
   reference steps the walk keeps, and `largestSkippedBp`, the most reference
   between two such steps. Both are under the threshold, and count loaded
-  sequence only. `lengthOnlyBp` is the bp of the walk's length-only nodes that
-  the fold folded away and draws no node for, part of its `insertedBp`
+  sequence only. `passedBp` is how much of `skippedBp` the walk does pass, in a
+  run under the threshold that the fold dropped, as a short inversion is, and
+  `turnedBp` how much of that it reads the other way than the step. Both are
+  absent where it passes none. A walk is on the node where
+  `skippedBp - passedBp` is less than its length. `lengthOnlyBp` is the bp of
+  the walk's length-only nodes that the fold folded away and draws no node for,
+  part of its `insertedBp`
 
 ### Node names
 

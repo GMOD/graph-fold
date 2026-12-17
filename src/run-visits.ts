@@ -14,7 +14,7 @@ import {
   reportRunDetours,
 } from './walk-branches.ts'
 
-import type { Anchor } from './chain.ts'
+import type { Anchor, Stretch } from './chain.ts'
 import type { Fold } from './fold-window.ts'
 import type { DrawnDetour, DrawnRun } from './prepare-walks.ts'
 import type { LengthOnlyVisit, Visit, WalkScope } from './visits.ts'
@@ -119,10 +119,29 @@ function runElements(
 
 type RunElements = ReturnType<typeof runElements>
 
+// the reference steps from left up to right that the walk passes in a run the
+// fold dropped, each with whether it only reads it the other way than `run`
+function passedBetween(
+  dropped: readonly Stretch[],
+  run: DrawnRun,
+  left: number,
+  right: number,
+) {
+  const turnedAt = new Map<number, boolean>()
+  for (const { from, to, reversed } of dropped) {
+    const turned = reversed !== run.reversed
+    for (let ref = Math.max(left, from); ref < Math.min(right, to); ref++) {
+      turnedAt.set(ref, turned && turnedAt.get(ref) !== false)
+    }
+  }
+  return turnedAt
+}
+
 function foldGap(
   { frame, backbone }: Fold,
-  { walk, absorbAround, hide, hideLengthOnly }: WalkScope,
+  { walk, dropped, absorbAround, hide, hideLengthOnly }: WalkScope,
   { bySegment, byPair, lengthOnlyAt, jumps }: RunElements,
+  run: DrawnRun,
   {
     before,
     anchor,
@@ -155,6 +174,12 @@ function foldGap(
     for (const s of backbone.segmentsIn(left, right)) {
       const visit = bySegment.get(s) ?? home
       visit.largestSkipped = Math.max(visit.largestSkipped, refBp(left, right))
+    }
+    for (const [ref, turned] of passedBetween(dropped, run, left, right)) {
+      const visit = bySegment.get(backbone.segmentOf[ref]!) ?? home
+      const bp = refBp(ref, ref + 1)
+      visit.passed += bp
+      visit.turned += turned ? bp : 0
     }
   }
 }
@@ -198,7 +223,7 @@ function followAnchors(
   run.anchors.forEach((anchor, pair) => {
     const before = run.anchors[pair - 1]
     if (before !== undefined) {
-      foldGap(fold, scope, elements, { before, anchor, pair, home })
+      foldGap(fold, scope, elements, run, { before, anchor, pair, home })
     }
     home = followAnchor(fold, scope, elements, anchor, home)
   })

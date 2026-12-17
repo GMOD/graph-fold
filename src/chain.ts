@@ -1,7 +1,10 @@
-export interface Anchor {
+export interface Stretch {
   from: number
   to: number
   reversed: boolean
+}
+
+export interface Anchor extends Stretch {
   at: number
   bp: number
 }
@@ -42,6 +45,37 @@ export function runsOf(anchors: Anchor[]) {
     }
   }
   return runs
+}
+
+// what `anchors` holds that no run of `runs`, chained from them, keeps: the
+// runs dropped as short or passed again
+export function droppedFrom(anchors: readonly Anchor[], runs: readonly Run[]) {
+  const kept = runs.flatMap(run => run.anchors)
+  const dropped: Stretch[] = []
+  let k = 0
+  for (const anchor of anchors) {
+    const end = endStep(anchor)
+    let at = anchor.at
+    const drop = (upTo: number) => {
+      if (upTo > at) {
+        const { from, to, reversed } = anchor
+        const first = at - anchor.at
+        const last = upTo - anchor.at
+        dropped.push({
+          from: reversed ? to - last : from + first,
+          to: reversed ? to - first : from + last,
+          reversed,
+        })
+      }
+    }
+    while (k < kept.length && kept[k]!.at < end) {
+      drop(kept[k]!.at)
+      at = endStep(kept[k]!)
+      k += 1
+    }
+    drop(end)
+  }
+  return dropped
 }
 
 export function runBounds({ anchors }: Run) {

@@ -434,6 +434,16 @@ function foldedProblems(
       walk.clippedBp +
       walk.insertedBp +
       walk.outerBp
+    for (const { node, skippedBp, passedBp, turnedBp } of walk.steps) {
+      if (
+        (passedBp !== undefined && !(passedBp > 0 && passedBp <= skippedBp)) ||
+        !((turnedBp ?? 0) <= (passedBp ?? 0))
+      ) {
+        problems.push(
+          `${walk.name} passes ${passedBp} bp of the ${skippedBp} it skips of ${node}, ${turnedBp} of them turned`,
+        )
+      }
+    }
     if (reconciled !== walk.originalBp) {
       problems.push(
         `${walk.name} is ${walk.originalBp} bp and reconciles to ${reconciled} bp`,
