@@ -1,3 +1,9 @@
+## [4.2.0](https://github.com/GMOD/graph-fold/compare/v4.1.1...v4.2.0) (2026-12-17)
+
+### Features
+
+- A folded step says how much of the reference it skips its walk does pass, and how much of that it reads the other way ([0efdf99](https://github.com/GMOD/graph-fold/commit/0efdf99b31dc8df3997996fc3830539284181554))
+
 ## [4.1.1](https://github.com/GMOD/graph-fold/compare/v4.1.0...v4.1.1) (2026-12-15)
 
 ### Bug Fixes
