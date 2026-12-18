@@ -48,6 +48,10 @@ export interface RunsStretches {
   bp: ArrayLike<number>
   against: ArrayLike<number>
   offBefore: ArrayLike<number>
+  // where all of a stretch's offBefore is one stretch the caller knows the
+  // length of and holds no sequence of, the name of the length-only node it
+  // is, as foldGraph takes a node marked lengthOnly
+  lengthOnlyBefore?: ArrayLike<string | undefined>
 }
 
 export interface RunsInput<T extends WalkFields = WalkFields> {

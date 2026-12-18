@@ -113,6 +113,36 @@ describe('foldRuns equals foldGraph on the same walks read as runs', () => {
     120_000,
   )
 
+  test('a walk across an inversion through two stretches known only by their length, and through the same stretches loaded', () => {
+    const lengths = { a: 1000, b: 1000, c: 1000, d: 1000, e: 1000, f: 1000 }
+    const more = { g: 1000, h: 1000, i: 1000, u: 1670, v: 1760 }
+    const tracks: InputTrack[] = [
+      { name: 'ref', sequence: 'a b c d e f g h i'.split(' ') },
+      { name: 'hap1', sequence: 'a b u -f -e -d v h i'.split(' ') },
+    ]
+    for (const marked of [true, false]) {
+      const nodes: InputNode[] = Object.entries({ ...lengths, ...more }).map(
+        ([name, sequenceLength]) => ({
+          name,
+          sequenceLength,
+          ...(marked && (name === 'u' || name === 'v')
+            ? { lengthOnly: true }
+            : {}),
+        }),
+      )
+      const { input, runs } = agrees(nodes, tracks, { threshold: 50 })
+      expect(input.stretches.lengthOnlyBefore).toEqual(
+        marked ? [undefined, 'u', 'v'] : undefined,
+      )
+      expect(
+        runs.folded &&
+          runs.nodes
+            .filter(node => node.lengthOnly)
+            .map(node => `${node.name} ${node.sequenceLength}`),
+      ).toEqual(marked ? ['u 1670', 'v 1760'] : [])
+    }
+  })
+
   test('on 3,000 seeded random graphs, each walk read back as runs', () => {
     let compared = 0
     for (let seed = 1; seed <= 3000; seed++) {

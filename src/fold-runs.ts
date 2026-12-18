@@ -1,11 +1,13 @@
 import { whyEndsUnreadable } from './ends.ts'
 import { foldWindow } from './fold-window.ts'
+import { stepsBetween } from './length-only.ts'
 import { offsetsOf } from './steps.ts'
 import { refuseFreq } from './tracks.ts'
 import { unfolded, whyRefused } from './unfolded.ts'
 
 import type { Anchor } from './chain.ts'
 import type { CoreWalk, FoldWindow } from './fold-window.ts'
+import type { LengthOnlyStep } from './length-only.ts'
 import type {
   FoldResult,
   ReferenceNode,
@@ -71,6 +73,13 @@ function whyRunsUnreadable(
         if (k === offsets[t] && stretches.offBefore[k] !== 0) {
           return `${trackName(t)} has ${stretches.offBefore[k]} bp before its first stretch outside leadBp`
         }
+        const lengthOnly = stretches.lengthOnlyBefore?.[k]
+        if (
+          lengthOnly !== undefined &&
+          (k === offsets[t] || !(stretches.offBefore[k]! > 0))
+        ) {
+          return `${trackName(t)} has length-only node ${lengthOnly} before a stretch with no own bp before it`
+        }
       }
     }
     return undefined
@@ -131,6 +140,7 @@ function runsWindow<T extends WalkFields>(
   const named = new Set(names)
   const walks = tracks.map((track, t) => {
     const anchors: Anchor[] = []
+    const lengthOnly: LengthOnlyStep[] = []
     const spans: RefSpan[] = []
     const first = offsets[t]!
     const last = offsets[t + 1]!
@@ -144,7 +154,18 @@ function runsWindow<T extends WalkFields>(
     }
     own(first === last ? leadBp[t]! + tailBp[t]! : leadBp[t]!)
     for (let k = first; k < last; k++) {
-      own(k > first ? stretches.offBefore[k]! : 0)
+      const before = k > first ? stretches.offBefore[k]! : 0
+      const unread = k > first ? stretches.lengthOnlyBefore?.[k] : undefined
+      if (unread !== undefined && before > 0) {
+        named.add(unread)
+        lengthOnly.push({
+          at: step,
+          name: unread,
+          reversed: false,
+          length: before,
+        })
+      }
+      own(before)
       const { from, to } = span(stretches.starts[k]!, stretches.bp[k]!)!
       const reversed = stretches.against[k] !== 0
       anchors.push({ from, to, reversed, at: step, bp })
@@ -162,7 +183,7 @@ function runsWindow<T extends WalkFields>(
       steps: step,
       bp,
       hold: namesBetween(names, spans),
-      lengthOnly: () => [],
+      lengthOnly: (from, to) => stepsBetween(lengthOnly, from, to),
     } satisfies CoreWalk
   })
   return {

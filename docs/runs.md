@@ -34,6 +34,9 @@ const fold = foldRuns(
   the walk takes them against the reference, last node first, and `offBefore[k]`
   is the bp the walk has of its own between the stretch before and this one. A
   walk's first stretch has `offBefore` 0
+- `stretches.lengthOnlyBefore[k]`, optional, names a length-only node where all
+  of `offBefore[k]` is one stretch whose sequence the caller does not hold, as
+  `foldGraph` takes a node marked `lengthOnly`; leave it undefined elsewhere
 - `leadBp[t]` and `tailBp[t]` are the bp the walk has of its own before its
   first stretch and after its last
 - The options are `foldGraph`'s, without `reference`
@@ -48,7 +51,8 @@ const fold = foldRuns(
   given, it must be `starts[0]`
 - Runs the fold cannot read come back unfolded, with `reason` naming the walk or
   node: a stretch that does not start and end on reference nodes, own bp before
-  a first stretch given in its `offBefore`, a reference node of 0 bp, whose
+  a first stretch given in its `offBefore`, a length-only node named before a
+  stretch with no own bp before it, a reference node of 0 bp, whose
   position no stretch can tell from its neighbour's, and reference nodes whose
   starts leave a gap or overlap
 - `foldRunsProblems(input, result)` lists the broken invariants `foldProblems`

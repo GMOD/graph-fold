@@ -20,6 +20,9 @@ export function stepsToRuns(
   const lengthOf = new Map(
     nodes.map(n => [n.name, n.sequenceLength ?? n.seq?.length ?? 0]),
   )
+  const lengthOnly = new Set(
+    nodes.flatMap(n => (n.lengthOnly === true ? [n.name] : [])),
+  )
   const refTrack = tracks[reference]!
   const refSteps = refTrack.sequence.map(step => ({
     name: nodeName(step),
@@ -40,10 +43,13 @@ export function stepsToRuns(
   const stretchBp: number[] = []
   const against: number[] = []
   const offBefore: number[] = []
+  const lengthOnlyBefore: (string | undefined)[] = []
   const leadBp: number[] = []
   const tailBp: number[] = []
   for (const track of others) {
     let off = 0
+    // the off-reference steps since the last stretch
+    let offSteps: string[] = []
     let lead: number | undefined
     let last: { from: number; to: number; against: boolean } | undefined
     const close = () => {
@@ -58,6 +64,7 @@ export function stepsToRuns(
       const ref = refIndex.get(name)
       if (ref === undefined) {
         off += lengthOf.get(name) ?? 0
+        offSteps.push(name)
       } else {
         const runsAgainst = step.startsWith('-') !== refSteps[ref]!.reversed
         const continues =
@@ -72,11 +79,18 @@ export function stepsToRuns(
           if (lead === undefined) {
             lead = off
             offBefore.push(0)
+            lengthOnlyBefore.push(undefined)
           } else {
             offBefore.push(off)
+            lengthOnlyBefore.push(
+              offSteps.length === 1 && lengthOnly.has(offSteps[0]!)
+                ? offSteps[0]
+                : undefined,
+            )
           }
           last = { from: ref, to: ref + 1, against: runsAgainst }
           off = 0
+          offSteps = []
         }
       }
     }
@@ -98,6 +112,9 @@ export function stepsToRuns(
       bp: stretchBp,
       against,
       offBefore,
+      ...(lengthOnlyBefore.some(name => name !== undefined)
+        ? { lengthOnlyBefore }
+        : {}),
     },
     leadBp,
     tailBp,
