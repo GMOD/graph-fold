@@ -417,7 +417,7 @@ export function reportInversion(
     branches.readInversion(
       key,
       walk,
-      unread ? 'unread' : short ? 'short' : 'closed',
+      walk.turned ? 'closed' : unread ? 'unread' : short ? 'short' : 'closed',
     )
     branches.carry(key, walk, () => ({
       kind: 'inversion',

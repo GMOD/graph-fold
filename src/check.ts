@@ -664,7 +664,15 @@ function foldedProblems(
       )
     }
   }
-  return [...problems, ...carrierProblems(tracks, result)]
+  const contigOf = (walk: number) => {
+    const [before, after] = [ends?.before, ends?.after].map(table =>
+      table !== undefined && endKind(table, rowOf(walk)) === 'elsewhere'
+        ? table.reversed[rowOf(walk)] !== 0
+        : undefined,
+    )
+    return before === after && ownEnds(walk) !== undefined ? before : undefined
+  }
+  return [...problems, ...carrierProblems(tracks, result, contigOf)]
 }
 
 export function foldProblems<N extends InputNode, T extends InputTrack>(

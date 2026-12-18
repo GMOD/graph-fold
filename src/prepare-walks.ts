@@ -278,6 +278,26 @@ function mostlyReversedOf(
       : strandBp[1]! > strandBp[0]!
 }
 
+// Whether the walk lies on one strand and both its ends depart to far steps on
+// the other: a piece of a contig the contig enters and leaves on the other
+// strand, as a cut cuts an inverted stretch into a record of its own. It is
+// then read the way its contig runs, so its runs stand against it as an
+// inversion that ends where the walk turns, not past the window. Where only one
+// end turns, the piece is a flank of the turn and reads as before
+function turnedBothEnds(runs: Run[], ends: WalkEnds | undefined, row: number) {
+  const strand = runs[0]?.reversed
+  const turned = (table: EndTable | undefined) =>
+    table !== undefined &&
+    endKind(table, row) === 'elsewhere' &&
+    (table.reversed[row] !== 0) !== strand
+  return (
+    strand !== undefined &&
+    runs.every(run => run.reversed === strand) &&
+    turned(ends?.before) &&
+    turned(ends?.after)
+  )
+}
+
 export function prepareWalks(
   walks: CoreWalk[],
   frame: ReferenceFrame,
@@ -321,12 +341,16 @@ export function prepareWalks(
     const lastRun = runs.at(-1)
     const firstAnchor = firstRun?.anchors[0]
     const lastAnchor = lastRun?.anchors.at(-1)
+    const turned = turnedBothEnds(runs, ends, walk.row)
     return {
       ...walk,
       backward,
       runs,
+      turned,
       // of all the reference the walk reads, that inside a joined change too
-      mostlyReversed: mostlyReversedOf(read, backward, refBp),
+      mostlyReversed: turned
+        ? firstRun?.reversed !== true
+        : mostlyReversedOf(read, backward, refBp),
       lead: endState(ends?.before, walk.row, {
         shortRun:
           !whole[0] &&

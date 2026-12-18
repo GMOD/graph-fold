@@ -122,6 +122,14 @@
     forward
   - where it walks as many bp each way, and the twin puts its reference steps,
     with their places in the walk, first in order
+- A walk whose runs all lie on one strand, with both [ends](runs.md#open-ends)
+  `elsewhere` departures whose far steps lie on the other, is a piece its contig
+  enters and leaves on the other strand, as a cut makes of a contig that carries
+  an inversion: forward, reversed, forward. It is read the way its contig runs,
+  so its runs are an inversion over the reference it alone walks, ending where
+  the walk turns and not `open`. Its twin, all forward between two reversed far
+  steps, is the same inversion. A walk that turns at one end only, the flank of
+  a turn, is read by the rules above
 - The rules above apply to the walk as read, so a tie they meet, two runs
   equally short, two runs that walk as many bp each way or a walk that turns
   back on one node, falls the same way for the walk and its twin. Of

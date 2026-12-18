@@ -16,7 +16,11 @@ interface Passed {
   reversed: number
 }
 
-function drawnRoutes(result: Folded<WalkFields>) {
+// `contigOf` is whether a walk's contig runs against the reference past both its
+// ends, undefined where the ends given do not say it
+type ContigOf = (walk: number) => boolean | undefined
+
+function drawnRoutes(result: Folded<WalkFields>, contigOf: ContigOf) {
   const nodes = new Map(result.nodes.map(node => [node.name, node]))
   const route = result.tracks[0]?.sequence ?? []
   const indexOf = new Map(route.map((step, i) => [step, i]))
@@ -47,8 +51,9 @@ function drawnRoutes(result: Folded<WalkFields>) {
       index === undefined ? 0 : bpOf(name) - (left.get(k) ?? 0),
     )
   }
-  // whether a walk runs against the reference: as its first and last reference
-  // steps do where they agree, else as most of the bp it reads, and undefined
+  // whether a walk runs against the reference: as its contig does past both its
+  // ends where every reference step it takes lies the other way, else as its
+  // first and last reference steps do where they agree, else as most of the bp it reads, and undefined
   // where the bp it is not drawn reading, inside a joined change or beside a
   // snapped one, could turn that
   const againstOf = (w: number) => {
@@ -63,11 +68,16 @@ function drawnRoutes(result: Folded<WalkFields>) {
       (sum, { node }) => sum + bpOf(node),
       insertedBp,
     )
-    return on[0]?.reversed === on.at(-1)?.reversed
-      ? on[0]?.reversed
-      : Math.abs(net) <= undrawn
-        ? undefined
-        : net > 0
+    const contig = contigOf(w)
+    return contig !== undefined &&
+      on.length > 0 &&
+      on.every(step => step.reversed !== contig)
+      ? contig
+      : on[0]?.reversed === on.at(-1)?.reversed
+        ? on[0]?.reversed
+        : Math.abs(net) <= undrawn
+          ? undefined
+          : net > 0
   }
   return {
     route,
@@ -316,8 +326,9 @@ function passesOf(steps: Placed[]) {
 export function carrierProblems(
   tracks: WalkFields[],
   result: Folded<WalkFields>,
+  contigOf: ContigOf,
 ) {
-  const routes = drawnRoutes(result)
+  const routes = drawnRoutes(result, contigOf)
   const { placed, walksOn, under } = routes
   const haplotypesIn = haplotypeCounter(tracks)
   const names = result.tracks.map(track => track.name)

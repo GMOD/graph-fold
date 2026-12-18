@@ -872,6 +872,83 @@ describe('departures past the window as the HPRC graph holds them', () => {
   })
 })
 
+// A contig that carries an inversion a cut splits into three records, forward,
+// reversed and forward, the middle one's two ends departing to the other two
+// with bp the file lacks between them
+describe('a record its contig enters and leaves on the other strand', () => {
+  const far = (pos: number, reversed: boolean): End => ({
+    kind: 'elsewhere',
+    pos,
+    reversed,
+    ownBp: 600,
+    missingBp: 600,
+  })
+
+  test('wholly reversed, both far steps forward, is an inversion from the reference before it to the reference after it', () => {
+    const { result, labels, sequences } = foldEnds([
+      {
+        sequence: '-c -b',
+        before: far(10_999, false),
+        after: far(13_000, false),
+      },
+    ])
+    expect(labels).toEqual(['inversion (+0 -0) x1'])
+    expect(result.branches[0]).toMatchObject({
+      kind: 'inversion',
+      refStart: 11_000,
+      refEnd: 13_000,
+      from: 'a',
+      to: 'd',
+      anchored: true,
+    })
+    expect(sequences).toEqual(['a b~c d', '-b~c'])
+  })
+
+  test('wholly forward, both far steps reversed, the same record stored back to front, is the same inversion', () => {
+    const { result, labels, sequences } = foldEnds([
+      {
+        sequence: 'b c',
+        before: far(13_000, true),
+        after: far(10_999, true),
+      },
+    ])
+    expect(labels).toEqual(['inversion (+0 -0) x1'])
+    expect(result.branches[0]).toMatchObject({
+      kind: 'inversion',
+      refStart: 11_000,
+      refEnd: 13_000,
+      from: 'a',
+      to: 'd',
+    })
+    expect(sequences).toEqual(['a b~c d', 'b~c'])
+  })
+
+  test('wholly reversed, both far steps reversed, is a contig on the reverse strand with no event', () => {
+    const { labels, sequences } = foldEnds([
+      {
+        sequence: '-c -b',
+        before: far(13_000, true),
+        after: far(10_999, true),
+      },
+    ])
+    expect(labels).toEqual([])
+    expect(sequences).toEqual(['a b~c d', '-b~c'])
+  })
+
+  test('turning at one end only, a flank of the turn, folds as in 4.2.1, a contig on the reverse strand with no inversion', () => {
+    for (const [after, endLabels] of [
+      [far(13_000, true), []],
+      [{ kind: 'nowhere', pos: Number.NaN }, ['other (+0 -0) x1']],
+    ] as const) {
+      const { labels, sequences } = foldEnds([
+        { sequence: '-c -b', before: far(10_999, false), after },
+      ])
+      expect(labels).toEqual(endLabels)
+      expect(sequences).toEqual(['a b~c d', '-b~c'])
+    }
+  })
+})
+
 describe("an open branch is the whole graph's branch, cut by the window", () => {
   test('on 500 seeded random graphs, for each departure across a window edge', () => {
     let matched = 0

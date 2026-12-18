@@ -137,7 +137,9 @@ keeps only so much past a piece's ends and that length is not a fact of the
 haplotype. A `nowhere` end, where the walk has no further step on the reference,
 is still listed as a `walk-end` branch where the walk starts or ends, and an
 inversion at that end is not marked `open`. The others are listed as nothing:
-the walk is neither said to end there nor to continue past the window.
+the walk is neither said to end there nor to continue past the window. A piece
+on one strand whose two ends are both `elsewhere`, with far steps on the other
+strand, is an inversion, see [Folding](folding.md#the-rule).
 
 - Walks that fold to the same steps but differ past their ends, an open branch
   or a walk end one has and another lacks, are separate tracks, so a branch's
