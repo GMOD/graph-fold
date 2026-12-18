@@ -1,5 +1,7 @@
 import { kindOf } from './branches.ts'
+import { endStep } from './chain.ts'
 import { alleleKey } from './cluster.ts'
+import { lengthOnlyGroups } from './length-only.ts'
 import { entryOf, exitOf } from './prepare-walks.ts'
 import { bpOf } from './steps.ts'
 
@@ -246,6 +248,22 @@ export function reportUnwalked(fold: Fold, scope: WalkScope) {
       ...(r < runs.length - 1 ? [exitOf(run)] : []),
     ]),
   )
+  // the ends of the runs a walk crosses between through length-only steps
+  // of the threshold or more, which it draws as a node: what the walk holds
+  // there is not known, so the reference left unwalked beside them is no
+  // deletion
+  const unread = new Set(
+    runs.slice(1).flatMap((run, r) => {
+      const before = runs[r]!
+      const steps = walk.lengthOnly(
+        endStep(before.anchors.at(-1)!),
+        run.anchors[0]!.at,
+      )
+      return lengthOnlyGroups(steps, threshold, { keepShort: false }).length > 0
+        ? [exitOf(before), entryOf(run)]
+        : []
+    }),
+  )
   const jumped = runs.flatMap(run =>
     run.drawn.filter(detour => detour.right > detour.left),
   )
@@ -259,6 +277,8 @@ export function reportUnwalked(fold: Fold, scope: WalkScope) {
       frame.refBp(left, right) >= threshold &&
       junctions.has(left) &&
       junctions.has(right) &&
+      !unread.has(left) &&
+      !unread.has(right) &&
       jumped.every(detour => detour.right <= left || detour.left >= right)
     ) {
       reportDetour(fold, scope, { drawn: site, original: site })
