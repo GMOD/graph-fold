@@ -9,6 +9,11 @@ export interface Anchor extends Stretch {
   bp: number
 }
 
+// a stretch of reference the walk steps from its step `at` on
+export interface WalkedStretch extends Stretch {
+  at: number
+}
+
 export interface Run {
   reversed: boolean
   anchors: Anchor[]
@@ -48,10 +53,10 @@ export function runsOf(anchors: Anchor[]) {
 }
 
 // what `anchors` holds that no run of `runs`, chained from them, keeps: the
-// runs dropped as short or passed again
+// runs dropped as short or passed again, each with the walk step it starts at
 export function droppedFrom(anchors: readonly Anchor[], runs: readonly Run[]) {
   const kept = runs.flatMap(run => run.anchors)
-  const dropped: Stretch[] = []
+  const dropped: WalkedStretch[] = []
   let k = 0
   for (const anchor of anchors) {
     const end = endStep(anchor)
@@ -65,6 +70,7 @@ export function droppedFrom(anchors: readonly Anchor[], runs: readonly Run[]) {
           from: reversed ? to - last : from + first,
           to: reversed ? to - first : from + last,
           reversed,
+          at,
         })
       }
     }

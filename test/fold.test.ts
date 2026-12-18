@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs'
 
 import { describe, expect, test } from 'vitest'
 
+import { chainWalk, endStep, firstRef, lastRef } from '../src/chain.ts'
 import {
   bpLabel,
   foldGraph,
@@ -14,6 +15,7 @@ import { clusterProblems } from './cluster-check.ts'
 import { branchNodes, nodeName, twinOf } from './helpers.ts'
 import { randomEndsHolding, randomGraph } from './random.ts'
 
+import type { Anchor } from '../src/chain.ts'
 import type {
   Branch,
   BranchForm,
@@ -3003,10 +3005,60 @@ describe('a run the fold drops is told from reference the walk skips', () => {
     })
   })
 
+  // b is deleted where the reference has it, and an inverted copy of it sits
+  // 10 kb on, between d and e: another copy, which the walk does not pass
+  // between a and c
+  describe('a copy the walk steps elsewhere is no pass of the node', () => {
+    const far = { a: 5000, b: 800, c: 5000, d: 5000, e: 5000, x: 3000 }
+    const stepsOf = (walk: string) => {
+      const result = fold(
+        far,
+        ['a b c d e', 'a x b c d e', 'a b x c d e', walk],
+        { threshold: 1000 },
+      )
+      const { track, steps } = result.walks[3]!
+      const { sequence } = result.tracks[track]!
+      return { sequence, steps, on: sequence.indexOf('b') }
+    }
+
+    test('an inversion in place is passed, and turned', () => {
+      const { steps, on } = stepsOf('a -b c d e')
+      expect(steps.find(step => step.step === on)).toMatchObject({
+        skippedBp: 800,
+        passedBp: 800,
+        turnedBp: 800,
+      })
+    })
+
+    for (const [stored, walk] of [
+      ['as the reference runs', 'a c d -b e'],
+      ['back to front', '-e b -d -c -a'],
+    ] as const) {
+      test(`a deletion with the inverted copy 10 kb on is not, stored ${stored}`, () => {
+        const { sequence, steps } = stepsOf(walk)
+        const on = sequence.map(nodeName).indexOf('b')
+        expect(on).toBeGreaterThanOrEqual(0)
+        const step = steps.find(({ step }) => step === on)
+        expect(step).toMatchObject({ skippedBp: 800 })
+        expect(step).not.toHaveProperty('passedBp')
+        expect(step).not.toHaveProperty('turnedBp')
+        expect(steps.reduce((bp, { insertedBp }) => bp + insertedBp, 0)).toBe(
+          800,
+        )
+      })
+    }
+  })
+
   // on 3,000 random graphs, over the folded reference nodes a walk's track steps
-  // once: the walk is on the node exactly where it steps some node merged into it
-  test('a walk is on a node its track steps exactly where it steps some of it', () => {
+  // once. The walk is chained here as the fold chains it, which gives the gaps:
+  // each pair of stretches a run keeps one after the other, the reference they
+  // skip between them and the steps the walk takes from one to the other. What
+  // a step says the walk passes of its node is no more than the reference of
+  // the node the walk steps inside a gap that skips it, and the walk is on the
+  // node exactly where it keeps some of it or steps some of it in such a gap
+  test('a walk passes of a node what it steps between the stretches that skip it', () => {
     let passing = 0
+    let elsewhere = 0
     const wrong: string[] = []
     for (let seed = 1; seed <= 3000; seed++) {
       const { nodes, tracks, options } = randomGraph(seed, true)
@@ -3019,40 +3071,103 @@ describe('a run the fold drops is told from reference the walk skips', () => {
         const bp = new Map(
           nodes.map(n => [n.name, n.sequenceLength ?? n.seq?.length ?? 0]),
         )
-        const start = new Map<string, number>()
-        let at = tracks[reference]!.indexOfFirstBase ?? 0
-        for (const step of tracks[reference]!.sequence) {
-          start.set(nodeName(step), at)
-          at += bp.get(nodeName(step)) ?? 0
+        const refSteps = tracks[reference]!.sequence
+        const refNames = refSteps.map(nodeName)
+        const refOf = new Map(refNames.map((name, ref) => [name, ref]))
+        const offsets = [0]
+        for (const name of refNames) {
+          offsets.push(offsets.at(-1)! + (bp.get(name) ?? 0))
         }
+        const base = tracks[reference]!.indexOfFirstBase ?? 0
         const folded = new Map(result.nodes.map(n => [n.name, n]))
         result.walks.forEach((walk, w) => {
-          const own = new Set(tracks[w]!.sequence.map(nodeName))
-          const sequence = result.tracks[walk.track]!.sequence
-          const names = sequence.map(nodeName)
+          const { sequence } = tracks[w]!
+          const anchors: Anchor[] = []
+          let walked = 0
+          sequence.forEach((step, at) => {
+            const ref = refOf.get(nodeName(step))
+            if (ref !== undefined) {
+              anchors.push({
+                from: ref,
+                to: ref + 1,
+                reversed:
+                  step.startsWith('-') !== refSteps[ref]!.startsWith('-'),
+                at,
+                bp: walked,
+              })
+            }
+            walked += bp.get(nodeName(step)) ?? 0
+          })
+          const { runs } = chainWalk(
+            { anchors, steps: sequence.length, bp: walked },
+            offsets,
+            options.threshold ?? 50,
+            [false, false],
+          )
+          const kept = new Set<number>()
+          const inGap = new Set<number>()
+          for (const run of runs) {
+            run.anchors.forEach((anchor, k) => {
+              for (let ref = anchor.from; ref < anchor.to; ref++) {
+                kept.add(ref)
+              }
+              const before = run.anchors[k - 1]
+              if (before !== undefined) {
+                const low = Math.min(lastRef(before), firstRef(anchor))
+                const high = Math.max(lastRef(before), firstRef(anchor))
+                for (const step of sequence.slice(endStep(before), anchor.at)) {
+                  const ref = refOf.get(nodeName(step))
+                  if (ref !== undefined && ref > low && ref < high) {
+                    inGap.add(ref)
+                  }
+                }
+              }
+            })
+          }
+          const names = result.tracks[walk.track]!.sequence.map(nodeName)
           const differs = new Map(walk.steps.map(s => [s.step, s]))
           names.forEach((name, s) => {
             const node = folded.get(name)!
             if (
+              w !== reference &&
               node.kind === 'reference' &&
               names.indexOf(name) === names.lastIndexOf(name)
             ) {
-              const held = [...start].filter(
-                ([n, p]) =>
-                  p >= node.refStart! &&
-                  p < node.refEnd! &&
-                  (bp.get(n) ?? 0) > 0,
+              const held = refNames.flatMap((_, ref) =>
+                offsets[ref]! + base >= node.refStart! &&
+                offsets[ref]! + base < node.refEnd! &&
+                offsets[ref + 1]! > offsets[ref]!
+                  ? [ref]
+                  : [],
               )
               const step = differs.get(s)
-              passing += step?.passedBp ? 1 : 0
+              const passed = step?.passedBp ?? 0
+              const gapBp = held.reduce(
+                (sum, ref) =>
+                  sum +
+                  (inGap.has(ref) ? offsets[ref + 1]! - offsets[ref]! : 0),
+                0,
+              )
+              passing += passed > 0 ? 1 : 0
+              elsewhere +=
+                gapBp === 0 &&
+                !held.some(ref => kept.has(ref)) &&
+                held.some(ref => anchors.some(a => a.from === ref))
+                  ? 1
+                  : 0
               const on =
                 node.sequenceLength -
                   (step?.skippedBp ?? 0) -
                   (step?.clippedBp ?? 0) +
-                  (step?.passedBp ?? 0) >
+                  passed >
                 0
-              if (on !== held.some(([n]) => own.has(n))) {
-                wrong.push(`${seed} ${walk.name} ${name} ${on}`)
+              if (
+                passed > gapBp ||
+                on !== held.some(ref => kept.has(ref) || inGap.has(ref))
+              ) {
+                wrong.push(
+                  `${seed} ${walk.name} ${name} passes ${passed} of ${gapBp}, on ${on}`,
+                )
               }
             }
           })
@@ -3060,6 +3175,7 @@ describe('a run the fold drops is told from reference the walk skips', () => {
       }
     }
     expect(passing).toBeGreaterThan(100)
+    expect(elsewhere).toBeGreaterThan(20)
     expect(wrong).toEqual([])
   })
 })

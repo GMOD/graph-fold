@@ -14,7 +14,7 @@ import {
   reportRunDetours,
 } from './walk-branches.ts'
 
-import type { Anchor, Stretch } from './chain.ts'
+import type { Anchor, WalkedStretch } from './chain.ts'
 import type { Fold } from './fold-window.ts'
 import type { DrawnDetour, DrawnRun } from './prepare-walks.ts'
 import type { LengthOnlyVisit, Visit, WalkScope } from './visits.ts'
@@ -119,19 +119,26 @@ function runElements(
 
 type RunElements = ReturnType<typeof runElements>
 
-// the reference steps from left up to right that the walk passes in a run the
-// fold dropped, each with whether it only reads it the other way than `run`
+// the reference steps the walk skips from `before` to `anchor` and passes on
+// its way between them in a run the fold dropped, each with whether it only
+// reads it the other way than `run`. A dropped run elsewhere in the walk that
+// steps the same reference is another copy of it, and no pass of this one
 function passedBetween(
-  dropped: readonly Stretch[],
+  dropped: readonly WalkedStretch[],
   run: DrawnRun,
-  left: number,
-  right: number,
+  before: Anchor,
+  anchor: Anchor,
 ) {
+  const left = Math.min(lastRef(before), firstRef(anchor)) + 1
+  const right = Math.max(lastRef(before), firstRef(anchor))
+  const leaves = endStep(before)
   const turnedAt = new Map<number, boolean>()
-  for (const { from, to, reversed } of dropped) {
-    const turned = reversed !== run.reversed
-    for (let ref = Math.max(left, from); ref < Math.min(right, to); ref++) {
-      turnedAt.set(ref, turned && turnedAt.get(ref) !== false)
+  for (const { from, to, reversed, at } of dropped) {
+    if (at >= leaves && at < anchor.at) {
+      const turned = reversed !== run.reversed
+      for (let ref = Math.max(left, from); ref < Math.min(right, to); ref++) {
+        turnedAt.set(ref, turned && turnedAt.get(ref) !== false)
+      }
     }
   }
   return turnedAt
@@ -175,7 +182,7 @@ function foldGap(
       const visit = bySegment.get(s) ?? home
       visit.largestSkipped = Math.max(visit.largestSkipped, refBp(left, right))
     }
-    for (const [ref, turned] of passedBetween(dropped, run, left, right)) {
+    for (const [ref, turned] of passedBetween(dropped, run, before, anchor)) {
       const visit = bySegment.get(backbone.segmentOf[ref]!) ?? home
       const bp = refBp(ref, ref + 1)
       visit.passed += bp

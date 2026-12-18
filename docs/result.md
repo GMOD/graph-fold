@@ -164,8 +164,10 @@
   between two such steps. Both are under the threshold, and count loaded
   sequence only. `passedBp` is how much of `skippedBp` the walk does pass, in a
   run under the threshold that the fold dropped, as a short inversion is, and
-  `turnedBp` how much of that it reads the other way than the step. Both are
-  absent where it passes none. A walk is on the node where
+  `turnedBp` how much of that it reads the other way than the step. Only a run
+  the walk steps between the two stretches that skip the reference counts: a
+  copy of the same reference it steps elsewhere is not a pass of the node. Both
+  are absent where it passes none. A walk is on the node where
   `skippedBp - passedBp` is less than its length. `lengthOnlyBp` is the bp of
   the walk's length-only nodes that the fold folded away and draws no node for,
   part of its `insertedBp`
