@@ -1,3 +1,9 @@
+## [4.2.1](https://github.com/GMOD/graph-fold/compare/v4.2.0...v4.2.1) (2026-12-18)
+
+### Bug Fixes
+
+- A folded step counts as passed only the reference its walk steps between the two kept stretches that skip it, where a dropped short run anywhere in the walk counted for every gap skipping the same reference: a walk that deletes an 800 bp node and carries an inverted copy of it 10 kb on read as passing and turning the node, the same as an inversion in place. Each dropped stretch now carries the walk step it starts at. In the random goldens 93 of the 982 sampled results change, in passedBp and turnedBp alone; the window goldens are unchanged ([bdd63fe](https://github.com/GMOD/graph-fold/commit/bdd63fe8772d5a5afb09f9aa59b260a499be86be))
+
 ## [4.2.0](https://github.com/GMOD/graph-fold/compare/v4.1.1...v4.2.0) (2026-12-17)
 
 ### Features
