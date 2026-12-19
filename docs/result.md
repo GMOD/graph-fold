@@ -169,22 +169,33 @@
   than the step. Both are absent where it passes none. `lengthOnlyBp` is the bp
   of the walk's length-only nodes that the fold folded away and draws no node
   for, part of its `insertedBp`. `passedNodes`, absent where there are none,
-  lists each folded reference node the walk reads 1 bp or more of only in runs
-  the fold dropped and its track has no step on, nor on the node's inverted
-  copy, as `{ node, passedBp, reversedBp }`: how much of the node it reads, and
-  how much of that reverse complemented. Such a read is no route: the track does
-  not step the node, and passing it adds nothing to `foldedBp`, `skippedBp`,
-  `insertedBp` or the track's `variation`, as `passedBp` adds nothing to a
-  step's: the read's bp count where the rest of the dropped run's do
+  lists in reference order, as `{ node, reversed }`, each reference node whose
+  walkers, as the next item defines them, include the walk where no step of its
+  track counts it: each node of 1 bp or more it reads only in runs the fold
+  dropped, where its track steps neither the node nor its inverted copy, and
+  each zero-length node its input steps. `reversed` is true where the walk reads
+  the node reverse complemented, against the reference: more of the node's bp
+  that way than along it, each bp counted once however many runs read it, or, of
+  a zero-length node, at every step its input takes on it. A listed node is no
+  route: the track need not step it, and listing it adds nothing to `foldedBp`,
+  `skippedBp`, `insertedBp` or the track's `variation`, as `passedBp` adds
+  nothing to a step's: the read's bp count where the rest of the dropped run's
+  do
 - A reference node's walkers, the walks to count on it, as a hover's haplotypes
-  do, are the walks that read 1 bp or more of it: those with a step on it or on
-  its inverted copy where `length - skippedBp - clippedBp + passedBp` is above
-  0, a step not in `steps` counting whole, and those that list it in
-  `passedNodes`. A walk that steps the node and reads none of it, as one that
-  only reads a zero-length reference node inside it, is not among them, and a
-  zero-length node has none. On a node of a walk's own sequence, `clippedBp` is
-  that sequence past the read, which the walk has, as on an `open:` node: a walk
-  is on it where `skippedBp` is less than its length
+  do, are the walks whose input reads it, anywhere in the walk, in a run the
+  fold kept or one it dropped. A walk reads a node of 1 bp or more where its
+  input reads 1 bp or more of the reference the node holds, and a zero-length
+  node where its input steps it, since a zero-length node has no bp to read. The
+  folded track does not decide this: a track can step a zero-length node that
+  the walk's input jumps over, or step a longer node only at a zero-length piece
+  of it, which reads none of it. In the result, a walk is among the walkers of a
+  node of 1 bp or more where it lists it in `passedNodes` or has a step on it,
+  or on its inverted copy, with `length - skippedBp - clippedBp + passedBp`
+  above 0, a step not in `steps` counting whole; and among those of a
+  zero-length node only where it lists it in `passedNodes`. On a node of a
+  walk's own sequence, `clippedBp` is that sequence past the read, which the
+  walk has, as on an `open:` node: a walk is on it where `skippedBp` is less
+  than its length
 
 ### Node names
 

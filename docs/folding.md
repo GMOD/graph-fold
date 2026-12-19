@@ -34,12 +34,11 @@
 - A run that spans less reference than the threshold is dropped where both its
   ends were read, and its bp count as the walk's own sequence there, or the
   departure's. Nothing is drawn for it, but the walk still reads that reference,
-  so it stays among the walkers of each node it reads 1 bp or more of, by
-  `passedBp` on its step there or by `passedNodes` where it has none, see
-  [Result](result.md#folded). An end was read where another run of the walk lies
-  past it, or where the [ends](runs.md#open-ends) say the walk ends there
-  (`nowhere`) or departs whole (`elsewhere` with `missingBp` 0). So these runs
-  are kept:
+  so it stays among the walkers of the nodes there, as
+  [Result](result.md#folded) states. An end was read where another run of the
+  walk lies past it, or where the [ends](runs.md#open-ends) say the walk ends
+  there (`nowhere`) or departs whole (`elsewhere` with `missingBp` 0). So these
+  runs are kept:
   - a first or last run whose outer end was not read, so an inversion whose
     flanks are shorter than the threshold survives, and of `r1 r0`, both under
     the threshold, both runs are drawn

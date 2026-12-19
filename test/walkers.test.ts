@@ -36,7 +36,7 @@ describe('a walk is among the walkers of every reference node it reads and of no
     expect(result.walks[1]).toMatchObject({
       foldedBp: 3000,
       skippedBp: 0,
-      passedNodes: [{ node: 'c', passedBp: 100, reversedBp: 100 }],
+      passedNodes: [{ node: 'c', reversed: true }],
     })
   })
 
@@ -50,12 +50,12 @@ describe('a walk is among the walkers of every reference node it reads and of no
     expect(result.tracks[1]!.sequence).toEqual(['a', 'd'])
     expect(result.walks[1]).toMatchObject({
       skippedBp: 0,
-      passedNodes: [{ node: 'e', passedBp: 100, reversedBp: 100 }],
+      passedNodes: [{ node: 'e', reversed: true }],
     })
   })
 
   // the inversion of b is boxed, so h1's track steps b's inverted copy, inv:b
-  test('foldProblems finds a passed node that is no reference node, that its track steps, or that it passes none or more of than it holds', () => {
+  test('foldProblems finds a passed node that is no reference node, or of 1 bp or more and its track steps it', () => {
     const nodes = nodesOf(lengths)
     const tracks: InputTrack[] = [
       { name: 'ref', sequence: ['a', 'b', 'c', 'd'] },
@@ -78,23 +78,16 @@ describe('a walk is among the walkers of every reference node it reads and of no
         nodes,
         tracks,
         passing([
-          { node: 'e', passedBp: 10, reversedBp: 0 },
-          { node: 'inv:b', passedBp: 10, reversedBp: 0 },
-          { node: 'b', passedBp: 100, reversedBp: 100 },
-          { node: 'c', passedBp: 0, reversedBp: 0 },
-          { node: 'c', passedBp: 101, reversedBp: 0 },
-          { node: 'c', passedBp: 50, reversedBp: 60 },
-          { node: 'c', passedBp: 50, reversedBp: -1 },
+          { node: 'e', reversed: false },
+          { node: 'inv:b', reversed: false },
+          { node: 'b', reversed: true },
+          { node: 'c', reversed: true },
         ]),
       ),
     ).toEqual([
-      'h1 passes 10 bp of e with no step on it, 0 of them reversed',
-      'h1 passes 10 bp of inv:b with no step on it, 0 of them reversed',
-      'h1 passes 100 bp of b with no step on it, 100 of them reversed',
-      'h1 passes 0 bp of c with no step on it, 0 of them reversed',
-      'h1 passes 101 bp of c with no step on it, 0 of them reversed',
-      'h1 passes 50 bp of c with no step on it, 60 of them reversed',
-      'h1 passes 50 bp of c with no step on it, -1 of them reversed',
+      'h1 passes e, which is no reference node',
+      'h1 passes inv:b, which is no reference node',
+      'h1 passes b, of 1 bp or more, and its track steps it',
     ])
   })
 
@@ -110,7 +103,7 @@ describe('a walk is among the walkers of every reference node it reads and of no
     expect(wrong).toEqual([])
     expect(result.tracks[1]!.sequence).toEqual(['a', 'ins:a:570:z', 'z'])
     expect(result.walks[1]!.passedNodes).toEqual([
-      { node: 's~t', passedBp: 170, reversedBp: 170 },
+      { node: 's~t', reversed: true },
     ])
   })
 
@@ -135,7 +128,78 @@ describe('a walk is among the walkers of every reference node it reads and of no
       { refStart: 1000, refEnd: 2210, insertedBp: 1610, deletedBp: 1210 },
     ])
     expect(result.walks[1]!.passedNodes).toEqual([
-      { node: 'm~n', passedBp: 10, reversedBp: 10 },
+      { node: 'm~n', reversed: true },
+    ])
+  })
+
+  // h1 starts on c, steps back to read b forward and then backwards, and ends
+  // on z, of no length: runs under the threshold whose ends were read, which
+  // the fold drops, so it reads each of b's bp as much along the reference as
+  // against it
+  test('along the reference where it reads one both ways only in runs the fold drops', () => {
+    const { result, wrong } = fold(
+      { a: 2000, b: 500, c: 50, z: 0 },
+      ['a b c z', 'c b -b z'],
+      600,
+    )
+    expect(wrong).toEqual([])
+    expect(result.tracks[1]!.sequence).toEqual(['c', 'ins:c:1000', 'z'])
+    expect(result.walks[1]!.passedNodes).toEqual([
+      { node: 'a~b', reversed: false },
+      { node: 'z', reversed: false },
+    ])
+  })
+
+  // z has no bp to read: h1 reads it where its input steps it, and h2, whose
+  // input jumps from a to b, does not, though its track steps z
+  test('where its input steps a zero-length node, whatever its track steps', () => {
+    const { result, wrong } = fold(
+      { a: 1000, z: 0, b: 1000, x: 500 },
+      ['a z b', 'a z b', 'a b', 'a x b'],
+      200,
+    )
+    expect(wrong).toEqual([])
+    expect(result.tracks[1]!.sequence).toEqual(['a', 'z', 'b'])
+    expect(result.tracks[result.walks[2]!.track]!.sequence).toEqual([
+      'a',
+      'z',
+      'b',
+    ])
+    expect(result.walks[1]!.passedNodes).toEqual([
+      { node: 'z', reversed: false },
+    ])
+    expect(result.walks[2]!.passedNodes).toBeUndefined()
+  })
+
+  // h1 reads z and c backwards between a and d, in a run under the threshold
+  // that the fold drops, so its track steps neither
+  test('against the reference where its input steps a zero-length node only reversed, in a run the fold drops', () => {
+    const { result, wrong } = fold(
+      { a: 1000, b: 1000, c: 100, z: 0, d: 1000, y: 500 },
+      ['a b c z d', 'a -z -c d', 'a b c y d'],
+      200,
+    )
+    expect(wrong).toEqual([])
+    expect(result.tracks[1]!.sequence).toEqual(['a', 'd'])
+    expect(result.walks[1]!.passedNodes).toEqual([
+      { node: 'b~c', reversed: true },
+      { node: 'z', reversed: true },
+    ])
+  })
+
+  // h1 reads only z, of no length, inside the folded node z~c: its track
+  // steps that node and reads none of its 100 bp, so it is not among its
+  // walkers
+  test('not where it steps a node of 1 bp or more only at a zero-length piece of it', () => {
+    const { result, wrong } = fold(
+      { a: 1000, z: 0, c: 100 },
+      ['a z c', 'z', 'a z c'],
+      200,
+    )
+    expect(wrong).toEqual([])
+    expect(result.tracks[1]!.sequence).toEqual(['z~c'])
+    expect(result.walks[1]!.steps).toMatchObject([
+      { node: 'z~c', skippedBp: 0, clippedBp: 100 },
     ])
   })
 

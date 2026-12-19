@@ -446,16 +446,12 @@ function foldedProblems(
       }
     }
     const steppedNodes = new Set((track?.sequence ?? []).map(stepNode))
-    for (const { node, passedBp, reversedBp } of walk.passedNodes ?? []) {
-      const length = foldedLength.get(node) ?? 0
-      if (
-        nodeNamed.get(node)?.kind !== 'reference' ||
-        steppedNodes.has(node) ||
-        !(passedBp > 0 && passedBp <= length) ||
-        !(reversedBp >= 0 && reversedBp <= passedBp)
-      ) {
+    for (const { node } of walk.passedNodes ?? []) {
+      if (nodeNamed.get(node)?.kind !== 'reference') {
+        problems.push(`${walk.name} passes ${node}, which is no reference node`)
+      } else if ((foldedLength.get(node) ?? 0) > 0 && steppedNodes.has(node)) {
         problems.push(
-          `${walk.name} passes ${passedBp} bp of ${node} with no step on it, ${reversedBp} of them reversed`,
+          `${walk.name} passes ${node}, of 1 bp or more, and its track steps it`,
         )
       }
     }

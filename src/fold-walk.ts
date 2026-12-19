@@ -39,8 +39,13 @@ function unionBp(
 // every backbone segment the walk reads 1 bp or more of, wherever in the walk,
 // and is on none of the steps it has there, reads only in a run the fold
 // dropped: the walk passes it, on its step there where its track has one, and
-// in `passedNodes` where it has none, so that a walk is among the walkers of
-// every reference node it reads, and its route and its bp are left as they are
+// in `passedNodes` where it has none. A zero-length segment has no bp to read:
+// the walk lists each one its input steps, in a run kept or dropped, whatever
+// its track steps there. So a walk is among the walkers of every reference
+// node it reads, and its route and its bp are left as they are. A listed node
+// is read against the reference where more of its bp are read reverse
+// complemented than along it, or, of a zero-length one, where every step on it
+// is reversed
 function creditReads(
   { frame, backbone }: Fold,
   { walk, onSegment }: WalkScope,
@@ -54,7 +59,7 @@ function creditReads(
     for (const s of segmentsIn(anchor.from, anchor.to)) {
       const from = Math.max(anchor.from, segments[s]!.start)
       const to = Math.min(anchor.to, segments[s]!.end)
-      if (frame.refBp(from, to) > 0) {
+      if (frame.refBp(from, to) > 0 || segments[s]!.length === 0) {
         const read = reads.get(s) ?? { along: [], against: [] }
         ;(anchor.reversed ? read.against : read.along).push([from, to])
         reads.set(s, read)
@@ -64,16 +69,22 @@ function creditReads(
   const passedNodes: PassedNode[] = []
   const inRefOrder = [...reads].sort((a, b) => a[0] - b[0])
   for (const [s, { along, against }] of inRefOrder) {
+    const { name, length } = segments[s]!
     const on = onSegment.get(s) ?? []
-    if (!on.some(onNode)) {
-      const passedBp = unionBp([...along, ...against], frame.refBp)
-      const reversedBp = unionBp(against, frame.refBp)
+    if (length === 0) {
+      passedNodes.push({ node: name, reversed: along.length === 0 })
+    } else if (!on.some(onNode)) {
+      const againstBp = unionBp(against, frame.refBp)
       const visit = on[0]
       if (visit === undefined) {
-        passedNodes.push({ node: segments[s]!.name, passedBp, reversedBp })
+        passedNodes.push({
+          node: name,
+          reversed: againstBp > unionBp(along, frame.refBp),
+        })
       } else {
+        const passedBp = unionBp([...along, ...against], frame.refBp)
         visit.passed += passedBp
-        visit.turned += visit.reversed ? passedBp - reversedBp : reversedBp
+        visit.turned += visit.reversed ? passedBp - againstBp : againstBp
       }
     }
   }

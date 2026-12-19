@@ -209,22 +209,26 @@ export interface FoldedStep {
   // of skippedBp and clippedBp, the bp the walk does read, in a run the fold
   // dropped anywhere in the walk, as an inversion under the threshold is, and
   // of those the bp it reads the other way than the step; absent where it
-  // passes none. A walk is on a reference node, or its inverted copy, where
-  // it reads 1 bp or more of it, length - skippedBp - clippedBp + passedBp
-  // above 0
+  // passes none. A walk is on a reference node of 1 bp or more, or its
+  // inverted copy, where it reads 1 bp or more of it, length - skippedBp -
+  // clippedBp + passedBp above 0, and on a zero-length one only where it lists
+  // it in `passedNodes`
   passedBp?: number
   turnedBp?: number
 }
 
-// a folded reference node a walk reads 1 bp or more of only in runs the fold
-// dropped, where its track has no step on the node: the walk takes no route
-// there and none of its bp are counted there, but it is among the node's
-// walkers. `passedBp` is how much of the node it reads, and `reversedBp` how
-// much of that it reads reverse complemented, against the reference
+// a folded reference node the walk is among the walkers of, though no step of
+// its track counts it there: one of 1 bp or more that it reads only in runs the
+// fold dropped, where its track has no step on the node nor on its inverted
+// copy, and every zero-length one its input steps, in a run kept or dropped,
+// whatever its track steps. The walk takes no route there and none of its bp
+// are counted there. `reversed` where it reads the node reverse complemented,
+// against the reference: more of the node's bp that way than along it, each
+// counted once whichever runs read it, or, of a zero-length node, at every
+// step it takes on it
 export interface PassedNode {
   node: string
-  passedBp: number
-  reversedBp: number
+  reversed: boolean
 }
 
 export interface FoldedWalk {
