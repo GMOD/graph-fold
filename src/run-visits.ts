@@ -191,14 +191,63 @@ function foldGap(
   }
 }
 
-function followAnchor(
+// a run of reads the other way than the run that takes it in: the reference
+// each read passes, its bp the walk's own on the step it passes, and what the
+// walk holds between two reads its own on the step it reached
+function followTurned(
   { frame, backbone }: Fold,
   { absorb }: WalkScope,
   { bySegment }: RunElements,
+  reads: Anchor[],
+  home: Visit,
+) {
+  const { segments, segmentsIn } = backbone
+  const held = new Map<Visit, number>()
+  const hold = (visit: Visit, from: number, to: number, bp: number) => {
+    absorb(visit, from, to, bp)
+    held.set(visit, (held.get(visit) ?? 0) + bp)
+  }
+  let reached = home
+  reads.forEach((read, k) => {
+    const passed = segmentsIn(read.from, read.to)
+    for (const s of read.reversed ? passed.reverse() : passed) {
+      const from = Math.max(read.from, segments[s]!.start)
+      const to = Math.min(read.to, segments[s]!.end)
+      const bp = frame.refBp(from, to)
+      const at = read.reversed
+        ? read.at + read.to - to
+        : read.at + from - read.from
+      const visit = bySegment.get(s)
+      if (visit !== undefined) {
+        visit.passed += bp
+        visit.turned += bp
+        reached = visit
+      }
+      hold(reached, at, at + to - from, bp)
+    }
+    const next = reads[k + 1]
+    if (next !== undefined) {
+      hold(reached, endStep(read), next.at, next.bp - frame.endBp(read))
+    }
+  })
+  for (const [visit, bp] of held) {
+    visit.largestHidden = Math.max(visit.largestHidden, bp)
+  }
+  return reached
+}
+
+function followAnchor(
+  fold: Fold,
+  scope: WalkScope,
+  elements: RunElements,
   anchor: Anchor,
   home: Visit,
 ) {
+  const { frame, backbone } = fold
   const { segments, segmentOf } = backbone
+  if (anchor.reads !== undefined) {
+    return followTurned(fold, scope, elements, anchor.reads, home)
+  }
   const lowest = segmentOf[anchor.from]!
   const highest = segmentOf[anchor.to - 1]!
   let reached = home
@@ -206,12 +255,12 @@ function followAnchor(
     const s = anchor.reversed ? highest - k : lowest + k
     const from = Math.max(anchor.from, segments[s]!.start)
     const to = Math.min(anchor.to, segments[s]!.end)
-    const visit = bySegment.get(s)
+    const visit = elements.bySegment.get(s)
     if (visit === undefined) {
       const at = anchor.reversed
         ? anchor.at + anchor.to - to
         : anchor.at + from - anchor.from
-      absorb(reached, at, at + to - from, frame.refBp(from, to))
+      scope.absorb(reached, at, at + to - from, frame.refBp(from, to))
     } else {
       visit.walked += frame.refBp(from, to)
       reached = visit

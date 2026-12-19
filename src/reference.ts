@@ -25,7 +25,8 @@ export function referenceFrame(
     refBp,
     siteOf,
     refNameAt: (ref: number) => refNames[ref]!,
-    endBp: (anchor: Anchor) => anchor.bp + refBp(anchor.from, anchor.to),
+    endBp: (anchor: Anchor) =>
+      anchor.bp + (anchor.ownBp ?? refBp(anchor.from, anchor.to)),
     unwalkedPast: (boundary: number, leftward: boolean) =>
       leftward ? refBp(0, boundary) : refBp(boundary, refNames.length),
   }

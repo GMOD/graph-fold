@@ -1826,6 +1826,101 @@ describe('reference left unwalked beside an inversion', () => {
   })
 })
 
+describe('a short backwards run beside a deletion the fold draws', () => {
+  const lengths = { a: 1000, b: 1000, c: 100, d: 1000 }
+  const walks = ['a b c d', 'a b c d', 'a -c d']
+  // the folded nodes each walk steps on and does not skip whole less what it
+  // passes, as bandage-core counts a node's walkers
+  const walkersOf = (result: ReturnType<typeof fold>) =>
+    result.walks.map(walk => {
+      const steps = new Map(walk.steps.map(step => [step.step, step]))
+      const lengthOf = new Map(
+        result.nodes.map(node => [node.name, node.sequenceLength]),
+      )
+      return result.tracks[walk.track]!.sequence.flatMap((name, s) => {
+        const node = nodeName(name)
+        const step = steps.get(s)
+        return step === undefined ||
+          step.skippedBp - (step.passedBp ?? 0) < lengthOf.get(node)!
+          ? [node]
+          : []
+      })
+    })
+
+  test.each([200, 1000])(
+    'at %i keeps the walk on the reference it reads backwards, not as inserted bp, and deletes only what it skips',
+    threshold => {
+      const result = fold(lengths, walks, { threshold })
+      expect(sequences(result)).toEqual(['a b c~d', 'a b c~d', 'a c~d'])
+      expect(walkersOf(result)[2]).toEqual(['a', 'c~d'])
+      expect(result.walks[2]!.steps).toEqual([
+        {
+          step: 1,
+          node: 'c~d',
+          insertedBp: 100,
+          skippedBp: 100,
+          clippedBp: 0,
+          largestInsertedBp: 100,
+          largestSkippedBp: 0,
+          passedBp: 100,
+          turnedBp: 100,
+        },
+      ])
+      expect(
+        result.branches.map(b => [
+          b.kind,
+          b.refStart,
+          b.refEnd,
+          b.insertedBp,
+          b.deletedBp,
+          b.from,
+          b.to,
+        ]),
+      ).toEqual([['deletion', 1000, 2000, 0, 1000, 'a', 'c~d']])
+    },
+  )
+
+  test('at 50 draws the run as an inversion beside the deletion', () => {
+    const result = fold(lengths, walks, { threshold: 50 })
+    expect(sequences(result)).toEqual(['a b c d', 'a b c d', 'a -c d'])
+    expect(walkersOf(result)[2]).toEqual(['a', 'c', 'd'])
+    expect(result.branches.map(b => [b.kind, b.refStart, b.refEnd])).toEqual([
+      ['deletion', 1000, 2000],
+      ['inversion', 2000, 2100],
+    ])
+  })
+
+  test('read in pieces around a SNP, and by the twin, keeps the walk on what it reads', () => {
+    const snp = { a: 1000, b: 1000, c1: 50, s: 1, x: 1, c2: 49, d: 1000 }
+    for (const h1 of ['a -c2 x -c1 d', '-d c1 -x c2 -a']) {
+      const result = fold(snp, ['a b c1 s c2 d', h1], { threshold: 200 })
+      expect(walkersOf(result)[1]).toEqual(
+        h1.startsWith('a') ? ['a', 'c1~d'] : ['c1~d', 'a'],
+      )
+      expect(
+        result.walks[1]!.steps.map(step => [
+          step.node,
+          step.insertedBp,
+          step.skippedBp,
+          step.passedBp,
+          step.turnedBp,
+        ]),
+      ).toEqual([['c1~d', 100, 100, 99, 99]])
+      expect(result.branches.map(b => [b.kind, b.deletedBp])).toEqual([
+        ['deletion', 1000],
+      ])
+    }
+  })
+
+  test('with its own sequence before it inserts that sequence alone', () => {
+    const result = fold({ ...lengths, g: 300 }, ['a b c d', 'a g -c d'], {
+      threshold: 200,
+    })
+    expect(sequences(result)).toEqual(['a b c~d', 'a ins:a:300:c c~d'])
+    expect(result.walks[1]!.steps.map(step => step.passedBp)).toEqual([100])
+  })
+})
+
 describe('clustering near-equal alleles', () => {
   const lengths = { a: 500, b: 500, x: 1000, y: 1010, z: 2000 }
   const walks = ['a b', 'a x b', 'a y b', 'a z b']

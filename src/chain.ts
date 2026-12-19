@@ -7,6 +7,13 @@ export interface Stretch {
 export interface Anchor extends Stretch {
   at: number
   bp: number
+  // set where a run takes in, between two of its anchors, a run the fold
+  // dropped that reads the other way: what it reads, in walk order and each
+  // its own way, over `steps` walk steps of `ownBp` bp, with the walk's own
+  // steps between
+  reads?: Anchor[]
+  steps?: number
+  ownBp?: number
 }
 
 // a stretch of reference the walk steps from its step `at` on
@@ -27,8 +34,8 @@ export function lastRef({ from, to, reversed }: Anchor) {
   return reversed ? from : to - 1
 }
 
-export function endStep({ from, to, at }: Anchor) {
-  return at + to - from
+export function endStep({ from, to, at, steps }: Anchor) {
+  return at + (steps ?? to - from)
 }
 
 export function runsOf(anchors: Anchor[]) {

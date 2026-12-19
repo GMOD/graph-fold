@@ -344,12 +344,16 @@ describe('the merged sites', () => {
     ).toEqual([])
   })
 
-  test('hold none of a short reversed run the fold drops inside a longer detour', () => {
-    expect(
-      merged({ a: 1000, m: 600, b: 10, n: 600, c: 1000, x: 800, y: 800 }, [
-        ref(['a', 'm', 'b', 'n', 'c']),
-        walk('h1', ['a', 'x', '-b', 'y', 'c']),
-      ]),
-    ).toEqual([])
+  test('hold none of a short reversed run the fold drops between two, which are the sites the run read forward makes', () => {
+    const lengths = { a: 1000, m: 600, b: 10, n: 600, c: 1000, x: 800, y: 800 }
+    const sites = (h1: string[]) =>
+      merged(lengths, [ref(['a', 'm', 'b', 'n', 'c']), walk('h1', h1)])
+    expect(sites(['a', 'x', '-b', 'y', 'c'])).toEqual([
+      { leaves: 1000, rejoins: 1600, haplotypes: 1 },
+      { leaves: 1610, rejoins: 2210, haplotypes: 1 },
+    ])
+    expect(sites(['a', 'x', '-b', 'y', 'c'])).toEqual(
+      sites(['a', 'x', 'b', 'y', 'c']),
+    )
   })
 })

@@ -1,5 +1,6 @@
 import {
   chainWalk,
+  droppedFrom,
   endStep,
   firstRef,
   lastRef,
@@ -10,7 +11,7 @@ import { endKind } from './ends.ts'
 import { lengthOnlyGroups } from './length-only.ts'
 import { bpOf } from './steps.ts'
 
-import type { Run } from './chain.ts'
+import type { Anchor, Run, WalkedStretch } from './chain.ts'
 import type { Allele } from './cluster.ts'
 import type { CoreWalk } from './fold-window.ts'
 import type { LengthOnlyGroup } from './length-only.ts'
@@ -126,42 +127,258 @@ function endState(
 
 export type EndState = ReturnType<typeof endState>
 
+function detourOf(
+  walk: CoreWalk,
+  { before, anchor, pair }: { before: Anchor; anchor: Anchor; pair: number },
+  { refBp, endBp }: ReferenceFrame,
+  threshold: number,
+): Detour | undefined {
+  const inserted = anchor.bp - endBp(before)
+  const left = Math.min(lastRef(before), firstRef(anchor)) + 1
+  const right = Math.max(lastRef(before), firstRef(anchor))
+  const deleted = refBp(left, right)
+  const held = { from: endStep(before), to: anchor.at }
+  const lengthOnly = walk.lengthOnly(held.from, held.to)
+  const loaded = inserted - bpOf(lengthOnly)
+  const groups = lengthOnlyGroups(lengthOnly, threshold, {
+    keepShort: false,
+  })
+  const isAllele =
+    loaded >= threshold || (deleted >= threshold && groups.length === 0)
+  return isAllele || groups.length > 0
+    ? {
+        pair,
+        left,
+        right,
+        inserted: loaded >= threshold ? loaded : 0,
+        held,
+        lengthOnly: groups,
+        isAllele,
+      }
+    : undefined
+}
+
 function detoursOf(
   walk: CoreWalk,
   run: Run,
-  { refBp, endBp }: ReferenceFrame,
+  frame: ReferenceFrame,
   threshold: number,
 ) {
   const detours: Detour[] = []
   run.anchors.forEach((anchor, pair) => {
-    if (pair > 0) {
-      const before = run.anchors[pair - 1]!
-      const inserted = anchor.bp - endBp(before)
-      const left = Math.min(lastRef(before), firstRef(anchor)) + 1
-      const right = Math.max(lastRef(before), firstRef(anchor))
-      const deleted = refBp(left, right)
-      const held = { from: endStep(before), to: anchor.at }
-      const lengthOnly = walk.lengthOnly(held.from, held.to)
-      const loaded = inserted - bpOf(lengthOnly)
-      const groups = lengthOnlyGroups(lengthOnly, threshold, {
-        keepShort: false,
-      })
-      const isAllele =
-        loaded >= threshold || (deleted >= threshold && groups.length === 0)
-      if (isAllele || groups.length > 0) {
-        detours.push({
-          pair,
-          left,
-          right,
-          inserted: loaded >= threshold ? loaded : 0,
-          held,
-          lengthOnly: groups,
-          isAllele,
-        })
-      }
+    const before = run.anchors[pair - 1]
+    const detour =
+      before === undefined
+        ? undefined
+        : detourOf(walk, { before, anchor, pair }, frame, threshold)
+    if (detour !== undefined) {
+      detours.push(detour)
     }
   })
   return detours
+}
+
+// `stretches`, in walk order, with each run of them the walk reads on from
+// one to the next as one stretch, however its steps were stored
+function joinedStretches(stretches: readonly WalkedStretch[]) {
+  const joined: WalkedStretch[] = []
+  for (const stretch of stretches) {
+    const last = joined.at(-1)
+    if (
+      last !== undefined &&
+      last.reversed === stretch.reversed &&
+      stretch.at === last.at + last.to - last.from &&
+      (stretch.reversed ? stretch.to === last.from : stretch.from === last.to)
+    ) {
+      joined[joined.length - 1] = {
+        ...last,
+        from: Math.min(last.from, stretch.from),
+        to: Math.max(last.to, stretch.to),
+      }
+    } else {
+      joined.push(stretch)
+    }
+  }
+  return joined
+}
+
+// the walk's bp before its step `at`
+function bpAt(walk: CoreWalk, at: number, offsets: number[]) {
+  const source = walk.anchors.find(a => a.at <= at && at < endStep(a))!
+  const steps = at - source.at
+  return (
+    source.bp +
+    (source.reversed
+      ? offsets[source.to]! - offsets[source.to - steps]!
+      : offsets[source.from + steps]! - offsets[source.from]!)
+  )
+}
+
+// what the walk reads between `before` and `anchor` of the reference strictly
+// between them, 1 bp or more, in runs the fold dropped: in walk order, each
+// stretch its own way with the walk's bp before it
+function readsBetween(
+  walk: CoreWalk,
+  dropped: readonly WalkedStretch[],
+  { before, anchor }: { before: Anchor; anchor: Anchor },
+  offsets: number[],
+) {
+  const left = Math.min(lastRef(before), firstRef(anchor)) + 1
+  const right = Math.max(lastRef(before), firstRef(anchor))
+  return dropped.flatMap(stretch => {
+    const from = Math.max(left, stretch.from)
+    const to = Math.min(right, stretch.to)
+    const at = stretch.reversed
+      ? stretch.at + stretch.to - to
+      : stretch.at + from - stretch.from
+    return stretch.at >= endStep(before) &&
+      stretch.at < anchor.at &&
+      from < to &&
+      offsets[to]! > offsets[from]!
+      ? [
+          {
+            from,
+            to,
+            reversed: stretch.reversed,
+            at,
+            bp: bpAt(walk, at, offsets),
+          } satisfies Anchor,
+        ]
+      : []
+  })
+}
+
+const goesOn = (reversed: boolean, from: number, to: number, reached: number) =>
+  reversed ? to <= reached : from >= reached
+
+// `reads` in runs, each read going on one way from the one before it
+function readRuns(reads: Anchor[]) {
+  const runs: Anchor[][] = []
+  for (const read of reads) {
+    const run = runs.at(-1)
+    const last = run?.at(-1)
+    if (
+      run !== undefined &&
+      last !== undefined &&
+      last.reversed === read.reversed &&
+      goesOn(
+        read.reversed,
+        read.from,
+        read.to,
+        read.reversed ? last.from : last.to,
+      )
+    ) {
+      run.push(read)
+    } else {
+      runs.push([read])
+    }
+  }
+  return runs
+}
+
+// a run of reads the other way than `run`, as one anchor of it over the
+// reference they span; none where, between two of them, the walk holds a
+// length-only step or the threshold or more of its own, or skips the
+// threshold or more of reference, which one anchor would hide
+function turnedAnchor(
+  walk: CoreWalk,
+  reads: Anchor[],
+  run: Run,
+  { refBp, endBp }: ReferenceFrame,
+  threshold: number,
+) {
+  const first = reads[0]!
+  const last = reads.at(-1)!
+  const steps = endStep(last) - first.at
+  const anchor: Anchor = {
+    from: Math.min(first.from, last.from),
+    to: Math.max(first.to, last.to),
+    reversed: run.reversed,
+    at: first.at,
+    bp: first.bp,
+    steps,
+    ownBp: endBp(last) - first.bp,
+    reads,
+  }
+  const hides = reads.some((read, k) => {
+    const before = reads[k - 1]
+    return (
+      before !== undefined &&
+      (read.bp - endBp(before) >= threshold ||
+        (read.reversed
+          ? refBp(read.to, before.from)
+          : refBp(before.to, read.from)) >= threshold)
+    )
+  })
+  return hides || walk.lengthOnly(first.at, first.at + steps).length > 0
+    ? undefined
+    : anchor
+}
+
+// what the walk reads of the reference strictly between `before` and
+// `anchor`, between the two, in runs the fold dropped, as anchors of `run`: a
+// read the run's way as itself, and each run of reads the other way as one
+// anchor. None where the walk reads them out of the run's order, which a walk
+// and its twin would each take in a different part of, or where a run of
+// reads the other way holds what one anchor would hide
+function passedAnchors(
+  walk: CoreWalk,
+  dropped: readonly WalkedStretch[],
+  { run, before, anchor }: { run: Run; before: Anchor; anchor: Anchor },
+  frame: ReferenceFrame,
+  threshold: number,
+) {
+  const passed = readRuns(
+    readsBetween(walk, dropped, { before, anchor }, frame.offsets),
+  ).flatMap(reads =>
+    reads[0]!.reversed === run.reversed
+      ? reads
+      : [turnedAnchor(walk, reads, run, frame, threshold)],
+  )
+  const taken = passed.filter(a => a !== undefined)
+  let reached = lastRef(before) + (run.reversed ? 0 : 1)
+  const inOrder = taken.every(({ from, to }) => {
+    const goes = goesOn(run.reversed, from, to, reached)
+    reached = run.reversed ? from : to
+    return goes
+  })
+  return inOrder && taken.length === passed.length ? taken : []
+}
+
+// a run the fold dropped beside a jump reads reference the jump would
+// otherwise cover, so the walk would lose its step there and its bp would be
+// counted as inserted: the jumping run takes in what such a dropped run reads
+// between its two anchors, which splits the gap around it
+function withPassedAnchors(
+  walk: CoreWalk,
+  runs: Run[],
+  frame: ReferenceFrame,
+  threshold: number,
+) {
+  const dropped = joinedStretches(droppedFrom(walk.anchors, runs))
+  return runs.map(run => {
+    const anchors: Anchor[] = []
+    run.anchors.forEach((anchor, pair) => {
+      const before = run.anchors[pair - 1]
+      const jumps =
+        before !== undefined &&
+        detourOf(walk, { before, anchor, pair }, frame, threshold) !== undefined
+      if (jumps) {
+        const passed = passedAnchors(
+          walk,
+          dropped,
+          { run, before, anchor },
+          frame,
+          threshold,
+        )
+        for (const taken of passed) {
+          anchors.push(taken)
+        }
+      }
+      anchors.push(anchor)
+    })
+    return { ...run, anchors } satisfies Run
+  })
 }
 
 function mostlyReversedOf(
@@ -202,7 +419,7 @@ export function prepareWalks(
       threshold,
       whole,
     )
-    const runs = chained.map(
+    const runs = withPassedAnchors(walk, chained, frame, threshold).map(
       run =>
         ({
           ...run,
@@ -218,7 +435,7 @@ export function prepareWalks(
       ...walk,
       backward,
       runs,
-      mostlyReversed: mostlyReversedOf(runs, backward, refBp),
+      mostlyReversed: mostlyReversedOf(chained, backward, refBp),
       lead: endState(ends?.before, walk.row, {
         shortRun:
           !whole[0] &&
