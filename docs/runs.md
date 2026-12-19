@@ -52,9 +52,9 @@ const fold = foldRuns(
 - Runs the fold cannot read come back unfolded, with `reason` naming the walk or
   node: a stretch that does not start and end on reference nodes, own bp before
   a first stretch given in its `offBefore`, a length-only node named before a
-  stretch with no own bp before it, a reference node of 0 bp, whose
-  position no stretch can tell from its neighbour's, and reference nodes whose
-  starts leave a gap or overlap
+  stretch with no own bp before it, a reference node of 0 bp, whose position no
+  stretch can tell from its neighbour's, and reference nodes whose starts leave
+  a gap or overlap
 - `foldRunsProblems(input, result)` lists the broken invariants `foldProblems`
   lists
 - Its work grows with the stretches and what lies between them, not with the
