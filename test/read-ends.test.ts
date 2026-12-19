@@ -1,5 +1,6 @@
 import { describe, expect, test } from 'vitest'
 
+import { settle } from '../src/chain.ts'
 import { foldGraph, foldProblems } from '../src/index.ts'
 import { branchNodes, nodeName, nodesOf } from './helpers.ts'
 
@@ -515,5 +516,28 @@ describe('a run a walk takes again under the threshold, its own sequence before 
       'p~q -join:t:-q:3110 -t',
     )
     expect(walk.outerBp).toBe(0)
+  })
+})
+
+describe('the passes that drop, trim and bring back runs', () => {
+  test('stop where a pass changes nothing', () => {
+    expect(settle(5, n => (n > 0 ? n - 1 : undefined), 6)).toBe(0)
+  })
+
+  // two passes that undo each other, as a return of a run the trim takes
+  // again would, throw once the bound is reached in place of looping on
+  test('throw where they would drift on without end', () => {
+    let passes = 0
+    expect(() =>
+      settle(
+        0,
+        n => {
+          passes += 1
+          return 1 - n
+        },
+        40,
+      ),
+    ).toThrow('the runs of a walk did not settle in 40 passes')
+    expect(passes).toBe(40)
   })
 })
