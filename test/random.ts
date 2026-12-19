@@ -166,9 +166,13 @@ export function randomEnds(
 ) {
   const random = seeded(seed * 7919 + 17)
   // of the ends with missing bp, half lack a few bp, a quarter all their own
-  // bp and a quarter all but a few
+  // bp and a quarter all but a few, never more than their own
   const missingOf = (ownBp: number, drawn: number) =>
-    drawn <= 50 ? drawn : drawn <= 75 ? ownBp : Math.max(0, ownBp - drawn + 75)
+    drawn <= 50
+      ? Math.min(ownBp, drawn)
+      : drawn <= 75
+        ? ownBp
+        : Math.max(0, ownBp - drawn + 75)
   const table = () => {
     const ends = Array.from({ length: tracks }, () => {
       const kind = random.pick([
@@ -202,7 +206,7 @@ export function randomEnds(
 export type RandomEnds = ReturnType<typeof randomEnds>
 
 // `ends` with each departure's own bp at least what its walk holds past its
-// end, an end that lacked all its own bp still lacking all
+// end, and the bp the file lacks of them no more than it does not hold
 export function holding(
   ends: RandomEnds,
   lead: ArrayLike<number>,
@@ -214,7 +218,7 @@ export function holding(
       ...table,
       ownBp,
       missingBp: table.missingBp.map((bp, row) =>
-        bp > 0 && bp === table.ownBp[row] ? ownBp[row]! : bp,
+        Math.min(bp, ownBp[row]! - (held[row] ?? 0)),
       ),
     }
   }

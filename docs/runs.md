@@ -138,5 +138,6 @@ window.
 - `kinds` may also be the numbers of that reader's `END_KINDS`, which this
   package exports in the same order
 - Ends the fold cannot read come back unfolded with a reason: a table of another
-  length than the walks, a kind not among the four, or a departure without a
-  finite `pos`, `ownBp` and `missingBp`
+  length than the walks, a kind not among the four, a departure without a
+  finite `pos`, `ownBp` and `missingBp`, or one whose `missingBp` is more than
+  its `ownBp`

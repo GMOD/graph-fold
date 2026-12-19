@@ -427,16 +427,27 @@ function foldedProblems(
       )
     }
     const own = ownEnds(i)
-    for (const [side, held] of [
-      ['before', own?.lead ?? 0],
-      ['after', own?.tail ?? 0],
+    for (const [side, held, loaded] of [
+      ['before', own?.lead ?? 0, (own?.lead ?? 0) - (own?.hollowLead ?? 0)],
+      ['after', own?.tail ?? 0, (own?.tail ?? 0) - (own?.hollowTail ?? 0)],
     ] as const) {
       const table = ends?.[side]
       const kind = table === undefined ? undefined : endKind(table, rowOf(i))
       const stated = table?.ownBp[rowOf(i)] ?? Number.NaN
+      const missing = table?.missingBp[rowOf(i)] ?? Number.NaN
+      const past = `past its ${side === 'before' ? 'first' : 'last'} reference step`
       if ((kind === 'beyond' || kind === 'elsewhere') && stated < held) {
         problems.push(
-          `${walk.name} holds ${held} bp of its own past its ${side === 'before' ? 'first' : 'last'} reference step, and its departure there is ${stated} bp`,
+          `${walk.name} holds ${held} bp of its own ${past}, and its departure there is ${stated} bp`,
+        )
+      } else if (
+        (kind === 'beyond' || kind === 'elsewhere') &&
+        stated - missing < loaded
+      ) {
+        // the file lacks `missing` of the departure's own bp, so it holds at
+        // most the rest; length-only steps may stand for what it lacks
+        problems.push(
+          `${walk.name} holds ${loaded} bp of loaded sequence of its own ${past}, and its departure there is ${stated} bp of which the file lacks ${missing}`,
         )
       }
     }

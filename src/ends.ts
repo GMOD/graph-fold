@@ -34,18 +34,27 @@ export function whyEndsUnreadable(
         table !== undefined &&
         !END_KINDS.some(kind => kind === endKind(table, row)),
     )
-    const unplaced = rows.find(row => {
+    const departs = (row: number) => {
       const kind = table === undefined ? undefined : endKind(table, row)
-      return (
+      return kind === 'beyond' || kind === 'elsewhere'
+    }
+    const unplaced = rows.find(
+      row =>
         table !== undefined &&
-        (kind === 'beyond' || kind === 'elsewhere') &&
+        departs(row) &&
         !(
           Number.isFinite(table.pos[row]) &&
           table.ownBp[row]! >= 0 &&
           table.missingBp[row]! >= 0
-        )
-      )
-    })
+        ),
+    )
+    // the file can lack no more of a departure's own bp than there are
+    const overstated = rows.find(
+      row =>
+        table !== undefined &&
+        departs(row) &&
+        table.missingBp[row]! > table.ownBp[row]!,
+    )
     return short !== undefined
       ? [`ends.${side} has ${short[1]} ${short[0]} for ${walks} walks`]
       : unknown !== undefined
@@ -56,7 +65,11 @@ export function whyEndsUnreadable(
           ? [
               `ends.${side} gives ${nameOf(unplaced)} a departure without a finite position and own bp`,
             ]
-          : []
+          : overstated !== undefined
+            ? [
+                `ends.${side} gives ${nameOf(overstated)} ${table?.missingBp[overstated]} bp missing of ${table?.ownBp[overstated]} bp of its own`,
+              ]
+            : []
   })
   return problems[0]
 }
