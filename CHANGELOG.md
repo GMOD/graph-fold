@@ -1,3 +1,9 @@
+## [4.3.1](https://github.com/GMOD/graph-fold/compare/v4.3.0...v4.3.1) (2026-12-19)
+
+### Bug Fixes
+
+- A run the fold drops beside a jump keeps the walk on the reference it reads ([2a33105](https://github.com/GMOD/graph-fold/commit/2a33105609639343867ad69cd3aa627cd4a2017b))
+
 ## [4.3.0](https://github.com/GMOD/graph-fold/compare/v4.2.1...v4.3.0) (2026-12-19)
 
 ### Bug Fixes
