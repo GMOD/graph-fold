@@ -103,7 +103,8 @@ same way as the piece, whether or not the file holds all its bp:
 - The fold makes a branch of it by the rule's sizes, from its whole own bp and
   the reference between its two breakpoints, of form `departure`, with
   `open: true` and `beyond`, the far breakpoint. `refStart` and `refEnd` are
-  clamped to the window
+  clamped to the reference passed in, the window and any context the host read
+  past it
 - Its own bp are a node, `open:<node>:<side>:<bp>:<beyond>`, `<side>` being
   `left` or `right` of the reference node it hangs from, that the walk steps at
   the breakpoint inside the window in place of the `lead:` or `tail:` node. The
@@ -111,10 +112,10 @@ same way as the piece, whether or not the file holds all its bp:
   Under the threshold the node is of 0 bp, `open:<node>:<side>:0:<beyond>`, so
   the walk still steps a node where it leaves the window, and the departure's
   own bp are folded away on that step
-- The fold states nothing about how much of a node's sequence the file holds:
-  a departure whose own bp the file lacks some or all of opens as one it holds
-  whole, and its node is no different. A host that draws sequence the file
-  lacks apart, as a hollow node, reads `missingBp` from the `ends` it passed in
+- The fold states nothing about how much of a node's sequence the file holds: a
+  departure whose own bp the file lacks some or all of opens as one it holds
+  whole, and its node is no different. A host that draws sequence the file lacks
+  apart, as a hollow node, reads `missingBp` from the `ends` it passed in
 - The branch does not depend on which way the contig is written, so both
   directions of one departure are one branch
 - With `cluster`, open branches of one breakpoint inside the window and one
@@ -122,15 +123,15 @@ same way as the piece, whether or not the file holds all its bp:
   one inside the window
 
 Every other end draws nothing: an `edge`, an `elsewhere` departure, a `beyond`
-departure that runs the other way, and `nowhere`. The bp the piece has of its
-own past its first or last reference step are its walk's `outerBp`, in no node
-and no branch, and in none of the amounts the fold hides, since a reader that
-cuts a window keeps only so much past a piece's ends and that length is not a
-fact of the haplotype. A `nowhere` end, where the walk has no further step on
-the reference, is still listed as a `walk-end` branch where the walk starts or
-ends, and an inversion at that end is not marked `open`. The others are listed
-as nothing: the walk is neither said to end there nor to continue past the
-window.
+departure that runs the other way or whose far breakpoint is inside the window
+or past its other side, and `nowhere`. The bp the piece has of its own past its
+first or last reference step are its walk's `outerBp`, in no node and no branch,
+and in none of the amounts the fold hides, since a reader that cuts a window
+keeps only so much past a piece's ends and that length is not a fact of the
+haplotype. A `nowhere` end, where the walk has no further step on the reference,
+is still listed as a `walk-end` branch where the walk starts or ends, and an
+inversion at that end is not marked `open`. The others are listed as nothing:
+the walk is neither said to end there nor to continue past the window.
 
 - Walks that fold to the same steps but differ past their ends, an open branch
   or a walk end one has and another lacks, are separate tracks, so a branch's
@@ -138,6 +139,6 @@ window.
 - `kinds` may also be the numbers of that reader's `END_KINDS`, which this
   package exports in the same order
 - Ends the fold cannot read come back unfolded with a reason: a table of another
-  length than the walks, a kind not among the four, a departure without a
-  finite `pos`, `ownBp` and `missingBp`, or one whose `missingBp` is more than
-  its `ownBp`
+  length than the walks, a kind not among the four, a departure without a finite
+  `pos`, `ownBp` and `missingBp`, or one whose `missingBp` is more than its
+  `ownBp`

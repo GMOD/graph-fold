@@ -13,7 +13,7 @@
   the haplotype the walk is part of, see [Fragments](folding.md#fragments). Any
   other field a track has comes back on the folded track
 - `fold.nodes` and `fold.tracks` are `layoutTubeMap` input whether the window
-  folded or not
+  folded or not, a branch node of 0 bp among them
 - Reads are not folded. Lay a folded window out without its reads
 - The reference is the first track
 - The package reads node lengths, never a base, and has no dependencies
@@ -49,7 +49,11 @@
 
 - `nodes`:
   `{ name, sequenceLength, kind, refStart, refEnd, cluster, invertedOf, replaces, site, lengthOnly }`,
-  `kind` being `reference` for a backbone node and `branch` for any other.
+  `kind` being `reference` for a backbone node and `branch` for any other. A
+  branch node can be of 0 bp: the node a walk steps where it leaves the window
+  for a departure of fewer own bp than the threshold, see
+  [Open ends](runs.md#open-ends). A walk on it reads none of its bp, so count
+  the walk on it as on any node, and give it no length when drawing it.
   `lengthOnly` is on a node that stands for sequence not read: an input node
   marked so, which comes back as itself, under its own name and length, or short
   ones joined into one node named `<first>~<last>`, and is never in a `cluster`,
@@ -170,7 +174,9 @@
   is in no step. `steps` lists each step of the folded track where the walk
   differs from the node drawn: `insertedBp` it has and the node lacks,
   `skippedBp` of the node it leaves out, `clippedBp` of the node past the walk's
-  end, and the largest single piece of each the fold hid there:
+  end, which on the node of a departure past the window is the departure's own
+  bp the walk does not hold in the window, and the largest single piece of each
+  the fold hid there:
   `largestInsertedBp`, the most bp off the reference between two consecutive
   reference steps the walk keeps, and `largestSkippedBp`, the most reference
   between two such steps. Both are under the threshold, and count loaded
