@@ -238,6 +238,13 @@ function withEndRuns(
       ])
 }
 
+// Each pass drops or trims a run, and `withEndRuns` may bring back one that
+// was dropped. The loop ends because it brings back only a run at an end
+// `read` says the walk is read to, with the threshold or more of the walk's
+// own sequence between it and the runs kept, and on those same `read` flags
+// `withoutShortRun` (`endBesideLongOwn`) and `withoutRepeat` (`keptAtEnd`)
+// keep such a run; later drops only widen the gap. A return not gated on
+// `read` would bring back a run `withoutRepeat` trims, without end.
 function chain(
   anchors: Anchor[],
   offsets: number[],
