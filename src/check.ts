@@ -444,6 +444,20 @@ function foldedProblems(
         )
       }
     }
+    const steppedNodes = new Set((track?.sequence ?? []).map(stepNode))
+    for (const { node, passedBp, reversedBp } of walk.passedNodes ?? []) {
+      const length = foldedLength.get(node) ?? 0
+      if (
+        nodeNamed.get(node)?.kind !== 'reference' ||
+        steppedNodes.has(node) ||
+        !(passedBp > 0 && passedBp <= length) ||
+        !(reversedBp >= 0 && reversedBp <= passedBp)
+      ) {
+        problems.push(
+          `${walk.name} passes ${passedBp} bp of ${node} with no step on it, ${reversedBp} of them reversed`,
+        )
+      }
+    }
     if (reconciled !== walk.originalBp) {
       problems.push(
         `${walk.name} is ${walk.originalBp} bp and reconciles to ${reconciled} bp`,

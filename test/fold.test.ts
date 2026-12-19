@@ -3006,9 +3006,9 @@ describe('a run the fold drops is told from reference the walk skips', () => {
   })
 
   // b is deleted where the reference has it, and an inverted copy of it sits
-  // 10 kb on, between d and e: another copy, which the walk does not pass
-  // between a and c
-  describe('a copy the walk steps elsewhere is no pass of the node', () => {
+  // 10 kb on, between d and e: the walk reads b there, so it passes b, though
+  // not between a and c
+  describe('a copy the walk steps elsewhere is a pass of the node', () => {
     const far = { a: 5000, b: 800, c: 5000, d: 5000, e: 5000, x: 3000 }
     const stepsOf = (walk: string) => {
       const result = fold(
@@ -3034,14 +3034,16 @@ describe('a run the fold drops is told from reference the walk skips', () => {
       ['as the reference runs', 'a c d -b e'],
       ['back to front', '-e b -d -c -a'],
     ] as const) {
-      test(`a deletion with the inverted copy 10 kb on is not, stored ${stored}`, () => {
+      test(`a deletion with the inverted copy 10 kb on is too, its sequence inserted there, stored ${stored}`, () => {
         const { sequence, steps } = stepsOf(walk)
         const on = sequence.map(nodeName).indexOf('b')
         expect(on).toBeGreaterThanOrEqual(0)
         const step = steps.find(({ step }) => step === on)
-        expect(step).toMatchObject({ skippedBp: 800 })
-        expect(step).not.toHaveProperty('passedBp')
-        expect(step).not.toHaveProperty('turnedBp')
+        expect(step).toMatchObject({
+          skippedBp: 800,
+          passedBp: 800,
+          turnedBp: 800,
+        })
         expect(steps.reduce((bp, { insertedBp }) => bp + insertedBp, 0)).toBe(
           800,
         )
@@ -3050,13 +3052,12 @@ describe('a run the fold drops is told from reference the walk skips', () => {
   })
 
   // on 3,000 random graphs, over the folded reference nodes a walk's track steps
-  // once. The walk is chained here as the fold chains it, which gives the gaps:
-  // each pair of stretches a run keeps one after the other, the reference they
-  // skip between them and the steps the walk takes from one to the other. What
-  // a step says the walk passes of its node is no more than the reference of
-  // the node the walk steps inside a gap that skips it, and the walk is on the
-  // node exactly where it keeps some of it or steps some of it in such a gap
-  test('a walk passes of a node what it steps between the stretches that skip it', () => {
+  // once. The walk is chained here as the fold chains it, which gives the
+  // stretches it keeps and the gaps between them. What a step says the walk
+  // passes of its node is no more than the reference of the node the walk
+  // reads in stretches it does not keep, wherever they fall, and the walk is on
+  // the node exactly where it keeps or reads some of it
+  test('a walk passes of a node what it reads of it outside the stretches it keeps', () => {
     let passing = 0
     let elsewhere = 0
     const wrong: string[] = []
@@ -3106,6 +3107,11 @@ describe('a run the fold drops is told from reference the walk skips', () => {
           )
           const kept = new Set<number>()
           const inGap = new Set<number>()
+          const read = new Set(
+            anchors.flatMap(anchor =>
+              offsets[anchor.to]! > offsets[anchor.from]! ? [anchor.from] : [],
+            ),
+          )
           for (const run of runs) {
             run.anchors.forEach((anchor, k) => {
               for (let ref = anchor.from; ref < anchor.to; ref++) {
@@ -3142,17 +3148,17 @@ describe('a run the fold drops is told from reference the walk skips', () => {
               )
               const step = differs.get(s)
               const passed = step?.passedBp ?? 0
-              const gapBp = held.reduce(
+              const readBp = held.reduce(
                 (sum, ref) =>
                   sum +
-                  (inGap.has(ref) ? offsets[ref + 1]! - offsets[ref]! : 0),
+                  (read.has(ref) && !kept.has(ref)
+                    ? offsets[ref + 1]! - offsets[ref]!
+                    : 0),
                 0,
               )
               passing += passed > 0 ? 1 : 0
               elsewhere +=
-                gapBp === 0 &&
-                !held.some(ref => kept.has(ref)) &&
-                held.some(ref => anchors.some(a => a.from === ref))
+                passed > 0 && !held.some(ref => kept.has(ref) || inGap.has(ref))
                   ? 1
                   : 0
               const on =
@@ -3162,11 +3168,11 @@ describe('a run the fold drops is told from reference the walk skips', () => {
                   passed >
                 0
               if (
-                passed > gapBp ||
-                on !== held.some(ref => kept.has(ref) || inGap.has(ref))
+                passed > readBp ||
+                on !== held.some(ref => kept.has(ref) || read.has(ref))
               ) {
                 wrong.push(
-                  `${seed} ${walk.name} ${name} passes ${passed} of ${gapBp}, on ${on}`,
+                  `${seed} ${walk.name} ${name} passes ${passed} of ${readBp}, on ${on}`,
                 )
               }
             }

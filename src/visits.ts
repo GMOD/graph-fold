@@ -67,6 +67,8 @@ export function walkScope(fold: Fold, walk: DrawnWalk) {
   const { boxed, backbone, nodes } = fold
   const visits: Visit[] = []
   const totals = { outerBp: 0, lengthOnlyBp: 0 }
+  // each backbone segment's visits by the walk
+  const onSegment = new Map<number, Visit[]>()
   const absorb = (visit: Visit, from: number, to: number, bp: number) => {
     nodes.hold(visit.node, walk.hold(from, to))
     visit.absorbed += bp
@@ -93,6 +95,7 @@ export function walkScope(fold: Fold, walk: DrawnWalk) {
     dropped: droppedFrom(walk.anchors, walk.runs),
     visits,
     totals,
+    onSegment,
     against,
     boxesIn: (run: PlacedRun, inverted: InvertedSpan | undefined) => {
       const copied = new Set([

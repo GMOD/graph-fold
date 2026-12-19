@@ -71,6 +71,7 @@ function runElements(
           frame.refBp(Math.max(from, segment.start), Math.min(to, segment.end)),
       }
       bySegment.set(s, visit)
+      scope.onSegment.set(s, [...(scope.onSegment.get(s) ?? []), visit])
       elements.push(visit)
     }
     if (detour !== undefined) {

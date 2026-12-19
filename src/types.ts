@@ -206,12 +206,23 @@ export interface FoldedStep {
   clippedBp: number
   largestInsertedBp: number
   largestSkippedBp: number
-  // of skippedBp, the bp the walk does pass, in a run too short to keep that
-  // it steps between the two stretches skipping them, as an inversion under the
-  // threshold is, and of those the bp it reads the other way than the step;
-  // absent where it passes none
+  // of skippedBp, the bp the walk does read, in a run the fold dropped
+  // anywhere in the walk, as an inversion under the threshold is, and of those
+  // the bp it reads the other way than the step; absent where it passes none.
+  // A walk is on the node where skippedBp - passedBp is less than its length
   passedBp?: number
   turnedBp?: number
+}
+
+// a folded reference node a walk reads 1 bp or more of only in runs the fold
+// dropped, where its track has no step on the node: the walk takes no route
+// there and none of its bp are counted there, but it is among the node's
+// walkers. `passedBp` is how much of the node it reads, and `reversedBp` how
+// much of that it reads reverse complemented, against the reference
+export interface PassedNode {
+  node: string
+  passedBp: number
+  reversedBp: number
 }
 
 export interface FoldedWalk {
@@ -226,6 +237,7 @@ export interface FoldedWalk {
   outerBp: number
   lengthOnlyBp: number
   steps: FoldedStep[]
+  passedNodes?: PassedNode[]
 }
 
 interface FoldSummary {
