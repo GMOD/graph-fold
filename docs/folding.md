@@ -54,17 +54,22 @@
   - a run beside a `beyond` end: the walk goes on along the reference past the
     read, which cannot tell how far
   - a first or last run with the threshold or more of the walk's own sequence
-    between it and the next run in: dropped, that sequence would lie before the
-    walk's first reference step or after its last, where it is drawn as nothing.
-    At chr1:103.73 Mb HG03942#1's contig starts on 2,099 bp of reference, walks
-    74,997 bp of its own and turns back over the same reference, which a 2,500
-    bp threshold drew as starting at the turn
+    between it and the next run kept: dropped, that sequence would lie before
+    the walk's first reference step or after its last, where it is drawn as
+    nothing. The rule is tested again after each drop, so a run dropped while a
+    shorter run beside it stood comes back once that run is dropped, and which
+    of the two is shorter does not matter. At chr1:103.73 Mb HG03942#1's contig
+    starts on 2,099 bp of reference, walks 74,997 bp of its own and turns back
+    over the same reference, which a 2,500 bp threshold drew as starting at the
+    turn
   - a walk's only run
 - Short runs are dropped one at a time, shortest first, and of two equally
   short, the one the walk reaches first, read as below. A step back into the
   span of the run before it, by less than the threshold, folds the same way, at
   a walk's end too: of `r0 r1 r0`, both under the threshold, the second `r0` is
-  sequence past the end of `r1`
+  sequence past the end of `r1`. A last run is not taken away so where the
+  threshold or more of the walk's own sequence lies before it: of `a x a` at an
+  end read, `x` of the threshold or more, both `a` are kept and `x` is drawn
 - Where fewer than the threshold bp of a kept first or last run were read, that
   walk alone cannot tell the flanks of the inversion beside it from a walk that
   turns again. Where another walk was read past both breakpoints of the same
