@@ -36,6 +36,12 @@ export function nodeRegistry(
     }
   }
 
+  // of each open node, the least bp any walk on it lacks
+  const lacking = new Map<string, number>()
+  const lacks = (name: string, bp: number) => {
+    lacking.set(name, Math.min(lacking.get(name) ?? bp, bp))
+  }
+
   const placedAt = new Map<string, string>()
   const unplaced = new Set<string>()
   const placeNode = (
@@ -110,6 +116,7 @@ export function nodeRegistry(
     invertedCopy,
     insideInversion: (name: string, length: number, at: Allele) =>
       branchNode(`inv:${name}`, length, at),
+    lacks,
     lengthOf: (name: string) => folded.get(name)!.sequenceLength,
     hold: (name: string, held: Iterable<string>) => {
       const holding = members.get(name)!
@@ -133,7 +140,11 @@ export function nodeRegistry(
       [...folded.values()].map(node => {
         const replaced = replacedBy.get(node.name)
         const { refStart: _, refEnd: __, site: ___, ...unsited } = node
-        const placed = unplaced.has(node.name) ? unsited : node
+        const missingBp = lacking.get(node.name) ?? 0
+        const placed = {
+          ...(unplaced.has(node.name) ? unsited : node),
+          ...(missingBp > 0 ? { missingBp } : {}),
+        }
         return replaced === undefined || unlike.has(node.name)
           ? placed
           : { ...placed, replaces: replaced }

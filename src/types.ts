@@ -119,6 +119,9 @@ export interface FoldedNode {
   replaces?: { refStart: number; refEnd: number }
   site?: SiteRef
   lengthOnly?: boolean
+  // of an open node, the bp of it that every walk on it lacks in its file,
+  // between two lines of its contig; absent where that is none
+  missingBp?: number
 }
 
 export interface BpSpread {

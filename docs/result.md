@@ -48,7 +48,7 @@
 ### Folded
 
 - `nodes`:
-  `{ name, sequenceLength, kind, refStart, refEnd, cluster, invertedOf, replaces, site, lengthOnly }`,
+  `{ name, sequenceLength, kind, refStart, refEnd, cluster, invertedOf, replaces, site, lengthOnly, missingBp }`,
   `kind` being `reference` for a backbone node and `branch` for any other.
   `lengthOnly` is on a node that stands for sequence not read: an input node
   marked so, which comes back as itself, under its own name and length, or short
@@ -67,7 +67,8 @@
   as two sites, a site and a walk's end, or a site and a walk with no reference
   step, has no `site`, `refStart`, `refEnd` or `replaces`. A branch at each
   place lists it, except on a walk with no reference step, which no branch
-  reports
+  reports. `missingBp` is on the node of a departure past the window whose file
+  lacks some of its own bp, see [Open ends](runs.md#open-ends)
 - `tracks`: the reference first, then one per distinct folded walk. Each is its
   first input walk's own fields, `sourceTrackID` among them, with these set:
   - `id`: its index in `tracks`
@@ -225,10 +226,11 @@ not its walks', reference nodes that do not tile the reference in the reference
 track's order, a branch outside the reference or whose `deletedBp` is not the
 reference it spans, or for a departure less than it, a branch node that a track
 on the reference steps and no branch lists, a walk's step named for a node its
-track does not step there, two nodes of one name, a node of sequence that a walk
-with no `outerBp` steps and no node's `members` hold, and an `outerBp` other
-than 0 without `ends`, or short of the bp past an end given as anything but a
-whole `beyond` departure.
+track does not step there, two nodes of one name, a branch node said to lack 0
+bp or more than it is, a reference node said to lack any, a node of sequence
+that a walk with no `outerBp` steps and no node's `members` hold, and an
+`outerBp` other than 0 without `ends`, or short of the bp past an end given as
+anything but a `beyond` departure.
 
 ## What a tube hides
 

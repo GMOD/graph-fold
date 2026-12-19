@@ -85,10 +85,7 @@ function outerBounds(
 ) {
   const undrawn = (side: 'before' | 'after', bp: number) => {
     const table = ends?.[side]
-    return table !== undefined &&
-      (endKind(table, row) !== 'beyond' || table.missingBp[row]! > 0)
-      ? bp
-      : 0
+    return table !== undefined && endKind(table, row) !== 'beyond' ? bp : 0
   }
   return ends === undefined || own === undefined
     ? { least: 0, most: 0 }
@@ -118,9 +115,17 @@ function foldedProblems(
   const kindOf = new Map(result.nodes.map(n => [n.name, n.kind]))
   const nodeNamed = new Map(result.nodes.map(n => [n.name, n]))
   const lastNamed = new Map(result.nodes.map((n, k) => [n.name, k]))
-  result.nodes.forEach(({ name }, k) => {
+  result.nodes.forEach(({ name, kind, sequenceLength, missingBp }, k) => {
     if (lastNamed.get(name) !== k) {
       problems.push(`two folded nodes are named ${name}`)
+    }
+    if (
+      missingBp !== undefined &&
+      !(kind === 'branch' && missingBp > 0 && missingBp <= sequenceLength)
+    ) {
+      problems.push(
+        `${kind} node ${name} of ${sequenceLength} bp lacks ${missingBp} bp`,
+      )
     }
   })
   const referenceNodes = result.nodes.flatMap(n =>
@@ -457,11 +462,7 @@ function foldedProblems(
       const table = ends?.[side]
       const kind = table === undefined ? undefined : endKind(table, rowOf(i))
       const stated = table?.ownBp[rowOf(i)] ?? Number.NaN
-      if (
-        (kind === 'beyond' || kind === 'elsewhere') &&
-        table?.missingBp[rowOf(i)] === 0 &&
-        stated < held
-      ) {
+      if ((kind === 'beyond' || kind === 'elsewhere') && stated < held) {
         problems.push(
           `${walk.name} holds ${held} bp of its own past its ${side === 'before' ? 'first' : 'last'} reference step, and its departure there is ${stated} bp`,
         )

@@ -275,10 +275,9 @@ describe('ends the fold does not draw', () => {
     ])
   })
 
-  test('an end on the edge of what was read, a departure with bp the file lacks, and one whose far end is inside the window say nothing', () => {
+  test('an end on the edge of what was read and one whose far end is inside the window say nothing', () => {
     for (const end of [
       { kind: 'edge' as const, pos: Number.NaN },
-      { kind: 'beyond' as const, pos: 8000, missingBp: 10 },
       { kind: 'elsewhere' as const, pos: 11_000 },
     ]) {
       const { result, labels, sequences } = foldEnds([
@@ -310,17 +309,6 @@ describe('ends the fold does not draw', () => {
         [500, 0, []],
       ])
     }
-  })
-
-  test('a departure with bp the file lacks draws no stub either', () => {
-    const { labels, sequences } = foldEnds([
-      {
-        sequence: 'x c d',
-        before: { kind: 'beyond', pos: 8000, ownBp: 600, missingBp: 100 },
-      },
-    ])
-    expect(labels).toEqual([])
-    expect(sequences).toEqual(['a~b c~d', 'c~d'])
   })
 
   test('the two ends of one departure back on the reference 902 bp on draw no stub', () => {
@@ -535,41 +523,49 @@ describe('what the fold reads past an end keeps its counts true', () => {
     ])
   })
 
-  test('foldProblems finds the own bp past a departure whose bp the file lacks counted as folded away', () => {
-    const sized = [...nodes, { name: 'lead', sequenceLength: 1000 }]
-    const tracks = [reference, { name: 'hap1', sequence: ['lead', 'c', 'd'] }]
-    const edge = { kind: 'edge' as const, pos: Number.NaN }
-    const lacking = {
-      kind: 'beyond' as const,
-      pos: 9000,
-      ownBp: 1000,
-      missingBp: 400,
-    }
+  test('foldProblems finds an open node said to lack none or more bp than it is, and a reference node said to lack any', () => {
+    const departing = { kind: 'beyond' as const, pos: 15_000 }
+    const tracks = [
+      reference,
+      { name: 'hap1', sequence: ['a', 'b'] },
+      { name: 'hap2', sequence: ['a', 'b'] },
+    ]
     const ends = {
-      before: table([undefined, lacking]),
-      after: table([undefined, edge]),
+      before: table([undefined, undefined, undefined]),
+      after: table([
+        undefined,
+        { ...departing, ownBp: 600, missingBp: 600 },
+        { ...departing, pos: 16_000, ownBp: 700 },
+      ]),
     }
-    const result = foldGraph(sized, tracks, { threshold: 50, ends })
-    const counted = result.folded
-      ? {
-          ...result,
-          walks: result.walks.map((walk, i) =>
-            i === 1
-              ? {
-                  ...walk,
-                  insertedBp: walk.insertedBp + walk.outerBp,
-                  outerBp: 0,
-                }
-              : walk,
-          ),
-        }
-      : result
-    expect(foldProblems(sized, tracks, result, ends)).toEqual([])
-    expect(foldProblems(sized, tracks, counted, ends)).toEqual([
-      'hap1 states foldedAwayBp 0/0/0 and its walks 1000/1000/1000',
-      'hap1 states insertedBp 0/0/0 and its walks 1000/1000/1000',
-      'hap1 steps lead, which no folded node holds',
-      'hap1 has 0 bp past its first and last reference steps left out, and 1000 to 3000 bp are',
+    const result = foldGraph(nodes, tracks, { threshold: 50, ends })
+    const lacking = (missing: Record<string, number>) =>
+      result.folded
+        ? {
+            ...result,
+            nodes: result.nodes.map(node =>
+              node.name in missing
+                ? { ...node, missingBp: missing[node.name]! }
+                : node,
+            ),
+          }
+        : result
+    expect(foldProblems(nodes, tracks, result, ends)).toEqual([])
+    expect(
+      foldProblems(
+        nodes,
+        tracks,
+        lacking({
+          'open:b:right:600:15000': 601,
+          'open:b:right:700:16000': 0,
+          'c~d': 10,
+        }),
+        ends,
+      ),
+    ).toEqual([
+      'reference node c~d of 2000 bp lacks 10 bp',
+      'branch node open:b:right:600:15000 of 600 bp lacks 601 bp',
+      'branch node open:b:right:700:16000 of 700 bp lacks 0 bp',
     ])
   })
 
@@ -631,6 +627,124 @@ describe('what the fold reads past an end keeps its counts true', () => {
     ).toBe(
       'ends.before gives hap1 a departure without a finite position and own bp',
     )
+  })
+})
+
+// Departures past the window's edge at three HPRC v2.1 windows on GRCh38, at
+// the page's threshold of 1 kb, the window here 10,000 to 14,000 and each far
+// end as far past its edge as there
+describe('departures past the window as the HPRC graph holds them', () => {
+  const options = { threshold: 1000, cluster: true }
+
+  // chr1:2,632,022-2,672,022: HG02559#1 and HG02818#1 leave at 2,651,987 for
+  // 2,749,513 and 2,753,478 through 210,524 bp and 297,519 bp of their own, of
+  // which their file lacks 73,482 bp and 282,597 bp
+  test('whose own bp the file partly lacks each hang a node of all their own bp, which states the bp it lacks', () => {
+    const { result, labels, sequences } = foldEnds(
+      [
+        {
+          sequence: 'a b',
+          after: {
+            kind: 'beyond',
+            pos: 91_491,
+            ownBp: 210_524,
+            missingBp: 73_482,
+          },
+        },
+        {
+          sequence: 'a b',
+          after: {
+            kind: 'beyond',
+            pos: 95_456,
+            ownBp: 297_519,
+            missingBp: 282_597,
+          },
+        },
+      ],
+      options,
+    )
+    expect(labels).toEqual([
+      'other (+210524 -79491) x1 open',
+      'other (+297519 -83456) x1 open',
+    ])
+    expect(sequences.slice(1)).toEqual([
+      'a~b open:b:right:210524:91491',
+      'a~b open:b:right:297519:95456',
+    ])
+    expect(
+      result.nodes.flatMap(node =>
+        node.missingBp === undefined
+          ? []
+          : [[node.name, node.sequenceLength, node.missingBp]],
+      ),
+    ).toEqual([
+      ['open:b:right:210524:91491', 210_524, 73_482],
+      ['open:b:right:297519:95456', 297_519, 282_597],
+    ])
+  })
+
+  // chr15:20,290,432-20,330,432: ten haplotypes leave at 20,310,431 for
+  // 20,343,821 or 20,343,827, 13 kb past the window, through 29 to 54 kb of
+  // their own that their files lack some or all of, five read forward and five
+  // back
+  test('through own bp the file lacks some or all of, on both strands, each draw, hollow only where every walk lacks all', () => {
+    const forward = (ownBp: number, missingBp: number, pos: number) => ({
+      sequence: 'a b',
+      after: { kind: 'beyond' as const, pos, ownBp, missingBp },
+    })
+    const back = (ownBp: number, missingBp: number, pos: number) => ({
+      sequence: '-b -a',
+      before: {
+        kind: 'beyond' as const,
+        pos,
+        reversed: true,
+        ownBp,
+        missingBp,
+      },
+    })
+    const walks = [
+      forward(29_810, 29_810, 27_389),
+      back(53_590, 44_075, 27_395),
+      back(42_664, 12_650, 27_395),
+      back(29_130, 29_130, 27_389),
+      back(34_999, 28_900, 27_395),
+      back(28_931, 28_931, 27_389),
+      forward(53_705, 44_504, 27_395),
+      back(31_900, 31_288, 27_395),
+      forward(42_638, 33_149, 27_395),
+      forward(49_988, 19_872, 27_395),
+    ]
+    const { result, labels } = foldEnds(walks, options)
+    expect(labels).toEqual([
+      'other (+28931 -15389) x3 open cluster of 3',
+      'other (+31900 -15395) x7 open cluster of 7',
+    ])
+    expect(
+      result.nodes.flatMap(node =>
+        node.name.startsWith('open:')
+          ? [[node.name, node.sequenceLength, node.missingBp]]
+          : [],
+      ),
+    ).toEqual([
+      ['open:b:right:28931:27389', 28_931, 28_931],
+      ['open:b:right:31900:27395', 31_900, 12_650],
+    ])
+    expect(result.walks.slice(1).map(walk => walk.outerBp)).toEqual(
+      walks.map(() => 0),
+    )
+    const unclustered = foldEnds(walks, { threshold: 1000 })
+    expect(unclustered.labels).toHaveLength(10)
+    expect(
+      unclustered.result.nodes.flatMap(node =>
+        node.name.startsWith('open:') && node.missingBp === node.sequenceLength
+          ? [node.name]
+          : [],
+      ),
+    ).toEqual([
+      'open:b:right:29810:27389',
+      'open:b:right:29130:27389',
+      'open:b:right:28931:27389',
+    ])
   })
 })
 
