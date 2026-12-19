@@ -1,3 +1,17 @@
+## [4.3.0](https://github.com/GMOD/graph-fold/compare/v4.2.1...v4.3.0) (2026-12-19)
+
+### Bug Fixes
+
+- Reference a walk leaves unwalked between two runs is no deletion where a junction bounding it is crossed by length-only steps of the threshold or more, whose sequence is not known: a walk read forward, through 167 kb its caller holds no step of, reversed across the 17q21.31 inversion and through 176 kb more had the 129 kb and 45 kb of GRCh38 beside the inversion reported as deletions. A junction crossed by loaded sequence, or by length-only steps under the threshold, still reports one. In the random goldens 180 of the length-only cases change, in their branches alone: each loses a deletion detour, or in 4 a deletion two walks carried is now carried by one; the window goldens are unchanged ([5b4287f](https://github.com/GMOD/graph-fold/commit/5b4287f84e36e1ff983984b0c7f83b5ab8d23085))
+
+### Features
+
+- FoldRuns takes a length-only stretch: `stretches.lengthOnlyBefore[k]` names the node all of a stretch's `offBefore` is where its caller holds only its length, which folds as foldGraph folds a node marked lengthOnly, so a host joining a walk's records across a stretch of contig its file holds no step of folds the same from runs as from steps. The random and window goldens are unchanged ([431b03a](https://github.com/GMOD/graph-fold/commit/431b03a24d1f0a42ead871a09435f93c2ac32bdf))
+
+### Styling
+
+- Docs/runs.md formatted ([dc24b7d](https://github.com/GMOD/graph-fold/commit/dc24b7deb6cc7c0c03e38978af7e5b25289a2344))
+
 ## [4.2.1](https://github.com/GMOD/graph-fold/compare/v4.2.0...v4.2.1) (2026-12-18)
 
 ### Bug Fixes
