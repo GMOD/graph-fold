@@ -112,8 +112,12 @@ same way as the piece, whether or not the file holds all its bp:
   the walk still steps a node where it leaves the window, and the departure's
   own bp are folded away on that step
 - Where the file lacks some of a departure's own bp, its node's `missingBp` is
-  the bp of it that every walk on it lacks: the whole node where each lacks all
-  of its own, and absent where any lacks none
+  the bp of it every walk on it lacks: all of it where every walk lacks all its
+  own bp, else the least, over its walks, of the bp the walk lacks and of the
+  node's bp less those the walk holds. It is absent where that is none, as where
+  any walk lacks none. A clustered node is as long as its leader and its walks
+  may be longer or shorter, so one walk holding most of the node leaves it solid
+  though the others lack much of theirs, see [Limits](limits.md)
 - The branch does not depend on which way the contig is written, so both
   directions of one departure are one branch
 - With `cluster`, open branches of one breakpoint inside the window and one

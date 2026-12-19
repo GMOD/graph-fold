@@ -85,10 +85,7 @@ export function reportOpen(
   )
   nodes.replaces(node, Math.min(at, open.beyond), Math.max(at, open.beyond))
   nodes.placeSite(node, siteOf(drawnSite))
-  nodes.lacks(
-    node,
-    open.missing >= open.own ? inserted : Math.min(open.missing, inserted),
-  )
+  nodes.lacks(node, open)
   const span = open.outsideLeft
     ? { refStart: refPos(0), refEnd: at }
     : { refStart: at, refEnd: refPos(refNames.length) }

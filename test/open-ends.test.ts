@@ -530,7 +530,7 @@ describe('what the fold reads past an end keeps its counts true', () => {
     ])
   })
 
-  test('foldProblems finds an open node said to lack none or more bp than it is, and a reference node said to lack any', () => {
+  test('foldProblems finds a node said to lack other bp than its walks lack, or said to lack none', () => {
     const departing = { kind: 'beyond' as const, pos: 15_000 }
     const tracks = [
       reference,
@@ -570,9 +570,19 @@ describe('what the fold reads past an end keeps its counts true', () => {
         ends,
       ),
     ).toEqual([
-      'reference node c~d of 2000 bp lacks 10 bp',
-      'branch node open:b:right:600:15000 of 600 bp lacks 601 bp',
-      'branch node open:b:right:700:16000 of 700 bp lacks 0 bp',
+      'reference node c~d of 2000 bp lacks 10 bp and its walks 0',
+      'branch node open:b:right:600:15000 of 600 bp lacks 601 bp and its walks 600',
+      'branch node open:b:right:700:16000 of 700 bp states it lacks 0 bp',
+    ])
+    expect(
+      foldProblems(
+        nodes,
+        tracks,
+        lacking({ 'open:b:right:600:15000': 599 }),
+        ends,
+      ),
+    ).toEqual([
+      'branch node open:b:right:600:15000 of 600 bp lacks 599 bp and its walks 600',
     ])
   })
 
@@ -767,7 +777,8 @@ describe('departures past the window as the HPRC graph holds them', () => {
       ),
     ).toEqual([
       ['open:b:right:28931:27389', 28_931, 28_931],
-      ['open:b:right:31900:27395', 31_900, 12_650],
+      // 31,900 bp less the 30,116 bp of its own one walk holds
+      ['open:b:right:31900:27395', 31_900, 1784],
     ])
     expect(result.walks.slice(1).map(walk => walk.outerBp)).toEqual(
       walks.map(() => 0),
@@ -784,6 +795,129 @@ describe('departures past the window as the HPRC graph holds them', () => {
       'open:b:right:29810:27389',
       'open:b:right:29130:27389',
       'open:b:right:28931:27389',
+    ])
+  })
+})
+
+// A node of a departure past the window states as missingBp the bp of it
+// that every walk on it lacks: all of it where no walk holds any of its own
+// sequence, else no more than any walk lacks nor more than the node less what
+// any walk holds
+describe('what an open node says its walks lack', () => {
+  const options = { threshold: 1000, cluster: true }
+  const leaving = (ownBp: number, missingBp: number) => ({
+    sequence: 'a b',
+    after: { kind: 'beyond' as const, pos: 15_000, ownBp, missingBp },
+  })
+  const opened = (walks: ReturnType<typeof leaving>[]) =>
+    foldEnds(walks, options).result.nodes.flatMap(node =>
+      node.name.startsWith('open:')
+        ? [[node.sequenceLength, node.missingBp]]
+        : [],
+    )
+
+  test('is none where one walk lacks all its own sequence and another holds as much as the node', () => {
+    expect(opened([leaving(2000, 2000), leaving(5000, 3000)])).toEqual([
+      [2000, undefined],
+    ])
+  })
+
+  test('is all of it where every walk lacks all its own sequence, though one is shorter than the node', () => {
+    expect(
+      opened([leaving(5400, 5400), leaving(5400, 5400), leaving(5000, 5000)]),
+    ).toEqual([[5400, 5400]])
+  })
+
+  test('is no more than a walk lacking all of a sequence shorter than the node lacks', () => {
+    expect(
+      opened([leaving(5400, 5200), leaving(5400, 5200), leaving(5000, 5000)]),
+    ).toEqual([[5400, 5000]])
+  })
+
+  test('is none where a walk lacks none of its own sequence', () => {
+    expect(
+      opened([leaving(5400, 5200), leaving(5400, 5200), leaving(5000, 0)]),
+    ).toEqual([[5400, undefined]])
+  })
+
+  test('on 2,000 seeded random sets of walks leaving at one place on both strands, is all of it only where every walk lacks all, none where a walk lacks none, and never more than a walk lacks or the node less what a walk holds', () => {
+    let whole = 0
+    let shorter = 0
+    let partial = 0
+    for (let seed = 1; seed <= 2000; seed++) {
+      const random = seeded(seed)
+      const departures = Array.from({ length: 2 + random.below(7) }, () => {
+        const ownBp = random.pick([
+          500,
+          1500,
+          3000,
+          3000,
+          1000 + random.below(6000),
+        ])
+        const missingBp = random.pick([
+          0,
+          ownBp,
+          ownBp,
+          random.below(ownBp),
+          Math.max(0, ownBp - random.below(50)),
+        ])
+        return { ownBp, missingBp, back: random.chance(0.5) }
+      })
+      const walks = departures.map(({ ownBp, missingBp, back }) =>
+        back
+          ? {
+              sequence: '-b -a',
+              before: {
+                kind: 'beyond' as const,
+                pos: 15_000,
+                reversed: true,
+                ownBp,
+                missingBp,
+              },
+            }
+          : leaving(ownBp, missingBp),
+      )
+      const { result } = foldEnds(walks, options)
+      for (const node of result.nodes) {
+        if (node.name.startsWith('open:')) {
+          const lacks = departures.flatMap(({ ownBp, missingBp }, w) =>
+            result.tracks[result.walks[w + 1]!.track]!.sequence.some(
+              step => step.replace('-', '') === node.name,
+            )
+              ? [{ own: ownBp, held: ownBp - missingBp, missing: missingBp }]
+              : [],
+          )
+          const length = node.sequenceLength
+          const stated = node.missingBp ?? 0
+          const allLacked = length > 0 && lacks.every(c => c.held === 0)
+          expect([seed, node.name, stated === length && length > 0]).toEqual([
+            seed,
+            node.name,
+            allLacked,
+          ])
+          if (lacks.some(c => c.missing === 0)) {
+            expect([seed, node.name, node.missingBp]).toEqual([
+              seed,
+              node.name,
+              undefined,
+            ])
+          }
+          if (!allLacked) {
+            for (const { held, missing } of lacks) {
+              expect(stated).toBeLessThanOrEqual(missing)
+              expect(stated).toBeLessThanOrEqual(Math.max(0, length - held))
+            }
+          }
+          whole += Number(allLacked)
+          shorter += Number(allLacked && lacks.some(c => c.own < length))
+          partial += Number(!allLacked && stated > 0)
+        }
+      }
+    }
+    expect([whole, shorter, partial]).toEqual([
+      expect.toSatisfy((n: number) => n >= 100),
+      expect.toSatisfy((n: number) => n >= 10),
+      expect.toSatisfy((n: number) => n >= 300),
     ])
   })
 })

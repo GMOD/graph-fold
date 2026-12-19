@@ -97,6 +97,65 @@ function outerBounds(
       }
 }
 
+interface Carried {
+  own: number
+  missing: number
+}
+
+// The bp of an open node of `length` bp its walks lack, from their own and
+// missing bp past the window: all of it where none holds any of its own
+// sequence, else the least any can be said to lack, which is no more than
+// it lacks nor more than the node less what it holds
+function missingOf(length: number, carried: Carried[]) {
+  const holds = carried.map(({ own, missing }) => Math.max(0, own - missing))
+  return holds.every(held => held === 0)
+    ? length
+    : carried.reduce(
+        (least, { missing }, k) =>
+          Math.min(least, missing, Math.max(0, length - holds[k]!)),
+        length,
+      )
+}
+
+// Of each node a departure lists, the own and missing bp `ends` states for
+// each walk whose track steps it, at the end that leaves for its far position
+function carriedLack(
+  result: Folded<WalkFields>,
+  ends: WalkEnds | undefined,
+  rowOf: (track: number) => number,
+) {
+  const beyondOf = new Map(
+    result.branches.flatMap(branch =>
+      branch.form === 'departure' && branch.beyond !== undefined
+        ? branch.nodes.map(name => [name, branch.beyond!] as const)
+        : [],
+    ),
+  )
+  const carried = new Map<string, Carried[]>()
+  result.walks.forEach((walk, i) => {
+    const row = rowOf(i)
+    const stepped = new Set(
+      (result.tracks[walk.track]?.sequence ?? []).map(nodeName),
+    )
+    for (const name of stepped) {
+      for (const side of ['before', 'after'] as const) {
+        const table = ends?.[side]
+        if (
+          table !== undefined &&
+          beyondOf.has(name) &&
+          endKind(table, row) === 'beyond' &&
+          table.pos[row] === beyondOf.get(name)
+        ) {
+          const list = carried.get(name) ?? []
+          list.push({ own: table.ownBp[row]!, missing: table.missingBp[row]! })
+          carried.set(name, list)
+        }
+      }
+    }
+  })
+  return carried
+}
+
 function foldedProblems(
   tracks: WalkFields[],
   inputBp: (track: number) => number,
@@ -115,16 +174,20 @@ function foldedProblems(
   const kindOf = new Map(result.nodes.map(n => [n.name, n.kind]))
   const nodeNamed = new Map(result.nodes.map(n => [n.name, n]))
   const lastNamed = new Map(result.nodes.map((n, k) => [n.name, k]))
+  const lacked = carriedLack(result, ends, rowOf)
   result.nodes.forEach(({ name, kind, sequenceLength, missingBp }, k) => {
     if (lastNamed.get(name) !== k) {
       problems.push(`two folded nodes are named ${name}`)
     }
-    if (
-      missingBp !== undefined &&
-      !(kind === 'branch' && missingBp > 0 && missingBp <= sequenceLength)
-    ) {
+    const carried = lacked.get(name)
+    const found = carried === undefined ? 0 : missingOf(sequenceLength, carried)
+    if (missingBp !== undefined && missingBp <= 0) {
       problems.push(
-        `${kind} node ${name} of ${sequenceLength} bp lacks ${missingBp} bp`,
+        `${kind} node ${name} of ${sequenceLength} bp states it lacks ${missingBp} bp`,
+      )
+    } else if ((missingBp ?? 0) !== found) {
+      problems.push(
+        `${kind} node ${name} of ${sequenceLength} bp lacks ${missingBp ?? 0} bp and its walks ${found}`,
       )
     }
   })

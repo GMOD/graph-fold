@@ -36,10 +36,31 @@ export function nodeRegistry(
     }
   }
 
-  // of each open node, the least bp any walk on it lacks
-  const lacking = new Map<string, number>()
-  const lacks = (name: string, bp: number) => {
-    lacking.set(name, Math.min(lacking.get(name) ?? bp, bp))
+  // of each open node, what the walks on it lack and hold of their own
+  // sequence past the window: the least bp of the node that any walk can be
+  // said to lack, which is no more than it lacks nor more than the node less
+  // what it holds, and whether any walk holds any
+  const lacking = new Map<string, { least: number; held: boolean }>()
+  const lacks = (
+    name: string,
+    { own, missing }: { own: number; missing: number },
+  ) => {
+    const length = folded.get(name)!.sequenceLength
+    const held = Math.max(0, own - missing)
+    const seen = lacking.get(name)
+    lacking.set(name, {
+      least: Math.min(
+        seen?.least ?? length,
+        missing,
+        Math.max(0, length - held),
+      ),
+      held: (seen?.held ?? false) || held > 0,
+    })
+  }
+  // all of the node where no walk on it holds any of its own sequence
+  const missingOf = (name: string, length: number) => {
+    const carried = lacking.get(name)
+    return carried === undefined ? 0 : carried.held ? carried.least : length
   }
 
   const placedAt = new Map<string, string>()
@@ -140,7 +161,7 @@ export function nodeRegistry(
       [...folded.values()].map(node => {
         const replaced = replacedBy.get(node.name)
         const { refStart: _, refEnd: __, site: ___, ...unsited } = node
-        const missingBp = lacking.get(node.name) ?? 0
+        const missingBp = missingOf(node.name, node.sequenceLength)
         const placed = {
           ...(unplaced.has(node.name) ? unsited : node),
           ...(missingBp > 0 ? { missingBp } : {}),

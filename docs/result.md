@@ -67,8 +67,8 @@
   as two sites, a site and a walk's end, or a site and a walk with no reference
   step, has no `site`, `refStart`, `refEnd` or `replaces`. A branch at each
   place lists it, except on a walk with no reference step, which no branch
-  reports. `missingBp` is on the node of a departure past the window whose file
-  lacks some of its own bp, see [Open ends](runs.md#open-ends)
+  reports. `missingBp` is on the node of a departure past the window: the bp of
+  it every walk on it lacks in its file, see [Open ends](runs.md#open-ends)
 - `tracks`: the reference first, then one per distinct folded walk. Each is its
   first input walk's own fields, `sourceTrackID` among them, with these set:
   - `id`: its index in `tracks`
