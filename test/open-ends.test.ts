@@ -222,6 +222,26 @@ describe('a walk that leaves the reference outside the window', () => {
     expect([...links]).toHaveLength(1)
   })
 
+  test('a beyond end whose far end lies past the window on the other side draws and says nothing', () => {
+    const { result, labels, sequences } = foldEnds([
+      { sequence: 'a b', after: { kind: 'beyond', pos: 8000, ownBp: 600 } },
+      { sequence: 'c d', before: { kind: 'beyond', pos: 15_000, ownBp: 600 } },
+    ])
+    expect(labels).toEqual([])
+    expect(sequences).toEqual(['a~b c~d', 'a~b', 'c~d'])
+    expect(result.walks.slice(1).map(walk => walk.steps)).toEqual([[], []])
+  })
+
+  test('a beyond end whose far end lies inside the window draws and says nothing', () => {
+    const { result, labels, sequences } = foldEnds([
+      { sequence: 'c d', before: { kind: 'beyond', pos: 11_000, ownBp: 600 } },
+      { sequence: 'a b', after: { kind: 'beyond', pos: 13_000, ownBp: 600 } },
+    ])
+    expect(labels).toEqual([])
+    expect(sequences).toEqual(['a~b c~d', 'c~d', 'a~b'])
+    expect(result.walks.slice(1).map(walk => walk.steps)).toEqual([[], []])
+  })
+
   test('a far step against the walk, or on the wrong side, draws and says nothing', () => {
     const { labels, sequences } = foldEnds([
       {
@@ -527,6 +547,29 @@ describe('what the fold reads past an end keeps its counts true', () => {
     ])
     expect(foldProblems(sized, tracks, result)).toEqual([
       'hap1 has 1000 bp past its first and last reference steps left out, and 0 to 0 bp are',
+    ])
+  })
+
+  test('foldProblems finds a departure of fewer own bp than its walk holds past that end', () => {
+    const tracks = [reference, { name: 'hap1', sequence: ['a', 'b', 'x'] }]
+    const problems = (after: End) => {
+      const ends = {
+        before: table([undefined, undefined]),
+        after: table([undefined, after]),
+      }
+      return foldProblems(
+        nodes,
+        tracks,
+        foldGraph(nodes, tracks, { threshold: 50, ends }),
+        ends,
+      )
+    }
+    expect(problems({ kind: 'beyond', pos: 15_000, ownBp: 500 })).toEqual([])
+    expect(problems({ kind: 'beyond', pos: 15_000, ownBp: 100 })).toEqual([
+      'hap1 holds 500 bp of its own past its last reference step, and its departure there is 100 bp',
+    ])
+    expect(problems({ kind: 'elsewhere', pos: 15_000, ownBp: 100 })).toEqual([
+      'hap1 holds 500 bp of its own past its last reference step, and its departure there is 100 bp',
     ])
   })
 
