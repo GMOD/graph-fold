@@ -15,9 +15,9 @@ import type { DrawnWalk } from './sites.ts'
 import type { FoldedStep, PassedNode } from './types.ts'
 import type { Visit, WalkScope } from './visits.ts'
 
-// a walk is on the node a visit steps on where it walks or passes some of it
-const onNode = (visit: Visit) =>
-  visit.length - visit.clipped - visit.walked - visit.passed < visit.length
+// a walk is on the node a visit steps on where it walks or passes 1 bp or
+// more of it: bp past the walk's end, clipped, are none it reads
+const onNode = (visit: Visit) => visit.walked + visit.passed > 0
 
 // the bp of `ranges` of the reference, each counted once
 function unionBp(

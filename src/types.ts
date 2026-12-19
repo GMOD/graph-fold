@@ -206,10 +206,12 @@ export interface FoldedStep {
   clippedBp: number
   largestInsertedBp: number
   largestSkippedBp: number
-  // of skippedBp, the bp the walk does read, in a run the fold dropped
-  // anywhere in the walk, as an inversion under the threshold is, and of those
-  // the bp it reads the other way than the step; absent where it passes none.
-  // A walk is on the node where skippedBp - passedBp is less than its length
+  // of skippedBp and clippedBp, the bp the walk does read, in a run the fold
+  // dropped anywhere in the walk, as an inversion under the threshold is, and
+  // of those the bp it reads the other way than the step; absent where it
+  // passes none. A walk is on a reference node, or its inverted copy, where
+  // it reads 1 bp or more of it, length - skippedBp - clippedBp + passedBp
+  // above 0
   passedBp?: number
   turnedBp?: number
 }

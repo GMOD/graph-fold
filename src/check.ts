@@ -434,13 +434,14 @@ function foldedProblems(
       walk.clippedBp +
       walk.insertedBp +
       walk.outerBp
-    for (const { node, skippedBp, passedBp, turnedBp } of walk.steps) {
+    for (const { node, passedBp, turnedBp, ...step } of walk.steps) {
+      const notWalked = step.skippedBp + step.clippedBp
       if (
-        (passedBp !== undefined && !(passedBp > 0 && passedBp <= skippedBp)) ||
+        (passedBp !== undefined && !(passedBp > 0 && passedBp <= notWalked)) ||
         !((turnedBp ?? 0) <= (passedBp ?? 0))
       ) {
         problems.push(
-          `${walk.name} passes ${passedBp} bp of the ${skippedBp} it skips of ${node}, ${turnedBp} of them turned`,
+          `${walk.name} passes ${passedBp} bp of the ${notWalked} it skips or clips of ${node}, ${turnedBp} of them turned`,
         )
       }
     }

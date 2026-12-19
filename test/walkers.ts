@@ -2,11 +2,12 @@ import { nodeName } from './helpers.ts'
 
 import type { FoldResult, InputNode, InputTrack } from '../src/index.ts'
 
-// each walk that reads 1 bp or more of a folded reference node and is not
-// among its walkers: a walk is among a node's walkers where it is on a step of
-// its track on the node, or on the node's inverted copy, that it does not skip
-// whole less what it passes, or where it lists the node in `passedNodes`
-export function walkersMissed(
+// each walk among the walkers of a folded reference node that does not read
+// 1 bp or more of it, and each that does and is not: a walk is among a node's
+// walkers where it is on a step of its track on the node, or on the node's
+// inverted copy, reading some of it, length - skippedBp - clippedBp + passedBp
+// above 0, or where it lists the node in `passedNodes`
+export function walkersWrong(
   fold: FoldResult,
   {
     nodes,
@@ -14,7 +15,7 @@ export function walkersMissed(
     reference,
   }: { nodes: InputNode[]; tracks: InputTrack[]; reference: number },
 ) {
-  const missed: string[] = []
+  const wrong: string[] = []
   if (fold.folded) {
     const length = new Map(
       nodes.map(n => [n.name, n.sequenceLength ?? n.seq?.length ?? 0]),
@@ -49,9 +50,11 @@ export function walkersMissed(
           const name = names.has(text) ? text : nodeName(text)
           const step = steps.get(s)
           if (
-            step === undefined ||
-            step.skippedBp - (step.passedBp ?? 0) <
-              (foldedLength.get(name) ?? Infinity)
+            (foldedLength.get(name) ?? 0) -
+              (step?.skippedBp ?? 0) -
+              (step?.clippedBp ?? 0) +
+              (step?.passedBp ?? 0) >
+            0
           ) {
             walkers.add(copyOf.get(name) ?? name)
           }
@@ -66,17 +69,17 @@ export function walkersMissed(
         for (const node of placed) {
           const start = node.refStart!
           const end = start + node.sequenceLength
-          if (
-            read.some(([from, to]) => from < end && start < to) &&
-            !walkers.has(node.name)
-          ) {
-            missed.push(
-              `${walk.name} reads ${node.name} and is not among its walkers`,
+          const reads = read.some(([from, to]) => from < end && start < to)
+          if (reads !== walkers.has(node.name)) {
+            wrong.push(
+              reads
+                ? `${walk.name} reads ${node.name} and is not among its walkers`
+                : `${walk.name} reads none of ${node.name} and is among its walkers`,
             )
           }
         }
       }
     })
   }
-  return missed
+  return wrong
 }

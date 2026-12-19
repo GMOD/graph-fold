@@ -162,24 +162,29 @@
   `largestInsertedBp`, the most bp off the reference between two consecutive
   reference steps the walk keeps, and `largestSkippedBp`, the most reference
   between two such steps. Both are under the threshold, and count loaded
-  sequence only. `passedBp` is how much of `skippedBp` the walk does read, in a
-  run under the threshold that the fold dropped, wherever in the walk that run
-  lies, as a short inversion is, and `turnedBp` how much of that it reads the
-  other way than the step. Both are absent where it passes none. `lengthOnlyBp`
-  is the bp of the walk's length-only nodes that the fold folded away and draws
-  no node for, part of its `insertedBp`. `passedNodes`, absent where there are
-  none, lists each folded reference node the walk reads 1 bp or more of only in
-  runs the fold dropped and its track has no step on, nor on the node's inverted
+  sequence only. `passedBp` is how much of what the step does not walk of the
+  node, its `skippedBp` and `clippedBp`, the walk does read, in a run under the
+  threshold that the fold dropped, wherever in the walk that run lies, as a
+  short inversion is, and `turnedBp` how much of that it reads the other way
+  than the step. Both are absent where it passes none. `lengthOnlyBp` is the bp
+  of the walk's length-only nodes that the fold folded away and draws no node
+  for, part of its `insertedBp`. `passedNodes`, absent where there are none,
+  lists each folded reference node the walk reads 1 bp or more of only in runs
+  the fold dropped and its track has no step on, nor on the node's inverted
   copy, as `{ node, passedBp, reversedBp }`: how much of the node it reads, and
   how much of that reverse complemented. Such a read is no route: the track does
   not step the node, and passing it adds nothing to `foldedBp`, `skippedBp`,
   `insertedBp` or the track's `variation`, as `passedBp` adds nothing to a
   step's: the read's bp count where the rest of the dropped run's do
-- A node's walkers, the walks to count on it, as a hover's haplotypes do, are
-  those with a step on it or on its inverted copy where `skippedBp - passedBp`
-  is less than its length, a step not in `steps` counting whole, and those that
-  list it in `passedNodes`, so every walk that reads 1 bp or more of a node is
-  among them
+- A reference node's walkers, the walks to count on it, as a hover's haplotypes
+  do, are the walks that read 1 bp or more of it: those with a step on it or on
+  its inverted copy where `length - skippedBp - clippedBp + passedBp` is above
+  0, a step not in `steps` counting whole, and those that list it in
+  `passedNodes`. A walk that steps the node and reads none of it, as one that
+  only reads a zero-length reference node inside it, is not among them, and a
+  zero-length node has none. On a node of a walk's own sequence, `clippedBp` is
+  that sequence past the read, which the walk has, as on an `open:` node: a walk
+  is on it where `skippedBp` is less than its length
 
 ### Node names
 
