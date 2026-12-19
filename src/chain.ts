@@ -130,34 +130,40 @@ function walksAgain(run: Run, before: Run) {
   return later.start < earlier.end && earlier.start < later.end
 }
 
-function withoutRepeat(runs: Run[], offsets: number[], threshold: number) {
-  const r = runs.findIndex((run, k) => {
-    const before = runs[k - 1]
-    const reached = before === undefined ? 0 : lastRef(before.anchors.at(-1)!)
+function withoutRepeat(
+  runs: Run[],
+  offsets: number[],
+  threshold: number,
+  read: readonly [boolean, boolean],
+) {
+  for (let r = 1; r < runs.length; r++) {
+    const before = runs[r - 1]!
+    const run = runs[r]!
+    const reached = lastRef(before.anchors.at(-1)!)
     const first = firstRef(run.anchors[0]!)
     const repeatedBp = run.reversed
       ? offsets[first + 1]! - offsets[reached]!
       : offsets[reached + 1]! - offsets[first]!
-    return (
-      before !== undefined &&
+    if (
       before.reversed === run.reversed &&
       repeatedBp < threshold &&
       walksAgain(run, before)
-    )
-  })
-  const reached = r > 0 ? lastRef(runs[r - 1]!.anchors.at(-1)!) : Number.NaN
-  return r > 0
-    ? runs.map((run, k) =>
-        k === r
-          ? {
-              ...run,
-              anchors: run.anchors.flatMap(anchor =>
-                trimmedPast(anchor, reached, offsets),
-              ),
-            }
-          : run,
+    ) {
+      const anchors = run.anchors.flatMap(anchor =>
+        trimmedPast(anchor, reached, offsets),
       )
-    : undefined
+      // the end rule keeps whole a last run the trim would take away
+      const keptAtEnd =
+        anchors.length === 0 &&
+        read[1] &&
+        r === runs.length - 1 &&
+        ownBpBetween(before, run, offsets) >= threshold
+      if (!keptAtEnd) {
+        return runs.map((other, k) => (k === r ? { ...run, anchors } : other))
+      }
+    }
+  }
+  return undefined
 }
 
 export const runBp = (run: Run, offsets: number[]) => {
@@ -196,6 +202,42 @@ function withoutShortRun(
   return shortest >= 0 ? runs.filter((_, r) => r !== shortest) : undefined
 }
 
+// `runs` with the outermost run dropped or trimmed away past an end the walk
+// is read to that the end rule now keeps: the threshold or more of the walk's
+// own sequence lies between it and the nearest run kept, where it did not
+// when it went, before a later drop widened the gap
+function withEndRuns(
+  runs: Run[],
+  anchors: Anchor[],
+  offsets: number[],
+  threshold: number,
+  read: readonly [boolean, boolean],
+) {
+  const first = runs[0]
+  const last = runs.at(-1)
+  const lead =
+    read[0] && first !== undefined
+      ? runsOf(anchors.filter(a => endStep(a) <= first.anchors[0]!.at))
+      : []
+  const tail =
+    read[1] && last !== undefined
+      ? runsOf(anchors.filter(a => a.at >= endStep(last.anchors.at(-1)!)))
+      : []
+  const before = lead.find(
+    run => ownBpBetween(run, first!, offsets) >= threshold,
+  )
+  const after = tail.findLast(
+    run => ownBpBetween(last!, run, offsets) >= threshold,
+  )
+  return before === undefined && after === undefined
+    ? runs
+    : runsOf([
+        ...(before?.anchors ?? []),
+        ...runs.flatMap(run => run.anchors),
+        ...(after?.anchors ?? []),
+      ])
+}
+
 function chain(
   anchors: Anchor[],
   offsets: number[],
@@ -206,12 +248,18 @@ function chain(
   let settled = false
   while (!settled) {
     const changed =
-      withoutRepeat(runs, offsets, threshold) ??
+      withoutRepeat(runs, offsets, threshold, read) ??
       withoutShortRun(runs, offsets, threshold, read)
     if (changed === undefined) {
       settled = true
     } else {
-      runs = runsOf(changed.flatMap(run => run.anchors))
+      runs = withEndRuns(
+        runsOf(changed.flatMap(run => run.anchors)),
+        anchors,
+        offsets,
+        threshold,
+        read,
+      )
     }
   }
   return runs

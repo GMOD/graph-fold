@@ -310,3 +310,85 @@ describe('a run under the threshold at an end the walk starts at, before a turn 
     }
   })
 })
+
+// graph-fold-end-runs-left-undrawn: the end rule keeps a short run at an end
+// the walk is read to where the threshold or more of its own sequence lies
+// between it and the next run, which drops of shorter runs beside it widen
+describe('a run under the threshold at an end the walk starts at, beside a shorter run the fold drops', () => {
+  const nowhere = { kind: 'nowhere' as const }
+  const walkEnds = ends([
+    [edge, edge],
+    [nowhere, edge],
+  ])
+  const fold = (
+    lengths: Record<string, number>,
+    refSteps: string[],
+    hap: string[],
+  ) => {
+    const nodes = nodesOf(lengths)
+    const tracks: InputTrack[] = [
+      { name: 'ref', sequence: refSteps },
+      { name: 'hap', sequence: hap },
+    ]
+    const folded = foldGraph(nodes, tracks, { threshold: 2500, ends: walkEnds })
+    expect(foldProblems(nodes, tracks, folded, walkEnds)).toEqual([])
+    const walk = folded.walks[1]!
+    return {
+      route: folded.tracks[walk.track]!.sequence.join(' '),
+      outerBp: walk.outerBp,
+      insertedBp: walk.insertedBp,
+    }
+  }
+
+  test('keeps its own sequence in the fold whichever run is shorter, where the gap the drops leave holds the threshold or more of it', () => {
+    const hap = ['a', 'x', '-b', 'y', 'p', 'q']
+    const at = (a: number) =>
+      fold(
+        { a, b: 200, p: 5000, q: 5000, x: 1500, y: 1500 },
+        ['a', 'b', 'p', 'q'],
+        hap,
+      )
+    expect(at(100)).toEqual({ route: 'a~q', outerBp: 0, insertedBp: 3200 })
+    expect(at(300)).toEqual(at(100))
+  })
+
+  test('draws the gap the drops leave, where no run reads reference inside it', () => {
+    const hap = ['a', 'x', '-r', 'y', 'p', 'q']
+    const at = (a: number) =>
+      fold(
+        { a, b: 200, p: 5000, q: 5000, r: 200, x: 1500, y: 1500 },
+        ['a', 'b', 'p', 'q', 'r'],
+        hap,
+      )
+    expect(at(100)).toEqual({
+      route: 'a ins:a:3200:p p~r',
+      outerBp: 0,
+      insertedBp: 0,
+    })
+    expect(at(300)).toEqual(at(100))
+  })
+})
+
+describe('a walk that steps its first reference node again past the threshold of its own sequence, its two ends ones it starts and ends at', () => {
+  test('draws that sequence, which the repeat trim took to the end of the walk and left out', () => {
+    const nodes = nodesOf({ a: 100, p: 5000, x: 3000 })
+    const tracks: InputTrack[] = [
+      { name: 'ref', sequence: ['a', 'p'] },
+      { name: 'hap', sequence: ['a', 'x', 'a'] },
+    ]
+    const nowhere = { kind: 'nowhere' as const }
+    const walkEnds = ends([
+      [edge, edge],
+      [nowhere, nowhere],
+    ])
+    const folded = foldGraph(nodes, tracks, { threshold: 2500, ends: walkEnds })
+    expect(foldProblems(nodes, tracks, folded, walkEnds)).toEqual([])
+    const walk = folded.walks[1]!
+    expect(folded.tracks[walk.track]!.sequence).toEqual([
+      'a',
+      'join:a:a:3000',
+      'a',
+    ])
+    expect(walk.outerBp).toBe(0)
+  })
+})
