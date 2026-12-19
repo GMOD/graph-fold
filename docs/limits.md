@@ -72,5 +72,17 @@
 - **Passes are counted walk by walk.** A haplotype whose walks pass a repeat a
   different number of times counts under each of their entries in `copies`, so
   those can add up to more than the branch's `haplotypes`
+- **A short run at a walk's end can take an insertion with it.** A run under the
+  threshold at an end the walk is read to is dropped where less than the
+  threshold of the walk's own sequence lies between it and the next run, and all
+  it holds goes to the walk's `outerBp`, an insertion over the threshold inside
+  it too. `-a2 x -a1 y p q` starting `nowhere`, `x` of 3,000 bp, `a1`, `a2` and
+  `y` of 100, leaves 3,300 bp in `outerBp` at a threshold of 2,500
+- **A solid open node can stand for walks that lack sequence.** A clustered node
+  past the window is as long as its leader, and its `missingBp` is no more than
+  any walk on it lacks, so one walk holding most of the node leaves it solid or
+  nearly so while most of the others lack some or all of their own sequence. In
+  HPRC v2.1 at chr1:2.65 Mb at 1 kb, a node of 264,297 bp is solid while 166 of
+  its 171 walks lack some of theirs
 - **A graph whose reference revisits a node is never folded,** however far the
   revisit is from the window. No pggb window of a human graph was run
