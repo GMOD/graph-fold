@@ -86,7 +86,7 @@ function foldEnds(
 }
 
 describe('a walk that leaves the reference outside the window', () => {
-  test('before it, rejoining inside it, is a deletion that continues past the window', () => {
+  test('before it, rejoining inside it, is a deletion that continues past the window, its walk stepping a node of 0 bp where it leaves', () => {
     const { result, labels, sequences } = foldEnds([
       {
         sequence: 'c d',
@@ -102,11 +102,14 @@ describe('a walk that leaves the reference outside the window', () => {
       refEnd: 12_000,
       open: true,
       beyond: 8000,
-      nodes: [],
+      nodes: ['open:c:left:0:8000'],
       to: 'c~d',
-      anchored: false,
+      anchored: true,
     })
-    expect(sequences).toEqual(['a~b c~d', 'c~d'])
+    expect(sequences).toEqual(['a~b c~d', 'open:c:left:0:8000 c~d'])
+    expect(
+      result.nodes.find(node => node.name === 'open:c:left:0:8000'),
+    ).toMatchObject({ kind: 'branch', sequenceLength: 0 })
   })
 
   test('after it, with sequence of its own, is a replacement that hangs a node of its true bp from the breakpoint', () => {
@@ -178,7 +181,11 @@ describe('a walk that leaves the reference outside the window', () => {
       [10_000, 12_000, 9000],
       [12_000, 14_000, 15_000],
     ])
-    expect(sequences).toEqual(['a~b c~d', '-a~b', '-c~d -open:c:left:600:9000'])
+    expect(sequences).toEqual([
+      'a~b c~d',
+      '-open:b:right:0:15000 -a~b',
+      '-c~d -open:c:left:600:9000',
+    ])
   })
 
   test('an open end walked on both strands is one node its carriers enter by one link', () => {
@@ -681,6 +688,39 @@ describe('departures past the window as the HPRC graph holds them', () => {
       ['open:b:right:210524:91491', 210_524, 73_482],
       ['open:b:right:297519:95456', 297_519, 282_597],
     ])
+  })
+
+  // chr10:46,799,218-46,839,218: 70 haplotypes leave at 46,829,440 and rejoin
+  // at 46,841,268, past the window, with nothing of their own between
+  test('a deletion with none of its own steps a node of 0 bp where it leaves, for the arrow that it goes on', () => {
+    const deleting = {
+      sequence: 'a b c',
+      after: { kind: 'beyond' as const, pos: 24_828, ownBp: 0 },
+    }
+    const { result, labels, sequences } = foldEnds(
+      [deleting, deleting],
+      options,
+    )
+    expect(labels).toEqual(['deletion (+0 -11828) x2 open'])
+    expect(result.branches[0]).toMatchObject({
+      refStart: 13_000,
+      refEnd: 14_000,
+      beyond: 24_828,
+      nodes: ['open:c:right:0:24828'],
+      from: 'a~c',
+      anchored: true,
+    })
+    expect(sequences).toEqual(['a~c d', 'a~c open:c:right:0:24828'])
+    expect(
+      result.nodes.find(node => node.name === 'open:c:right:0:24828'),
+    ).toEqual({
+      name: 'open:c:right:0:24828',
+      sequenceLength: 0,
+      kind: 'branch',
+      site: { leaves: 13_000, rejoins: 24_828 },
+      replaces: { refStart: 13_000, refEnd: 24_828 },
+    })
+    expect(result.walks[1]).toMatchObject({ outerBp: 0, steps: [] })
   })
 
   // chr15:20,290,432-20,330,432: ten haplotypes leave at 20,310,431 for

@@ -104,13 +104,13 @@ same way as the piece, whether or not the file holds all its bp:
   the reference between its two breakpoints, of form `departure`, with
   `open: true` and `beyond`, the far breakpoint. `refStart` and `refEnd` are
   clamped to the window
-- At or over the threshold, its own bp are a node,
-  `open:<node>:<side>:<bp>:<beyond>`, `<side>` being `left` or `right` of the
-  reference node it hangs from, that the walk steps at the breakpoint inside the
-  window in place of the `lead:` or `tail:` node. The walk's `clippedBp` there
-  is the departure's own bp that lie outside the piece. Under the threshold,
-  nothing is drawn, and the piece's own bp in the window are its walk's
-  `outerBp`, since the read holds only so many of them
+- Its own bp are a node, `open:<node>:<side>:<bp>:<beyond>`, `<side>` being
+  `left` or `right` of the reference node it hangs from, that the walk steps at
+  the breakpoint inside the window in place of the `lead:` or `tail:` node. The
+  walk's `clippedBp` there is the departure's own bp that lie outside the piece.
+  Under the threshold the node is of 0 bp, `open:<node>:<side>:0:<beyond>`, so
+  the walk still steps a node where it leaves the window, and the departure's
+  own bp are folded away on that step
 - Where the file lacks some of a departure's own bp, its node's `missingBp` is
   the bp of it that every walk on it lacks: the whole node where each lacks all
   of its own, and absent where any lacks none

@@ -77,21 +77,18 @@ export function reportOpen(
   const at = refPos(open.boundary)
   const key = `open:${alleleKey(drawnSite)}`
   const inside = refNameAt(open.outsideLeft ? open.boundary : open.boundary - 1)
-  const node =
-    inserted > 0
-      ? nodes.branchNode(
-          `open:${inside}:${open.outsideLeft ? 'left' : 'right'}:${inserted}:${open.beyond}`,
-          inserted,
-        )
-      : undefined
-  if (node !== undefined) {
-    nodes.replaces(node, Math.min(at, open.beyond), Math.max(at, open.beyond))
-    nodes.placeSite(node, siteOf(drawnSite))
-    nodes.lacks(
-      node,
-      open.missing >= open.own ? inserted : Math.min(open.missing, inserted),
-    )
-  }
+  // of 0 bp where the departure's own bp are under the threshold, so the walk
+  // still steps a node where it leaves the window
+  const node = nodes.branchNode(
+    `open:${inside}:${open.outsideLeft ? 'left' : 'right'}:${inserted}:${open.beyond}`,
+    inserted,
+  )
+  nodes.replaces(node, Math.min(at, open.beyond), Math.max(at, open.beyond))
+  nodes.placeSite(node, siteOf(drawnSite))
+  nodes.lacks(
+    node,
+    open.missing >= open.own ? inserted : Math.min(open.missing, inserted),
+  )
   const span = open.outsideLeft
     ? { refStart: refPos(0), refEnd: at }
     : { refStart: at, refEnd: refPos(refNames.length) }
@@ -101,7 +98,7 @@ export function reportOpen(
     insertedBp: inserted,
     deletedBp,
     ...(deletedBp > 0 ? span : { refStart: at, refEnd: at }),
-    nodes: node === undefined ? [] : [node],
+    nodes: [node],
     site: siteOf(drawnSite),
     ...(open.outsideLeft
       ? { to: backbone.segmentNameAt(open.boundary) }

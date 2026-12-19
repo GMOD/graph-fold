@@ -190,7 +190,8 @@ debugging:
 - `join:r1:-r3:80`: a `junction` between a run that leaves `r1` and one that
   enters `r3` reversed
 - `open:r1:right:80:5000`: a `departure` off the right of `r1` whose far end is
-  at 5000
+  at 5000, of 0 bp, `open:r1:right:0:5000`, where its own bp are under the
+  threshold
 - `p`, `p~q`: a `length-only` branch's node, an input node or the short ones it
   joins
 - `inv:r1`, `inv:ins:…`: with `inversions: 'box'`, a copy of `r1` that an
