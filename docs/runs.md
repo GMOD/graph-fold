@@ -111,13 +111,10 @@ same way as the piece, whether or not the file holds all its bp:
   Under the threshold the node is of 0 bp, `open:<node>:<side>:0:<beyond>`, so
   the walk still steps a node where it leaves the window, and the departure's
   own bp are folded away on that step
-- Where the file lacks some of a departure's own bp, its node's `missingBp` is
-  the bp of it every walk on it lacks: all of it where every walk lacks all its
-  own bp, else the least, over its walks, of the bp the walk lacks and of the
-  node's bp less those the walk holds. It is absent where that is none, as where
-  any walk lacks none. A clustered node is as long as its leader and its walks
-  may be longer or shorter, so one walk holding most of the node leaves it solid
-  though the others lack much of theirs, see [Limits](limits.md)
+- The fold states nothing about how much of a node's sequence the file holds:
+  a departure whose own bp the file lacks some or all of opens as one it holds
+  whole, and its node is no different. A host that draws sequence the file
+  lacks apart, as a hollow node, reads `missingBp` from the `ends` it passed in
 - The branch does not depend on which way the contig is written, so both
   directions of one departure are one branch
 - With `cluster`, open branches of one breakpoint inside the window and one

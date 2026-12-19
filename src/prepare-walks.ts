@@ -46,8 +46,6 @@ export interface OpenEnd {
   boundary: number
   outsideLeft: boolean
   own: number
-  // of `own`, the bp the walk's file lacks
-  missing: number
   beyond: number
   replaced: number
   site: Allele
@@ -96,7 +94,6 @@ function openEnd(
     boundary,
     outsideLeft,
     own,
-    missing: table?.missingBp[row] ?? 0,
     beyond: pos,
     replaced,
     emitted: own >= threshold || replaced >= threshold,

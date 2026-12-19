@@ -119,11 +119,6 @@ export interface FoldedNode {
   replaces?: { refStart: number; refEnd: number }
   site?: SiteRef
   lengthOnly?: boolean
-  // of a node of a departure past the window, the bp of it every walk on it
-  // lacks in its file: all of it where every walk lacks all its own bp there,
-  // else the least, over its walks, of the bp the walk lacks and of the node's
-  // bp less those the walk holds; absent where that is none
-  missingBp?: number
 }
 
 export interface BpSpread {
