@@ -530,6 +530,42 @@ describe('what the fold reads past an end keeps its counts true', () => {
     ])
   })
 
+  test('foldProblems finds a departure whose own bp the file lacks more of than leaves the loaded sequence its walk holds past that end', () => {
+    const problems = (after: End, lengthOnly = false) => {
+      const sized = lengthOnly
+        ? nodes.map(node =>
+            node.name === 'x' ? { ...node, lengthOnly: true } : node,
+          )
+        : nodes
+      const tracks = [reference, { name: 'hap1', sequence: ['a', 'b', 'x'] }]
+      const ends = {
+        before: table([undefined, undefined]),
+        after: table([undefined, after]),
+      }
+      return foldProblems(
+        sized,
+        tracks,
+        foldGraph(sized, tracks, { threshold: 50, ends }),
+        ends,
+      )
+    }
+    const leaving = (missingBp: number) => ({
+      kind: 'beyond' as const,
+      pos: 15_000,
+      ownBp: 600,
+      missingBp,
+    })
+    expect(problems(leaving(100))).toEqual([])
+    expect(problems(leaving(600))).toEqual([
+      'hap1 holds 500 bp of loaded sequence of its own past its last reference step, and its departure there is 600 bp of which the file lacks 600',
+    ])
+    expect(problems(leaving(101))).toEqual([
+      'hap1 holds 500 bp of loaded sequence of its own past its last reference step, and its departure there is 600 bp of which the file lacks 101',
+    ])
+    // a length-only step may stand for the bp the file lacks
+    expect(problems(leaving(600), true)).toEqual([])
+  })
+
   test('an inversion at an end past which the walk has no step on the reference does not continue past the window', () => {
     const { labels } = foldEnds([
       { sequence: 'a b -d -c', after: { kind: 'nowhere', pos: Number.NaN } },
@@ -588,6 +624,30 @@ describe('what the fold reads past an end keeps its counts true', () => {
     ).toBe(
       'ends.before gives hap1 a departure without a finite position and own bp',
     )
+    expect(
+      reason(
+        table([
+          undefined,
+          { kind: 'beyond', pos: 8000, ownBp: 600, missingBp: 601 },
+        ]),
+      ),
+    ).toBe('ends.before gives hap1 601 bp missing of 600 bp of its own')
+    expect(
+      reason(
+        table([
+          undefined,
+          { kind: 'elsewhere', pos: 8000, ownBp: 0, missingBp: 1 },
+        ]),
+      ),
+    ).toBe('ends.before gives hap1 1 bp missing of 0 bp of its own')
+    expect(
+      reason(
+        table([
+          undefined,
+          { kind: 'beyond', pos: 8000, ownBp: 600, missingBp: 600 },
+        ]),
+      ),
+    ).toBeUndefined()
   })
 })
 
