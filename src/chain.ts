@@ -223,12 +223,18 @@ function withEndRuns(
     read[1] && last !== undefined
       ? runsOf(anchors.filter(a => a.at >= endStep(last.anchors.at(-1)!)))
       : []
-  const before = lead.find(
-    run => ownBpBetween(run, first!, offsets) >= threshold,
-  )
-  const after = tail.findLast(
-    run => ownBpBetween(last!, run, offsets) >= threshold,
-  )
+  // the outermost run: the walk's sequence between a run and the runs kept
+  // only grows outward, so it is the one with the threshold or more if any is
+  const outer = lead[0]
+  const outmost = tail.at(-1)
+  const before =
+    outer !== undefined && ownBpBetween(outer, first!, offsets) >= threshold
+      ? outer
+      : undefined
+  const after =
+    outmost !== undefined && ownBpBetween(last!, outmost, offsets) >= threshold
+      ? outmost
+      : undefined
   return before === undefined && after === undefined
     ? runs
     : runsOf([
@@ -238,38 +244,59 @@ function withEndRuns(
       ])
 }
 
+// `start` passed through `step` until it returns undefined, throwing after
+// `bound` passes rather than looping without end
+export function settle<T>(
+  start: T,
+  step: (value: T) => T | undefined,
+  bound: number,
+) {
+  let value = start
+  for (let pass = 0; pass < bound; pass++) {
+    const next = step(value)
+    if (next === undefined) {
+      return value
+    }
+    value = next
+  }
+  throw new Error(`the runs of a walk did not settle in ${bound} passes`)
+}
+
 // Each pass drops or trims a run, and `withEndRuns` may bring back one that
 // was dropped. The loop ends because it brings back only a run at an end
 // `read` says the walk is read to, with the threshold or more of the walk's
 // own sequence between it and the runs kept, and on those same `read` flags
 // `withoutShortRun` (`endBesideLongOwn`) and `withoutRepeat` (`keptAtEnd`)
 // keep such a run; later drops only widen the gap. A return not gated on
-// `read` would bring back a run `withoutRepeat` trims, without end.
+// `read` would bring back a run `withoutRepeat` trims, without end. Each pass
+// takes away at least one reference step of the walk's runs, and each end
+// brings back a run at most once, so the steps of its anchors, three times
+// over, bound the passes
 function chain(
   anchors: Anchor[],
   offsets: number[],
   threshold: number,
   read: readonly [boolean, boolean] = [false, false],
 ) {
-  let runs = runsOf(anchors)
-  let settled = false
-  while (!settled) {
-    const changed =
-      withoutRepeat(runs, offsets, threshold, read) ??
-      withoutShortRun(runs, offsets, threshold, read)
-    if (changed === undefined) {
-      settled = true
-    } else {
-      runs = withEndRuns(
-        runsOf(changed.flatMap(run => run.anchors)),
-        anchors,
-        offsets,
-        threshold,
-        read,
-      )
-    }
-  }
-  return runs
+  const steps = anchors.reduce((sum, { from, to }) => sum + to - from, 0)
+  return settle(
+    runsOf(anchors),
+    runs => {
+      const changed =
+        withoutRepeat(runs, offsets, threshold, read) ??
+        withoutShortRun(runs, offsets, threshold, read)
+      return changed === undefined
+        ? undefined
+        : withEndRuns(
+            runsOf(changed.flatMap(run => run.anchors)),
+            anchors,
+            offsets,
+            threshold,
+            read,
+          )
+    },
+    3 * steps + anchors.length + 3,
+  )
 }
 
 export interface StoredWalk {
