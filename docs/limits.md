@@ -22,6 +22,12 @@
   site joins every length it carries, so two haplotypes in one node can differ
   inside it by much more than the threshold, by kilobases in a large repeat.
   `members` lists the nodes of every allele it holds
+- **A replacement folds where each side is under the threshold.** A detour is
+  kept where its own sequence or the reference it replaces reaches the
+  threshold, never their sum, so at 1000 bp a walk that puts 999 bp in place of
+  999 bp folds into the reference, a difference of 1,998 bp that no branch
+  reports. The walk's step there says so, with `insertedBp` and `skippedBp` of
+  999 each
 - **A duplication the graph holds off the reference is an insertion.** C4 and
   the KIV-2 repeat fold as insertions and replacements; nothing says the
   inserted sequence is a copy
