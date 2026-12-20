@@ -1,3 +1,14 @@
+## [4.4.0](https://github.com/GMOD/graph-fold/compare/v4.3.0...v4.4.0) (2026-12-20)
+
+### Bug Fixes
+
+- A walk is among a reference node's walkers only where it reads 1 bp or more of it: the rule is `length - skippedBp - clippedBp + passedBp` above 0, since the node's bp past a walk's end are none it reads, and `passedBp` counts what a dropped run reads of those too ([e81d3b1](https://github.com/GMOD/graph-fold/commit/e81d3b1587216df8653615a1b65ad09a16b775ac))
+- A zero-length reference node's walkers are the walks whose input steps it, in a run the fold keeps or one it drops, each listing it in `passedNodes`, and each entry there is `{ node, reversed }`, the way the walk reads the node, where `passedBp - reversedBp` was not the bp it reads forward ([746f89f](https://github.com/GMOD/graph-fold/commit/746f89f8dec2ae1b1baf9e039c601cc6be9d423c))
+
+### Features
+
+- A walk is among the walkers of every reference node it reads 1 bp or more of, also where only a run the fold dropped reads it: its step there passes what it reads, and where its track has no step there the walk lists the node in `passedNodes`, which draws nothing ([46ea3bd](https://github.com/GMOD/graph-fold/commit/46ea3bdc6d46bc606e3ba1863a1029bf8a2dc119))
+
 ## [4.3.0](https://github.com/GMOD/graph-fold/compare/v4.2.1...v4.3.0) (2026-12-19)
 
 ### Bug Fixes
