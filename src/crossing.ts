@@ -1,0 +1,142 @@
+import { haplotypeCounter } from './haplotypes.ts'
+
+import type { Branch, BranchForm, FoldResult, WalkFields } from './types.ts'
+
+const bare = (step: string) => (step.startsWith('-') ? step.slice(1) : step)
+
+// the forms whose site lies between two reference nodes of the window: a walk
+// end, an overhang, a junction and a departure lie at a walk's end or between
+// two of its runs, where no other walk has a place to cross, and a length-only
+// stretch does so where it is between two reference steps
+const SITED = new Set<BranchForm>([
+  'detour',
+  'length-only',
+  'inversion',
+  'repeat',
+  'out-of-order',
+])
+
+// For each branch of `fold`, the haplotypes with a walk across its site: those
+// that carry it, those whose track steps the reference across both its
+// breakpoints, and those whose track steps reference on both sides of it by
+// another route. A walk that reads one side only, as one whose contig ends
+// inside the window, has no data there. Junction j is where the reference
+// steps from its node j to node j + 1, and a site the junctions from its first
+// breakpoint to its last. Haplotypes are counted as the fold counts them,
+// `tracks` being one per walk of the result: the tracks foldGraph took, or for
+// foldRuns its reference's track and then its tracks. Undefined for a branch
+// with no such site: a walk end, an overhang, a junction, a departure, a
+// length-only stretch at a walk's end or between two runs, a branch that
+// continues past the window, or one at the window's first or last reference
+// node. Empty for a window the fold refused
+export function crossingHaplotypes<T extends WalkFields>(
+  fold: FoldResult<never, T> | FoldResult,
+  tracks: readonly WalkFields[],
+): (number | undefined)[] {
+  if (!fold.folded) {
+    return []
+  }
+  const { nodes, tracks: folded, walks, branches } = fold
+  if (tracks.length !== walks.length) {
+    throw new Error(
+      `crossingHaplotypes takes a track per walk of the result, ${walks.length}, and was given ${tracks.length}`,
+    )
+  }
+  const byName = new Map(nodes.map(node => [node.name, node]))
+  const reference = folded[0]?.sequence ?? []
+  const backbone = new Map(reference.map((step, i) => [bare(step), i]))
+  const lastJunction = reference.length - 2
+  // a step's index on the reference and whether it runs against it; an
+  // inverted copy stands for its reference node, turned
+  const place = (step: string) => {
+    const node = byName.get(bare(step))
+    const index = backbone.get(node?.invertedOf ?? bare(step))
+    return index === undefined
+      ? undefined
+      : {
+          index,
+          reversed: step.startsWith('-') !== (node?.invertedOf !== undefined),
+        }
+  }
+  const walkedJunctions = folded.map(({ sequence }) => {
+    const places = sequence.map(place)
+    const walked = new Set<number>()
+    places.slice(1).forEach((b, k) => {
+      const a = places[k]
+      if (
+        a !== undefined &&
+        b !== undefined &&
+        a.reversed === b.reversed &&
+        Math.abs(a.index - b.index) === 1 &&
+        b.index > a.index !== a.reversed
+      ) {
+        walked.add(Math.min(a.index, b.index))
+      }
+    })
+    return walked
+  })
+  // the first and last reference node each walk's track steps and reads 1 bp
+  // or more of. Reference read only in a run the fold dropped is left out:
+  // such a run can lie anywhere in the walk, far from a site it would seem
+  // to cross
+  const readSpans = walks.map(({ track, steps }) => {
+    const differs = new Map(steps.map(step => [step.step, step]))
+    let first = Infinity
+    let last = -Infinity
+    folded[track]?.sequence.forEach((step, k) => {
+      const at = place(step)
+      const length = byName.get(bare(step))?.sequenceLength ?? 0
+      const differ = differs.get(k)
+      const readBp =
+        length - (differ?.skippedBp ?? 0) - (differ?.clippedBp ?? 0)
+      if (at !== undefined && readBp > 0) {
+        first = Math.min(first, at.index)
+        last = Math.max(last, at.index)
+      }
+    })
+    return { first, last }
+  })
+  const siteOf = (branch: Branch): [number, number] | undefined => {
+    if (branch.open === true || !SITED.has(branch.form)) {
+      return undefined
+    } else if (branch.form === 'detour' || branch.form === 'length-only') {
+      const from =
+        branch.from === undefined ? undefined : backbone.get(branch.from)
+      const to = branch.to === undefined ? undefined : backbone.get(branch.to)
+      return from !== undefined && to !== undefined && to > from
+        ? [from, to - 1]
+        : undefined
+    } else {
+      let start = Infinity
+      let end = -Infinity
+      for (const name of branch.nodes) {
+        const index = place(name)?.index
+        if (index !== undefined) {
+          start = Math.min(start, index - 1)
+          end = Math.max(end, index)
+        }
+      }
+      return start >= 0 && end <= lastJunction ? [start, end] : undefined
+    }
+  }
+  const haplotypesIn = haplotypeCounter([...tracks])
+  return branches.map(branch => {
+    const site = siteOf(branch)
+    if (site === undefined) {
+      return undefined
+    }
+    const [start, end] = site
+    const carried = new Set(branch.tracks)
+    return haplotypesIn(
+      walks.flatMap(({ track }, i) => {
+        const junctions = walkedJunctions[track]
+        const read = readSpans[i]!
+        return carried.has(track) ||
+          (junctions?.has(start) === true && junctions.has(end)) ||
+          (read.first <= start && read.last > end)
+          ? [i]
+          : []
+      }),
+    )
+  })
+}

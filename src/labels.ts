@@ -1,4 +1,13 @@
-import type { FoldedTrackFields } from './types.ts'
+import { crossingHaplotypes } from './crossing.ts'
+
+import type {
+  Branch,
+  BranchForm,
+  ClusterInfo,
+  FoldResult,
+  FoldedTrackFields,
+  WalkFields,
+} from './types.ts'
 
 function scaled(value: number) {
   return value.toFixed(value >= 100 ? 0 : 1).replace(/\.0$/, '')
@@ -44,4 +53,80 @@ export function variationLabel({
           ? `about ${most} folded away in each`
           : `${least} to ${most} folded away in each`
   return `${plural(haplotypes, 'haplotype')}, ${hidden}`
+}
+
+// a replacement, kind other with both sizes, is named by its sizes alone
+const FORM_NAMES: Record<BranchForm, string> = {
+  detour: '',
+  departure: '',
+  'walk-end': 'walk end',
+  repeat: 'repeat',
+  'out-of-order': 'out-of-order',
+  inversion: 'inversion',
+  overhang: 'overhang',
+  junction: 'junction',
+  'length-only': 'length only',
+}
+
+function kindName({ kind, form }: Branch) {
+  return kind === 'other' ? FORM_NAMES[form] : kind
+}
+
+function clusterRange({ minLength, maxLength }: ClusterInfo) {
+  const shortest = bpLabel(minLength)
+  const longest = bpLabel(maxLength)
+  return shortest === longest ? `about ${longest}` : `${shortest} to ${longest}`
+}
+
+function sizeLabel({
+  cluster,
+  insertedBp,
+  deletedBp,
+  refStart,
+  refEnd,
+}: Branch) {
+  const replaced =
+    insertedBp > 0 && deletedBp > 0 ? ` in place of ${bpLabel(deletedBp)}` : ''
+  const own = Math.max(insertedBp, deletedBp)
+  return cluster
+    ? `${clusterRange(cluster)}${replaced} (cluster of ${plural(cluster.members, 'allele')})`
+    : replaced
+      ? `${bpLabel(insertedBp)}${replaced}`
+      : own > 0
+        ? bpLabel(own)
+        : refEnd > refStart
+          ? bpLabel(refEnd - refStart)
+          : `at ${(refStart + 1).toLocaleString('en-US')}`
+}
+
+// A branch's kind, size and carriers in words, as every host of the fold
+// gives them: `deletion 45.5 kb, 306 haplotypes`, `15.7 kb in place of 6.3
+// kb, 1 haplotype`, or `walk end at 72,298,388, 46 haplotypes` for one of no
+// size. Given `crossing`, the haplotypes with a walk across the site, it
+// counts the carriers among those: `deletion 45.5 kb, 306 of 420 haplotypes`
+export function branchLabel(branch: Branch, crossing?: number) {
+  const cut = branch.open === true ? ', continues past the window' : ''
+  const carriers =
+    crossing === undefined
+      ? plural(branch.haplotypes, 'haplotype')
+      : `${branch.haplotypes.toLocaleString('en-US')} of ${plural(crossing, 'haplotype')}`
+  return `${[kindName(branch), sizeLabel(branch)].filter(Boolean).join(' ')}${cut}, ${carriers}`
+}
+
+// Each branch's label, in the order of the result's branches, its carriers
+// counted among the haplotypes that cross its site where fewer than every
+// haplotype the fold took do: `tracks` is as crossingHaplotypes takes them,
+// and `crossing` what it gave, where the host has it already
+export function branchLabels<T extends WalkFields>(
+  fold: FoldResult<never, T> | FoldResult,
+  tracks: readonly WalkFields[],
+  crossing = crossingHaplotypes(fold, tracks),
+) {
+  return fold.branches.map((branch, i) => {
+    const across = crossing[i]
+    return branchLabel(
+      branch,
+      across !== undefined && across < fold.haplotypes ? across : undefined,
+    )
+  })
 }
