@@ -164,7 +164,16 @@ function foldedProblems(
     ),
   )
 
-  for (const track of result.tracks) {
+  // the backbone nodes each track takes out of order
+  const outOfOrder = result.tracks.map(
+    (_, id) =>
+      new Set(
+        result.branches.flatMap(b =>
+          b.form === 'out-of-order' && b.tracks.includes(id) ? b.nodes : [],
+        ),
+      ),
+  )
+  result.tracks.forEach((track, id) => {
     const placed = track.sequence.some(
       step => kindOf.get(nodeName(step)) === 'reference',
     )
@@ -189,7 +198,8 @@ function foldedProblems(
           before.startsWith('-') !== reversed ||
           b - a === (reversed ? -1 : 1) ||
           (reversed ? b >= a : b <= a) ||
-          jumps.has(`${from}>${name}`)
+          jumps.has(`${from}>${name}`) ||
+          takenOutOfOrder(route, a, b, outOfOrder[id]!)
         if (!explained) {
           problems.push(
             `${track.name} jumps from ${from} to ${name}, which no branch reports`,
@@ -197,7 +207,7 @@ function foldedProblems(
         }
       }
     })
-  }
+  })
 
   const haplotypesIn = haplotypeCounter(tracks)
   const walksOn = result.tracks.map((): number[] => [])
@@ -768,4 +778,16 @@ export function foldRunsProblems<N extends InputNode, T extends WalkFields>(
             : [],
       )
     : []
+}
+
+// whether an out-of-order branch a track carries lists every backbone node
+// it jumps over, from `a` to `b` of `route`: the jump is that move
+function takenOutOfOrder(
+  route: readonly string[],
+  a: number,
+  b: number,
+  listed: Set<string>,
+) {
+  const over = route.slice(Math.min(a, b) + 1, Math.max(a, b)).map(nodeName)
+  return over.length > 0 && over.every(name => listed.has(name))
 }

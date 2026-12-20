@@ -286,9 +286,9 @@ export function reportUnwalked(fold: Fold, scope: WalkScope) {
   }
 }
 
-export function reportOutOfOrder(
-  { frame, backbone, branches }: Fold,
-  { walk, passes, against }: WalkScope,
+function outOfOrderSpan(
+  { backbone }: Fold,
+  { passes }: WalkScope,
   before: PlacedRun,
   run: PlacedRun,
 ) {
@@ -296,19 +296,66 @@ export function reportOutOfOrder(
   const reached = exitOf(before)
   const from = Math.min(entered, reached)
   const to = Math.max(entered, reached)
-  if (
-    before.reversed === run.reversed &&
+  return before.reversed === run.reversed &&
     backbone.segmentsIn(from, to).every(s => passes[s]!.total < 2)
-  ) {
-    branches.carry(`back:${from}:${to}:${against(run)}`, walk, () => ({
-      kind: 'other',
-      form: 'out-of-order',
-      insertedBp: 0,
-      deletedBp: 0,
-      refStart: frame.refPos(from),
-      refEnd: frame.refPos(to),
-      nodes: backbone.segmentNames(from, to),
-    }))
+    ? { from, to }
+    : undefined
+}
+
+function carryOutOfOrder(
+  { frame, backbone, branches }: Fold,
+  { walk, against }: WalkScope,
+  run: PlacedRun,
+  { from, to }: { from: number; to: number },
+) {
+  branches.carry(`back:${from}:${to}:${against(run)}`, walk, () => ({
+    kind: 'other',
+    form: 'out-of-order',
+    insertedBp: 0,
+    deletedBp: 0,
+    refStart: frame.refPos(from),
+    refEnd: frame.refPos(to),
+    nodes: backbone.segmentNames(from, to),
+  }))
+}
+
+export function reportOutOfOrder(
+  fold: Fold,
+  scope: WalkScope,
+  before: PlacedRun,
+  run: PlacedRun,
+) {
+  const span = outOfOrderSpan(fold, scope, before, run)
+  if (span !== undefined) {
+    carryOutOfOrder(fold, scope, run, span)
+  }
+}
+
+// a jump the walk takes over reference it reads in another run, under the
+// threshold, takes that reference out of order: where the out-of-order
+// branches between its runs do not hold it, one of its own reports it
+export function reportMoved(fold: Fold, scope: WalkScope) {
+  const { runs } = scope.walk
+  const spans = runs.flatMap((run, r) => {
+    const span =
+      r > 0 ? outOfOrderSpan(fold, scope, runs[r - 1]!, run) : undefined
+    return span === undefined ? [] : [span]
+  })
+  const held = (left: number, right: number) => {
+    let reached = left
+    for (const { from, to } of [...spans].sort((a, b) => a.from - b.from)) {
+      if (from <= reached && to > reached) {
+        reached = to
+      }
+    }
+    return reached >= right
+  }
+  for (const run of runs) {
+    for (const { left, right, moved } of run.drawn) {
+      if (moved === true && !held(left, right)) {
+        carryOutOfOrder(fold, scope, run, { from: left, to: right })
+      }
+    }
   }
 }
 

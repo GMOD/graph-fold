@@ -8,7 +8,7 @@ import {
   ownVisit,
   walkScope,
 } from './visits.ts'
-import { reportRepeats, reportUnwalked } from './walk-branches.ts'
+import { reportMoved, reportRepeats, reportUnwalked } from './walk-branches.ts'
 
 import type { Fold } from './fold-window.ts'
 import type { DrawnWalk } from './sites.ts'
@@ -129,6 +129,7 @@ export function foldWalk(fold: Fold, walk: DrawnWalk) {
   const { visits, totals } = scope
   reportRepeats(fold, scope)
   reportUnwalked(fold, scope)
+  reportMoved(fold, scope)
   walk.runs.forEach((run, r) => {
     foldRun(fold, scope, run, r)
   })

@@ -29,6 +29,15 @@
   `C D A B`, takes the reference out of order however short the step back: each
   run is judged as any run is, and where the backbone is cut between them the
   branch is form `out-of-order`
+- A run passes the reference it skips under the threshold, but not a skip over
+  reference the walk reads in another run, where the two runs pass the threshold
+  or more of the same reference and read less than that of it in common: the
+  walk jumps that skip whole. Of `a c b d e`, every node 100 bp, at 101 bp, the
+  walk is drawn `a c b d~e`, taking `b` out of order, and not as passing `b c`
+  twice, a repeat of reference it reads once. Where the out-of-order branches
+  between its runs do not hold such a jump, an `out-of-order` branch of its own
+  reports it, listing what it jumps, reference under the threshold the walk
+  reads nowhere included, which no deletion reports
 - Reference a walk leaves unwalked between two of its runs, as beside an
   inversion in `A -C -B E`, is a deletion when it reaches the threshold
 - A run that spans less reference than the threshold is dropped where both its

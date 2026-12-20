@@ -1347,6 +1347,64 @@ describe('what a branch is', () => {
     ])
   })
 
+  test('reference a walk takes out of order by jumps under the threshold is out of order, and no repeat of what it reads once', () => {
+    const result = fold(
+      { a: 100, b: 100, c: 100, d: 100, e: 100 },
+      ['a b c d e', 'a c b d e'],
+      { threshold: 101 },
+    )
+    expect(sequences(result)).toEqual(['a b c d~e', 'a c b d~e'])
+    expect(forms(result)).toEqual(['out-of-order other'])
+    expect(result.walks[1]).toMatchObject({ skippedBp: 0, insertedBp: 0 })
+  })
+
+  test('a jump over reference the walk reads in another run leaves from the step before it, and the jump across two runs is one move each', () => {
+    const lengths = { a: 100, b: 100, c: 30, d: 30, e: 30, f: 100, x: 200 }
+    const result = fold(
+      lengths,
+      ['a b c d e f', 'a b e b f', 'a b c x d e f'],
+      { threshold: 101 },
+    )
+    expect(forms(result)).toEqual(['out-of-order other', 'detour insertion'])
+    const moves = fold(
+      { a: 100, b: 100, c: 40, d: 40, e: 100, f: 100 },
+      ['a b c d e f', 'a c b e d f'],
+      { threshold: 101 },
+    )
+    expect(moves.branches.map(branch => branch.nodes)).toEqual([
+      ['b', 'c'],
+      ['d', 'e'],
+    ])
+  })
+
+  test('a step between two reference nodes the walk reads elsewhere is no move', () => {
+    fold(
+      { a: 100, b: 10, c: 10, d: 90, e: 100, f: 100, x: 5 },
+      ['a b c d e f', 'a b x c d b c e f'],
+      { threshold: 101 },
+    )
+  })
+
+  test('a site another walk merges stays merged beside a walk that moves the reference there', () => {
+    const result = fold(
+      { a: 100, b: 100, c: 100, d: 100, e: 100 },
+      ['a b c d e', 'a c b d e', 'a c d e'],
+      { threshold: 101 },
+    )
+    expect(result.mergedSites).toEqual([
+      { leaves: 100, rejoins: 200, haplotypes: 1 },
+    ])
+  })
+
+  test('reference a walk reads twice, beside reference it jumps under the threshold, is a repeat', () => {
+    const result = fold(
+      { a: 100, b: 100, c: 300, d: 100 },
+      ['a b c d', 'a c b c d'],
+      { threshold: 101 },
+    )
+    expect(forms(result)).toEqual(['repeat other'])
+  })
+
   test('reference walked in reverse is an inversion', () => {
     const result = fold(
       { a: 100, b: 30, c: 40, d: 30, e: 100 },

@@ -10,7 +10,7 @@ import { endKind } from './ends.ts'
 import { lengthOnlyGroups } from './length-only.ts'
 import { bpOf } from './steps.ts'
 
-import type { Run } from './chain.ts'
+import type { Run, Stretch } from './chain.ts'
 import type { Allele } from './cluster.ts'
 import type { CoreWalk } from './fold-window.ts'
 import type { LengthOnlyGroup } from './length-only.ts'
@@ -22,6 +22,8 @@ export interface Detour extends Allele {
   held: { from: number; to: number }
   lengthOnly: LengthOnlyGroup[]
   isAllele: boolean
+  // a jump under the threshold over reference the walk reads in another run
+  moved?: true
 }
 
 export interface PlacedRun extends Run {
@@ -126,11 +128,96 @@ function endState(
 
 export type EndState = ReturnType<typeof endState>
 
+const meets =
+  (left: number, right: number) =>
+  ({ from, to }: Stretch) =>
+    from < right && left < to
+
+// the bp of reference where stretches of `a` and `b` meet, each in
+// reference order and apart, counted up to `cap`
+function meetBp(
+  a: readonly Stretch[],
+  b: readonly Stretch[],
+  refBp: ReferenceFrame['refBp'],
+  cap: number,
+) {
+  let bp = 0
+  let i = 0
+  let j = 0
+  while (i < a.length && j < b.length && bp < cap) {
+    const x = a[i]!
+    const y = b[j]!
+    const from = Math.max(x.from, y.from)
+    const to = Math.min(x.to, y.to)
+    if (from < to) {
+      bp += refBp(from, to)
+    }
+    if (x.to < y.to) {
+      i += 1
+    } else {
+      j += 1
+    }
+  }
+  return bp
+}
+
+// the reference a run is drawn passing: from its first reference step to its
+// last, but for the reference its kept detours leave
+function passedBy(run: Run, detours: Detour[]) {
+  const { start, end } = runBounds(run)
+  const cuts = detours
+    .filter(d => d.right > d.left)
+    .map(d => [d.left, d.right] as const)
+    .sort((a, b) => a[0] - b[0])
+  const passed: Stretch[] = []
+  let at = start
+  for (const [left, right] of cuts) {
+    if (left > at) {
+      passed.push({ from: at, to: left, reversed: run.reversed })
+    }
+    at = Math.max(at, right)
+  }
+  if (end > at) {
+    passed.push({ from: at, to: end, reversed: run.reversed })
+  }
+  return passed
+}
+
+// the reference a run's skips under the threshold leave that the walk reads
+// in another run the same way, where the two runs are drawn passing the
+// threshold or more of the same reference but read less than that of it in
+// common, as `r0 r2 r1 r3` does: merged, such a skip would draw the walk
+// passing that reference twice, a repeat of reference it reads once
+function movedReference(
+  runs: Run[],
+  passed: Stretch[][],
+  refBp: ReferenceFrame['refBp'],
+  threshold: number,
+) {
+  const bounds = runs.map(runBounds)
+  const read = runs.map(run =>
+    run.reversed ? [...run.anchors].reverse() : run.anchors,
+  )
+  return runs.map((run, k) =>
+    runs.flatMap((other, j) =>
+      j !== k &&
+      other.reversed === run.reversed &&
+      bounds[j]!.start < bounds[k]!.end &&
+      bounds[k]!.start < bounds[j]!.end &&
+      meetBp(passed[k]!, passed[j]!, refBp, threshold) >= threshold &&
+      meetBp(read[k]!, read[j]!, refBp, threshold) < threshold
+        ? other.anchors
+        : [],
+    ),
+  )
+}
+
 function detoursOf(
   walk: CoreWalk,
   run: Run,
   { refBp, endBp }: ReferenceFrame,
   threshold: number,
+  moved: Stretch[] = [],
 ) {
   const detours: Detour[] = []
   run.anchors.forEach((anchor, pair) => {
@@ -157,6 +244,19 @@ function detoursOf(
           held,
           lengthOnly: groups,
           isAllele,
+        })
+      } else if (left < right && moved.some(meets(left, right))) {
+        // the walk jumps the reference it reads elsewhere, and does not pass
+        // it twice
+        detours.push({
+          pair,
+          left,
+          right,
+          inserted: 0,
+          held,
+          lengthOnly: [],
+          isAllele: false,
+          moved: true,
         })
       }
     }
@@ -202,12 +302,22 @@ export function prepareWalks(
       threshold,
       whole,
     )
+    const kept = chained.map(run => detoursOf(walk, run, frame, threshold))
+    const moved = movedReference(
+      chained,
+      chained.map((run, k) => passedBy(run, kept[k]!)),
+      refBp,
+      threshold,
+    )
     const runs = chained.map(
-      run =>
+      (run, k) =>
         ({
           ...run,
           ...runBounds(run),
-          detours: detoursOf(walk, run, frame, threshold),
+          detours:
+            moved[k]!.length === 0
+              ? kept[k]!
+              : detoursOf(walk, run, frame, threshold, moved[k]),
         }) satisfies ChainedRun,
     )
     const firstRun = runs[0]

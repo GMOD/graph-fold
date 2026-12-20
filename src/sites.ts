@@ -99,13 +99,23 @@ export function mergedSites(
   const drawn = new Set<string>()
   for (const { runs, index } of walks) {
     for (const { anchors, detours } of runs) {
-      const drawnPairs = new Set(detours.map(detour => detour.pair))
+      // a jump over reference the walk reads in another run is a move, which
+      // neither draws the site nor merges it
+      const drawnPairs = new Set(
+        detours.flatMap(detour => (detour.moved === true ? [] : [detour.pair])),
+      )
+      const movedPairs = new Set(
+        detours.flatMap(detour => (detour.moved === true ? [detour.pair] : [])),
+      )
       anchors.forEach((anchor, pair) => {
         const before = anchors[pair - 1]
         if (before !== undefined) {
           const left = Math.min(lastRef(before), firstRef(anchor)) + 1
           const right = Math.max(lastRef(before), firstRef(anchor))
-          if (anchor.bp > endBp(before) || refBp(left, right) > 0) {
+          if (
+            !movedPairs.has(pair) &&
+            (anchor.bp > endBp(before) || refBp(left, right) > 0)
+          ) {
             const site = siteOf({ left, right, inserted: 0 })
             const key = siteKeyOf(site)
             if (drawnPairs.has(pair)) {
