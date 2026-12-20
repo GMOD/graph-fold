@@ -3,6 +3,7 @@ import { nodeName } from './helpers.ts'
 import type {
   InputNode,
   InputTrack,
+  LengthOnlyStretch,
   RunsInput,
   WalkFields,
 } from '../src/index.ts'
@@ -43,13 +44,16 @@ export function stepsToRuns(
   const stretchBp: number[] = []
   const against: number[] = []
   const offBefore: number[] = []
-  const lengthOnlyBefore: (string | undefined)[] = []
+  const lengthOnlyBefore: (string | LengthOnlyStretch[] | undefined)[] = []
   const leadBp: number[] = []
   const tailBp: number[] = []
   for (const track of others) {
     let off = 0
     // the off-reference steps since the last stretch
     let offSteps: string[] = []
+    // the length-only nodes they are, in walk order, where every one of them
+    // is one of 1 bp or more read forward
+    let unread: LengthOnlyStretch[] | undefined = []
     let lead: number | undefined
     let last: { from: number; to: number; against: boolean } | undefined
     const close = () => {
@@ -63,8 +67,14 @@ export function stepsToRuns(
       const name = nodeName(step)
       const ref = refIndex.get(name)
       if (ref === undefined) {
-        off += lengthOf.get(name) ?? 0
+        const bp = lengthOf.get(name) ?? 0
+        off += bp
         offSteps.push(name)
+        if (lengthOnly.has(name) && !step.startsWith('-') && bp > 0) {
+          unread?.push({ name, bp })
+        } else {
+          unread = undefined
+        }
       } else {
         const runsAgainst = step.startsWith('-') !== refSteps[ref]!.reversed
         const continues =
@@ -85,12 +95,15 @@ export function stepsToRuns(
             lengthOnlyBefore.push(
               offSteps.length === 1 && lengthOnly.has(offSteps[0]!)
                 ? offSteps[0]
-                : undefined,
+                : unread !== undefined && unread.length > 1
+                  ? unread
+                  : undefined,
             )
           }
           last = { from: ref, to: ref + 1, against: runsAgainst }
           off = 0
           offSteps = []
+          unread = []
         }
       }
     }

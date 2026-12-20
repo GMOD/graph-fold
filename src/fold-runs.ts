@@ -10,6 +10,7 @@ import type { CoreWalk, FoldWindow } from './fold-window.ts'
 import type { LengthOnlyStep } from './length-only.ts'
 import type {
   FoldResult,
+  LengthOnlyStretch,
   ReferenceNode,
   RunsFoldOptions,
   RunsInput,
@@ -36,6 +37,19 @@ export function referenceIndex({ reference }: RunsInput) {
       : undefined
   }
   return { offsets, span }
+}
+
+// the length-only nodes a stretch's own bp before it are, in walk order: the
+// one named for all `offBefore` bp, or those listed with their own bp
+function lengthOnlyNodes(
+  named: string | readonly LengthOnlyStretch[] | undefined,
+  offBefore: number,
+): readonly LengthOnlyStretch[] {
+  return named === undefined
+    ? []
+    : typeof named === 'string'
+      ? [{ name: named, bp: offBefore }]
+      : named
 }
 
 function whyRunsUnreadable(
@@ -74,11 +88,23 @@ function whyRunsUnreadable(
           return `${trackName(t)} has ${stretches.offBefore[k]} bp before its first stretch outside leadBp`
         }
         const lengthOnly = stretches.lengthOnlyBefore?.[k]
+        const named = lengthOnlyNodes(lengthOnly, stretches.offBefore[k]!)
         if (
-          lengthOnly !== undefined &&
+          named.length > 0 &&
           (k === offsets[t] || !(stretches.offBefore[k]! > 0))
         ) {
-          return `${trackName(t)} has length-only node ${lengthOnly} before a stretch with no own bp before it`
+          return `${trackName(t)} has length-only node ${named[0]!.name} before a stretch with no own bp before it`
+        }
+        const unreadBp = named.reduce((sum, node) => sum + node.bp, 0)
+        const empty = named.find(node => !(node.bp > 0))
+        if (empty !== undefined) {
+          return `${trackName(t)} has length-only node ${empty.name} of ${empty.bp} bp, where each is 1 bp or more`
+        }
+        if (
+          typeof lengthOnly === 'object' &&
+          unreadBp !== stretches.offBefore[k]
+        ) {
+          return `${trackName(t)} has length-only nodes of ${unreadBp} bp before a stretch with ${stretches.offBefore[k]} bp of its own before it`
         }
       }
     }
@@ -155,17 +181,23 @@ function runsWindow<T extends WalkFields>(
     own(first === last ? leadBp[t]! + tailBp[t]! : leadBp[t]!)
     for (let k = first; k < last; k++) {
       const before = k > first ? stretches.offBefore[k]! : 0
-      const unread = k > first ? stretches.lengthOnlyBefore?.[k] : undefined
-      if (unread !== undefined && before > 0) {
-        named.add(unread)
+      const unread =
+        k > first && before > 0
+          ? lengthOnlyNodes(stretches.lengthOnlyBefore?.[k], before)
+          : []
+      for (const node of unread) {
+        named.add(node.name)
         lengthOnly.push({
           at: step,
-          name: unread,
+          name: node.name,
           reversed: false,
-          length: before,
+          length: node.bp,
         })
+        own(node.bp)
       }
-      own(before)
+      if (unread.length === 0) {
+        own(before)
+      }
       const { from, to } = span(stretches.starts[k]!, stretches.bp[k]!)!
       const reversed = stretches.against[k] !== 0
       anchors.push({ from, to, reversed, at: step, bp })

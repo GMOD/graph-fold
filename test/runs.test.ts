@@ -143,6 +143,67 @@ describe('foldRuns equals foldGraph on the same walks read as runs', () => {
     }
   })
 
+  test('a walk through several length-only stretches between two stretches, each its own node in walk order, some under the threshold, as foldGraph folds them as steps', () => {
+    const lengths = { a: 1000, b: 1000, c: 1000, d: 1000, e: 1000 }
+    // 9,050 bp held, 14,378 bp left out and 10,354 bp held, as a host splits
+    // a departure its records part across; s and t short ones side by side
+    const more = { u: 9050, w: 14_378, v: 10_354, s: 600, t: 700, y: 1200 }
+    const nodes: InputNode[] = Object.entries({ ...lengths, ...more }).map(
+      ([name, sequenceLength]) => ({
+        name,
+        sequenceLength,
+        ...(name in more ? { lengthOnly: true } : {}),
+      }),
+    )
+    const tracks: InputTrack[] = [
+      { name: 'ref', sequence: 'a b c d e'.split(' ') },
+      { name: 'hap1', sequence: 'a u w v c d e'.split(' ') },
+      { name: 'hap2', sequence: 'a b c s t y e'.split(' ') },
+      { name: 'hap3', sequence: '-e -d -c v w u -a'.split(' ') },
+      { name: 'hap4', sequence: 'a b c d e'.split(' ') },
+    ]
+    for (const threshold of [50, 1000, 5000, 12_000]) {
+      for (const cluster of [false, true]) {
+        const { input, runs } = agrees(nodes, tracks, { threshold, cluster })
+        expect(input.stretches.lengthOnlyBefore).toEqual([
+          undefined,
+          [
+            { name: 'u', bp: 9050 },
+            { name: 'w', bp: 14_378 },
+            { name: 'v', bp: 10_354 },
+          ],
+          undefined,
+          [
+            { name: 's', bp: 600 },
+            { name: 't', bp: 700 },
+            { name: 'y', bp: 1200 },
+          ],
+          undefined,
+          [
+            { name: 'v', bp: 10_354 },
+            { name: 'w', bp: 14_378 },
+            { name: 'u', bp: 9050 },
+          ],
+          undefined,
+        ])
+        const drawn =
+          runs.folded &&
+          runs.nodes
+            .filter(node => node.lengthOnly)
+            .map(node => `${node.name} ${node.sequenceLength}`)
+        expect(drawn).toEqual(
+          threshold <= 50
+            ? ['u 9050', 'w 14378', 'v 10354', 's 600', 't 700', 'y 1200']
+            : threshold <= 1000
+              ? ['u 9050', 'w 14378', 'v 10354', 's~t 1300', 'y 1200']
+              : threshold <= 5000
+                ? ['u 9050', 'w 14378', 'v 10354']
+                : ['w 14378'],
+        )
+      }
+    }
+  })
+
   test('on 3,000 seeded random graphs, each walk read back as runs', () => {
     let compared = 0
     for (let seed = 1; seed <= 3000; seed++) {
@@ -334,6 +395,33 @@ describe('runs the fold cannot read are refused, with the reason', () => {
     expect(result.folded ? undefined : result.reason).toBe(
       'the threshold is 0 bp, and a fold needs 1 bp or more',
     )
+  })
+
+  test('length-only nodes that are not all of the own bp before their stretch, or one of no bp', () => {
+    const listed = (bp: number[]) => ({
+      ...input,
+      stretches: {
+        ...input.stretches,
+        lengthOnlyBefore: [
+          undefined,
+          bp.map((n, i) => ({ name: `p${i}`, bp: n })),
+        ],
+      },
+    })
+    expect(reason(listed([5, 7]))).toBeUndefined()
+    expect(reason(listed([5, 6]))).toBe(
+      'hap1 has length-only nodes of 11 bp before a stretch with 12 bp of its own before it',
+    )
+    expect(reason(listed([12, 0]))).toBe(
+      'hap1 has length-only node p1 of 0 bp, where each is 1 bp or more',
+    )
+    const result = foldRuns(listed([5, 7]), { threshold: 5 })
+    expect(
+      result.folded &&
+        result.nodes
+          .filter(node => node.lengthOnly)
+          .map(node => `${node.name} ${node.sequenceLength}`),
+    ).toEqual(['p0 5', 'p1 7'])
   })
 
   test('a reference that passes a node twice', () => {

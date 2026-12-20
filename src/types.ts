@@ -43,15 +43,25 @@ export interface RunsReference<T extends WalkFields = WalkFields> {
   starts: ArrayLike<number>
 }
 
+// one of the length-only nodes a walk steps between two stretches, in walk
+// order, and its bp
+export interface LengthOnlyStretch {
+  name: string
+  bp: number
+}
+
 export interface RunsStretches {
   starts: ArrayLike<number>
   bp: ArrayLike<number>
   against: ArrayLike<number>
   offBefore: ArrayLike<number>
-  // where all of a stretch's offBefore is one stretch the caller knows the
-  // length of and holds no sequence of, the name of the length-only node it
-  // is, as foldGraph takes a node marked lengthOnly
-  lengthOnlyBefore?: ArrayLike<string | undefined>
+  // where all of a stretch's offBefore is stretches the caller knows the
+  // length of and holds no sequence of: the name of the one length-only node
+  // it is, or the length-only nodes it is in walk order, each with its bp,
+  // which sum to offBefore, as foldGraph takes nodes marked lengthOnly
+  lengthOnlyBefore?: ArrayLike<
+    string | readonly LengthOnlyStretch[] | undefined
+  >
 }
 
 export interface RunsInput<T extends WalkFields = WalkFields> {
