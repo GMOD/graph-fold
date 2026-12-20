@@ -1,3 +1,17 @@
+## [4.5.0](https://github.com/GMOD/graph-fold/compare/v4.4.0...v4.5.0) (2026-12-20)
+
+### Bug Fixes
+
+- A skip under the threshold over reference the walk reads in another run is a jump, not reference passed, where the two runs pass the threshold or more of the same reference and read less than that of it in common: `a c b d e`, every node 100 bp, at 101 bp drew `a b~c b~c d~e`, a repeat of 2 copies of reference the walk reads once, and is now `a c b d~e`, taking `b` out of order. Where the out-of-order branches between a walk's runs do not hold such a jump, an `out-of-order` branch of its own reports it, and foldProblems takes a forward jump as reported where an out-of-order branch the track carries lists every node it jumps. A site another walk merges stays in `mergedSites` beside a walk that moves the reference there. Of the repeat branches on the 3,000 random graphs, those no carrier reads twice by the threshold go from 44 to 6, and in the random goldens 41 cases change, each losing a repeat or gaining an out-of-order branch; the window goldens are unchanged ([83c0e20](https://github.com/GMOD/graph-fold/commit/83c0e20d10273ad639e06a7ae39efc96e55cb1a3))
+
+### Documentation
+
+- Limits says a replacement folds where its own sequence and the reference it replaces are each under the threshold, never judged by their sum: at 1000 bp a walk that puts 999 bp in place of 999 bp folds into the reference, a difference of 1,998 bp no branch reports, which its step there gives as `insertedBp` and `skippedBp` ([4ce49fc](https://github.com/GMOD/graph-fold/commit/4ce49fc123a2f58ea188a2a0afdc997aa7cbeae3))
+
+### Features
+
+- BranchLabels(result, tracks) gives each branch's label in the words every host of the fold prints, as variationLabel does a track's: `deletion 45.5 kb, 306 haplotypes`, a branch of no size by its place, `walk end at 72,298,388, 46 haplotypes`, and where fewer haplotypes than the fold took cross the site, its carriers among those that do, `deletion 45.5 kb, 263 of 406 haplotypes`. branchLabel(branch, crossing) gives one, a formatter of the result's fields like the 2.0 branchLabel it brings back by name, and crossingHaplotypes(result, tracks) each branch's haplotypes with a walk across its site: those that carry it, those whose track steps the reference across both its breakpoints, and those whose track steps and reads reference on each side of it, with `tracks` one per walk of the result, for foldRuns its reference's track first ([eca7cbc](https://github.com/GMOD/graph-fold/commit/eca7cbc139d283d288f0b5e1f697913184c62f51))
+
 ## [4.4.0](https://github.com/GMOD/graph-fold/compare/v4.3.0...v4.4.0) (2026-12-20)
 
 ### Bug Fixes
