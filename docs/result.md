@@ -176,13 +176,12 @@
   `skippedBp` of the node it leaves out, `clippedBp` of the node past the walk's
   end, which on the node of a departure past the window is the departure's own
   bp the walk does not hold in the window, and the largest single piece of each
-  the fold hid there:
-  `largestInsertedBp`, the most bp off the reference between two consecutive
-  reference steps the walk keeps, and `largestSkippedBp`, the most reference
-  between two such steps. Both are under the threshold, and count loaded
-  sequence only. `passedBp` is how much of what the step does not walk of the
-  node, its `skippedBp` and `clippedBp`, the walk does read, in a run under the
-  threshold that the fold dropped, wherever in the walk that run lies, as a
+  the fold hid there: `largestInsertedBp`, the most bp off the reference between
+  two consecutive reference steps the walk keeps, and `largestSkippedBp`, the
+  most reference between two such steps. Both are under the threshold, and count
+  loaded sequence only. `passedBp` is how much of what the step does not walk of
+  the node, its `skippedBp` and `clippedBp`, the walk does read, in a run under
+  the threshold that the fold dropped, wherever in the walk that run lies, as a
   short inversion is, and `turnedBp` how much of that it reads the other way
   than the step. Both are absent where it passes none. `lengthOnlyBp` is the bp
   of the walk's length-only nodes that the fold folded away and draws no node
@@ -346,30 +345,43 @@ for (const group of branchGroups(fold, tracks)) {
 }
 ```
 
-`foldProblems(nodes, tracks, result, ends)` lists broken invariants: a step on a
-node that is not there, a jump no branch its track carries reports, a haplotype
-count that changed, a track whose `haplotypes` is not its walks', a walk whose
-bp do not reconcile, a branch that counts other haplotypes than its tracks hold,
-a branch whose carrier does not step its nodes between its `from` and `to`, a
-branch whose fields are not those of its `form`, a step that hides a piece off
-the reference or a skip of it at or over the threshold, a track whose
-`variation` is not its walks', reference nodes that do not tile the reference in
-the reference track's order, a branch outside the reference or whose `deletedBp`
-is not the reference it spans, or for a departure less than it, a branch node
-that a track on the reference steps and no branch lists, a walk's step named for
-a node its track does not step there, two nodes of one name, a node of sequence
-that a walk with no `outerBp` steps and no node's `members` hold, and an
-`outerBp` other than 0 without `ends`, or short of the bp past an end given as
-anything but a whole `beyond` departure.
+`foldProblems(nodes, tracks, result, ends)` lists broken invariants:
 
-It also lists a track whose steps and branches disagree: a repeat, or reference
-read against the walk's direction, of the threshold or more that no branch the
-track carries lists; a deletion or an inversion on a track that does not take
-it; a detour whose node is not its `insertedBp` long; and a site in
-`mergedSites` or `partlyMergedSites` that has, or lacks, a branch it should not
-or should. An empty list does not prove every branch is there. It does not find
-a missing deletion between two of a walk's runs, as beside an inversion, a
-missing or misplaced `out-of-order` or `walk-end` branch, or a wrong `open`.
+- nodes: two nodes of one name; reference nodes that do not tile the reference
+  in the reference track's order
+- tracks: a step on a node that is not there; a branch node that a track on the
+  reference steps and no branch lists; a jump, a repeat, or reference read
+  against the walk's direction, the last two of the threshold or more, that no
+  branch the track carries lists; a step between two nodes where no walk has a
+  base on both; a track whose `haplotypes` or `variation` is not its walks'
+- counts: walk records or haplotypes that changed between the input and the
+  tracks, the walks or the result's `haplotypes`; walks other in number than the
+  input tracks
+- walks: a walk whose bp do not reconcile, or whose `originalBp` or `foldedBp`
+  is not its input's or its track's; a step named for a node its track does not
+  step there; a `passedBp` of 0 or more than `skippedBp`, or a `turnedBp` over
+  `passedBp`; a step that hides a piece off the reference or a skip of it at or
+  over the threshold; a node of sequence that a walk with no `outerBp` steps and
+  no node's `members` hold; an `outerBp` other than 0 without `ends`, or short
+  of the bp past an end given as anything but a `beyond` departure
+- ends: a departure of fewer own bp than its walk holds past that end, or whose
+  own bp less those the file lacks are fewer than the loaded sequence its walk
+  holds there, a length-only step there standing for what the file may lack
+- branches: one outside the reference, or whose `deletedBp` is not the reference
+  it spans, or for a departure less than it; one whose fields are not those of
+  its `form`, or that has a field only another form has; one that names no
+  track; one whose carrier does not step its nodes between its `from` and `to`;
+  one that counts other haplotypes than its tracks hold, or more than its
+  `copies`; a deletion, an inversion, an overhang or a junction on a track that
+  does not take it; a detour whose node is not its `insertedBp` long; a cluster
+  whose `haplotypes` or length span is not its alleles', or an allele off its
+  site
+- sites: one in `mergedSites` where a branch is, or in `partlyMergedSites` where
+  none is
+
+An empty list does not prove every branch is there. It does not find a missing
+deletion between two of a walk's runs, as beside an inversion, a missing or
+misplaced `out-of-order` or `walk-end` branch, or a wrong `open`.
 
 ## What a tube hides
 
