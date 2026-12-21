@@ -1,3 +1,14 @@
+## [4.7.0](https://github.com/GMOD/graph-fold/compare/v4.6.1...v4.7.0) (2026-12-21)
+
+### Bug Fixes
+
+- Walks that carry one inversion are one branch where some read less than the threshold beside it, and a branch's tracks hold its carriers alone ([46bb50e](https://github.com/GMOD/graph-fold/commit/46bb50ed39fa73b2df7460cea85ff72009a28d73))
+
+### Features
+
+- PartlyMergedSites lists each site where some walks draw a branch and others leave the reference by too little to keep, with the haplotypes that only fold there ([b3d1c86](https://github.com/GMOD/graph-fold/commit/b3d1c86c340f41cd35adcf10b1235859b664b544))
+- FoldProblems finds a track whose steps and branches disagree ([1cc334f](https://github.com/GMOD/graph-fold/commit/1cc334f494f694006a0d82c232bbdabb68e5f00f))
+
 ## [4.6.1](https://github.com/GMOD/graph-fold/compare/v4.6.0...v4.6.1) (2026-12-21)
 
 ### Bug Fixes
