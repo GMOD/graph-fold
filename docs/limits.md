@@ -28,6 +28,20 @@
   999 bp folds into the reference, a difference of 1,998 bp that no branch
   reports. The walk's step there says so, with `insertedBp` and `skippedBp` of
   999 each
+- **A change the graph breaks up folds piece by piece.** Each detour between two
+  reference steps is judged alone, however short the reference between them, so
+  at 1000 bp a deletion of 1,400 bp whose walk keeps a 2 bp node in its middle
+  is two of 700 bp and folds away. At chr14:34,557,496-34,557,560, a short
+  repeat, four haplotypes gain 1.1 to 1.4 kb in 12 or 13 pieces and draw no
+  branch at 1000 bp. The bp are in the walk's `steps` and the track's
+  `variation`, which do not say they lie together
+- **A branch counts the haplotypes of its exact breakpoints.** The alleles of
+  one repeat can leave the reference a few bp apart, each a branch with its own
+  count, clustered or not, so a count is the least that carry such a change and
+  not its allele frequency
+- **An inversion's length is the reference it spans.** A walk that turns and
+  jumps most of what lies between, `a -d -b e` with `b` and `d` 1 bp and 9,998
+  bp between them, has an inversion of 10 kb and a deletion of 9,998 bp
 - **A duplication the graph holds off the reference is an insertion.** C4 and
   the KIV-2 repeat fold as insertions and replacements; nothing says the
   inserted sequence is a copy

@@ -278,21 +278,30 @@ Every renderer should print the same text, so the package makes it:
   a branch's crossing count is of where every haplotype crosses
 - Every count a label prints is of haplotypes, never of walks
 
-`foldProblems(nodes, tracks, result, ends)` lists every broken invariant: a step
-on a node that is not there, a jump no branch reports, a haplotype count that
-changed, a track whose `haplotypes` is not its walks', a walk whose bp do not
-reconcile, a branch that counts more haplotypes than its tracks hold, a branch
-whose carrier does not step its nodes between its `from` and `to`, a branch
-whose fields are not those of its `form`, a step that hides a piece off the
-reference or a skip of it at or over the threshold, a track whose `variation` is
-not its walks', reference nodes that do not tile the reference in the reference
-track's order, a branch outside the reference or whose `deletedBp` is not the
-reference it spans, or for a departure less than it, a branch node that a track
-on the reference steps and no branch lists, a walk's step named for a node its
-track does not step there, two nodes of one name, a node of sequence that a walk
-with no `outerBp` steps and no node's `members` hold, and an `outerBp` other
-than 0 without `ends`, or short of the bp past an end given as anything but a
-whole `beyond` departure.
+`foldProblems(nodes, tracks, result, ends)` lists broken invariants: a step on a
+node that is not there, a jump no branch its track carries reports, a haplotype
+count that changed, a track whose `haplotypes` is not its walks', a walk whose
+bp do not reconcile, a branch that counts other haplotypes than its tracks hold,
+a branch whose carrier does not step its nodes between its `from` and `to`, a
+branch whose fields are not those of its `form`, a step that hides a piece off
+the reference or a skip of it at or over the threshold, a track whose
+`variation` is not its walks', reference nodes that do not tile the reference in
+the reference track's order, a branch outside the reference or whose `deletedBp`
+is not the reference it spans, or for a departure less than it, a branch node
+that a track on the reference steps and no branch lists, a walk's step named for
+a node its track does not step there, two nodes of one name, a node of sequence
+that a walk with no `outerBp` steps and no node's `members` hold, and an
+`outerBp` other than 0 without `ends`, or short of the bp past an end given as
+anything but a whole `beyond` departure.
+
+It also lists a track whose steps and branches disagree: a repeat, or reference
+read against the walk's direction, of the threshold or more that no branch the
+track carries lists; a deletion or an inversion on a track that does not take
+it; a detour whose node is not its `insertedBp` long; and a site in
+`mergedSites` or `partlyMergedSites` that has, or lacks, a branch it should not
+or should. An empty list does not prove every branch is there. It does not find
+a missing deletion between two of a walk's runs, as beside an inversion, a
+missing or misplaced `out-of-order` or `walk-end` branch, or a wrong `open`.
 
 ## What a tube hides
 

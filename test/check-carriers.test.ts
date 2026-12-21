@@ -1,0 +1,112 @@
+import { describe, expect, test } from 'vitest'
+
+import { foldGraph, foldProblems } from '../src/index.ts'
+import { nodesOf } from './helpers.ts'
+
+import type { Branch, Folded, InputTrack } from '../src/index.ts'
+
+const lengths = { a: 100, b: 100, c: 100, d: 100, x: 80, y: 30 }
+
+function folded(walks: string[], extra: Record<string, number> = {}) {
+  const nodes = nodesOf({ ...lengths, ...extra })
+  const tracks: InputTrack[] = walks.map((walk, i) => ({
+    name: i === 0 ? 'ref' : `hap${i}`,
+    sequence: walk.split(' '),
+  }))
+  const result = foldGraph(nodes, tracks, { threshold: 50 })
+  if (!result.folded) {
+    throw new Error(result.reason)
+  }
+  const problems = (changed: Folded) => foldProblems(nodes, tracks, changed)
+  expect(problems(result)).toEqual([])
+  return {
+    result,
+    without: (form: Branch['form']) =>
+      problems({
+        ...result,
+        branches: result.branches.filter(branch => branch.form !== form),
+      }),
+    // the problems where each branch of `form` has the fields `change` gives
+    changed: (form: Branch['form'], change: Partial<Branch>) =>
+      problems({
+        ...result,
+        branches: result.branches.map(branch =>
+          branch.form === form ? { ...branch, ...change } : branch,
+        ),
+      }),
+    problems,
+  }
+}
+
+describe('foldProblems finds', () => {
+  test('an inversion no branch lists', () => {
+    const { without } = folded(['a b c d', 'a -c -b d'])
+    expect(without('inversion')).toEqual([
+      'hap1 turns over b~c, which no inversion it carries lists',
+    ])
+  })
+
+  test('an inversion on a track that does not turn there', () => {
+    const { changed } = folded(['a b c d', 'a -c -b d', 'a x b c d'])
+    expect(changed('inversion', { tracks: [1, 2], haplotypes: 2 })).toEqual([
+      'the inversion at 100-300 is on hap2, which does not turn there',
+    ])
+  })
+
+  test('a deletion no branch the track carries reports, though another does', () => {
+    const { changed } = folded(['a b c d', 'a d', 'a d x'])
+    expect(changed('detour', { tracks: [1], haplotypes: 1 })).toEqual([
+      'hap2 jumps from a to d, which no branch it carries reports',
+    ])
+  })
+
+  test('a deletion on a track that does not jump it', () => {
+    const { changed } = folded(['a b c d', 'a d', 'a b c d'])
+    expect(changed('detour', { tracks: [1, 2], haplotypes: 2 })).toEqual([
+      'the detour at 100-300 is on hap2, which does not jump it',
+    ])
+  })
+
+  test('a count of haplotypes that is not that of its tracks, over or under', () => {
+    const { changed } = folded(['a b c d', 'a d', 'a d'])
+    expect(changed('detour', { haplotypes: 1 })).toEqual([
+      'deletion at 100 counts 1 haplotypes and its tracks hold 2',
+    ])
+  })
+
+  test('an insertion of another length than its node', () => {
+    const { changed } = folded(['a b', 'a x b'])
+    expect(changed('detour', { insertedBp: 1 })).toEqual([
+      'the detour at 100-100 inserts 1 bp and its node ins:a:80 is 80 bp',
+    ])
+  })
+
+  test('a repeat no branch lists, and copies that are not the passes the track makes', () => {
+    const { result, without, changed } = folded(['a b c', 'a b b c'])
+    expect(without('repeat')).toEqual([
+      'hap1 passes b more than once, which no repeat it carries lists',
+    ])
+    const [repeat] = result.branches.filter(branch => branch.form === 'repeat')
+    expect(
+      changed('repeat', {
+        copies: repeat!.copies!.map(copy => ({ ...copy, passes: 3 })),
+      }),
+    ).toEqual([
+      'the repeat at 100-200 has no copies of the 2 passes hap1 makes of b, 0 of them reversed',
+    ])
+  })
+
+  test('a site listed as merged where a branch is, and one as partly merged where none is', () => {
+    const { result, problems } = folded(['a b', 'a x b', 'a y b'])
+    expect(result.partlyMergedSites).toHaveLength(1)
+    expect(
+      problems({ ...result, mergedSites: result.partlyMergedSites }),
+    ).toEqual(['a branch is at 100-100, listed as merged'])
+    expect(
+      problems({
+        ...result,
+        partlyMergedSites: [{ leaves: 50, rejoins: 50, haplotypes: 1 }],
+      }),
+    ).toEqual(['no branch is at 50-50, listed as partly merged'])
+  })
+})

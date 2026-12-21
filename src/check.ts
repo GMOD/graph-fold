@@ -1,3 +1,4 @@
+import { carrierProblems } from './check-carriers.ts'
 import { endKind } from './ends.ts'
 import { haplotypeCounter } from './haplotypes.ts'
 
@@ -153,58 +154,16 @@ function foldedProblems(
   }
   const listed = new Set(result.branches.flatMap(branch => branch.nodes))
   const held = new Set(Object.values(result.members).flat())
-  const backbone = new Map(
-    (result.tracks[0]?.sequence ?? []).map((step, i) => [nodeName(step), i]),
-  )
-  const jumps = new Set(
-    result.branches.flatMap(b =>
-      b.kind !== 'inversion' && b.from !== undefined && b.to !== undefined
-        ? [`${b.from}>${b.to}`, `${b.to}>${b.from}`]
-        : [],
-    ),
-  )
-
-  // the backbone nodes each track takes out of order
-  const outOfOrder = result.tracks.map(
-    (_, id) =>
-      new Set(
-        result.branches.flatMap(b =>
-          b.form === 'out-of-order' && b.tracks.includes(id) ? b.nodes : [],
-        ),
-      ),
-  )
-  result.tracks.forEach((track, id) => {
+  result.tracks.forEach(track => {
     const placed = track.sequence.some(
       step => kindOf.get(nodeName(step)) === 'reference',
     )
-    track.sequence.forEach((step, s) => {
+    track.sequence.forEach(step => {
       const name = nodeName(step)
       if (!foldedLength.has(name)) {
         problems.push(`${track.name} steps ${name}, which is not a folded node`)
       } else if (placed && kindOf.get(name) === 'branch' && !listed.has(name)) {
         problems.push(`${track.name} steps ${name}, which no branch lists`)
-      }
-      const before = track.sequence[s - 1]
-      if (before !== undefined) {
-        const from = nodeName(before)
-        const a = backbone.get(from)
-        const b = backbone.get(name)
-        const reversed = step.startsWith('-')
-        const explained =
-          kindOf.get(from) === 'branch' ||
-          kindOf.get(name) === 'branch' ||
-          a === undefined ||
-          b === undefined ||
-          before.startsWith('-') !== reversed ||
-          b - a === (reversed ? -1 : 1) ||
-          (reversed ? b >= a : b <= a) ||
-          jumps.has(`${from}>${name}`) ||
-          takenOutOfOrder(route, a, b, outOfOrder[id]!)
-        if (!explained) {
-          problems.push(
-            `${track.name} jumps from ${from} to ${name}, which no branch reports`,
-          )
-        }
       }
     })
   })
@@ -652,12 +611,6 @@ function foldedProblems(
         )
       }
     }
-    const carried = haplotypesOn(branch.tracks)
-    if (branch.haplotypes > carried) {
-      problems.push(
-        `${branch.kind} at ${branch.refStart} counts ${branch.haplotypes} haplotypes and its tracks hold ${carried}`,
-      )
-    }
     const copied = (branch.copies ?? []).reduce(
       (sum, copy) => sum + copy.haplotypes,
       0,
@@ -668,7 +621,7 @@ function foldedProblems(
       )
     }
   }
-  return problems
+  return [...problems, ...carrierProblems(tracks, result)]
 }
 
 export function foldProblems<N extends InputNode, T extends InputTrack>(
@@ -778,16 +731,4 @@ export function foldRunsProblems<N extends InputNode, T extends WalkFields>(
             : [],
       )
     : []
-}
-
-// whether an out-of-order branch a track carries lists every backbone node
-// it jumps over, from `a` to `b` of `route`: the jump is that move
-function takenOutOfOrder(
-  route: readonly string[],
-  a: number,
-  b: number,
-  listed: Set<string>,
-) {
-  const over = route.slice(Math.min(a, b) + 1, Math.max(a, b)).map(nodeName)
-  return over.length > 0 && over.every(name => listed.has(name))
 }

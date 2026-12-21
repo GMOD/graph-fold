@@ -1494,6 +1494,8 @@ describe('what a branch is', () => {
       'a detour has a site and the backbone nodes either side of it, and the one at 100-400 does not',
       'detour at 100-400 has copies, which only a repeat has',
       'a repeat has nodes, copies and no bp, and the one at 500-500 does not',
+      'the detour at 100-400 inserts 0 bp and its node b is 300 bp',
+      'hap1 passes b more than once, which no repeat it carries lists',
     ])
   })
 })
@@ -2794,8 +2796,8 @@ describe('what foldProblems finds', () => {
       'reference node d is 300 bp at 205-505, after reference to 0',
       'reference node a~c is 205 bp at 0-205, after reference to 505',
       'reference node e is 100 bp at 505-605, after reference to 205',
-      'hap1 jumps from d to e, which no branch reports',
-      'hap3 jumps from d to e, which no branch reports',
+      'hap1 jumps from d to e, which no branch it carries reports',
+      'hap3 jumps from d to e, which no branch it carries reports',
     ])
   })
 
