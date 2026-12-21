@@ -1,3 +1,9 @@
+## [4.6.1](https://github.com/GMOD/graph-fold/compare/v4.6.0...v4.6.1) (2026-12-21)
+
+### Bug Fixes
+
+- CrossingHaplotypes counts the haplotypes a reference track stands for beside the reference, and not a second walk of the reference's haplotype ([7bab05d](https://github.com/GMOD/graph-fold/commit/7bab05db799c0d8400390734af35464e21428ef1))
+
 ## [4.6.0](https://github.com/GMOD/graph-fold/compare/v4.5.0...v4.6.0) (2026-12-21)
 
 ### Bug Fixes
