@@ -1,3 +1,9 @@
+## [4.6.0](https://github.com/GMOD/graph-fold/compare/v4.5.0...v4.6.0) (2026-12-21)
+
+### Bug Fixes
+
+- CrossingHaplotypes leaves out the reference, so a label's "N of M" counts M as a VCF's AN does ([99aa17f](https://github.com/GMOD/graph-fold/commit/99aa17ffbe94e2d2f260b74b422fa8256ad7d323))
+
 ## [4.5.0](https://github.com/GMOD/graph-fold/compare/v4.4.0...v4.5.0) (2026-12-20)
 
 ### Bug Fixes
