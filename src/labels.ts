@@ -1,4 +1,4 @@
-import { crossingHaplotypes } from './crossing.ts'
+import { crossingHaplotypes, haplotypesBesideReference } from './crossing.ts'
 
 import type {
   Branch,
@@ -115,18 +115,19 @@ export function branchLabel(branch: Branch, crossing?: number) {
 
 // Each branch's label, in the order of the result's branches, its carriers
 // counted among the haplotypes that cross its site where fewer than every
-// haplotype the fold took do: `tracks` is as crossingHaplotypes takes them,
+// haplotype the fold took aside from the reference's do: `tracks` is as crossingHaplotypes takes them,
 // and `crossing` what it gave, where the host has it already
 export function branchLabels<T extends WalkFields>(
   fold: FoldResult<never, T> | FoldResult,
   tracks: readonly WalkFields[],
   crossing = crossingHaplotypes(fold, tracks),
 ) {
+  const beside = haplotypesBesideReference(fold, tracks) ?? 0
   return fold.branches.map((branch, i) => {
     const across = crossing[i]
     return branchLabel(
       branch,
-      across !== undefined && across < fold.haplotypes ? across : undefined,
+      across !== undefined && across < beside ? across : undefined,
     )
   })
 }

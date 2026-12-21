@@ -2,6 +2,9 @@ import { haplotypeCounter } from './haplotypes.ts'
 
 import type { Branch, BranchForm, FoldResult, WalkFields } from './types.ts'
 
+// the reference's track among a result's tracks, which its own walk keeps
+const REFERENCE_TRACK = 0
+
 const bare = (step: string) => (step.startsWith('-') ? step.slice(1) : step)
 
 // the forms whose site lies between two reference nodes of the window: a walk
@@ -16,8 +19,9 @@ const SITED = new Set<BranchForm>([
   'out-of-order',
 ])
 
-// For each branch of `fold`, the haplotypes with a walk across its site: those
-// that carry it, those whose track steps the reference across both its
+// For each branch of `fold`, the haplotypes aside from the reference's with a
+// walk across its site, as a VCF's AN counts the called haplotypes and not the
+// reference: those that carry it, those whose track steps the reference across both its
 // breakpoints, and those whose track steps reference on both sides of it by
 // another route. A walk that reads one side only, as one whose contig ends
 // inside the window, has no data there. Junction j is where the reference
@@ -129,6 +133,9 @@ export function crossingHaplotypes<T extends WalkFields>(
     const carried = new Set(branch.tracks)
     return haplotypesIn(
       walks.flatMap(({ track }, i) => {
+        if (track === REFERENCE_TRACK) {
+          return []
+        }
         const junctions = walkedJunctions[track]
         const read = readSpans[i]!
         return carried.has(track) ||
@@ -139,4 +146,20 @@ export function crossingHaplotypes<T extends WalkFields>(
       }),
     )
   })
+}
+
+// How many haplotypes the fold took aside from the reference's, counted as
+// crossingHaplotypes counts them: what a branch's crossing count is of where
+// every haplotype crosses its site. Undefined for a window the fold refused
+export function haplotypesBesideReference<T extends WalkFields>(
+  fold: FoldResult<never, T> | FoldResult,
+  tracks: readonly WalkFields[],
+) {
+  return fold.folded
+    ? haplotypeCounter([...tracks])(
+        fold.walks.flatMap(({ track }, i) =>
+          track === REFERENCE_TRACK ? [] : [i],
+        ),
+      )
+    : undefined
 }

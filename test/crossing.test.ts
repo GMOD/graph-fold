@@ -5,6 +5,7 @@ import {
   branchLabels,
   crossingHaplotypes,
   foldGraph,
+  haplotypesBesideReference,
   foldProblems,
 } from '../src/index.ts'
 
@@ -34,6 +35,7 @@ function fold(
     result,
     crossing: crossingHaplotypes(result, tracks),
     labels: branchLabels(result, tracks),
+    tracks,
   }
 }
 
@@ -46,10 +48,12 @@ describe('the haplotypes that cross a site', () => {
       'a b',
       'b c',
     ])
-    expect(crossing).toEqual([undefined, 3, undefined])
+    // hap1 carries it and hap2 walks the reference across it; the reference
+    // itself is no haplotype it is counted of, as a VCF's AN leaves it out
+    expect(crossing).toEqual([undefined, 2, undefined])
     expect(labels).toEqual([
       'walk end at 101, 1 haplotype',
-      'deletion 1 kb, 1 of 3 haplotypes',
+      'deletion 1 kb, 1 of 2 haplotypes',
       'walk end at 1,101, 1 haplotype',
     ])
   })
@@ -62,9 +66,9 @@ describe('the haplotypes that cross a site', () => {
       'a b',
       'a',
     ])
-    expect(crossing).toEqual([4, undefined])
+    expect(crossing).toEqual([3, undefined])
     expect(labels).toEqual([
-      'insertion 1 kb, 2 of 4 haplotypes',
+      'insertion 1 kb, 2 of 3 haplotypes',
       'walk end at 101, 1 haplotype',
     ])
   })
@@ -74,10 +78,10 @@ describe('the haplotypes that cross a site', () => {
       { a: 100, b: 100, c: 100, d: 100, e: 100 },
       ['a b c d e', 'a -d -c -b e', 'a b c d e', 'b c'],
     )
-    expect(crossing).toEqual([undefined, 3, undefined])
+    expect(crossing).toEqual([undefined, 2, undefined])
     expect(labels).toEqual([
       'walk end at 101, 1 haplotype',
-      'inversion 300 bp, 1 of 3 haplotypes',
+      'inversion 300 bp, 1 of 2 haplotypes',
       'walk end at 301, 1 haplotype',
     ])
   })
@@ -91,19 +95,20 @@ describe('the haplotypes that cross a site', () => {
       { sequence: ['a'], count: 2 },
     ])
     expect(result.haplotypes).toBe(8)
-    expect(crossing).toEqual([undefined, 6])
+    expect(crossing).toEqual([undefined, 5])
     expect(labels).toEqual([
       'walk end at 101, 2 haplotypes',
-      'deletion 1 kb, 4 of 6 haplotypes',
+      'deletion 1 kb, 4 of 5 haplotypes',
     ])
   })
 
   test('says nothing of the haplotypes that cross where every haplotype does', () => {
-    const { crossing, labels } = fold({ a: 100, b: 1000, c: 100 }, [
-      'a b c',
-      'a c',
-    ])
-    expect(crossing).toEqual([2])
+    const { result, tracks, crossing, labels } = fold(
+      { a: 100, b: 1000, c: 100 },
+      ['a b c', 'a c'],
+    )
+    expect(crossing).toEqual([1])
+    expect(haplotypesBesideReference(result, tracks)).toBe(1)
     expect(labels).toEqual(['deletion 1 kb, 1 haplotype'])
   })
 
@@ -115,7 +120,7 @@ describe('the haplotypes that cross a site', () => {
       { threshold: 150 },
     )
     const insertion = result.branches.findIndex(b => b.kind === 'insertion')
-    expect(crossing[insertion]).toBe(2)
+    expect(crossing[insertion]).toBe(1)
   })
 
   test('counts the haplotypes across a length-only stretch between two reference steps', () => {
@@ -127,7 +132,7 @@ describe('the haplotypes that cross a site', () => {
     )
     const stretch = result.branches.findIndex(b => b.form === 'length-only')
     expect(stretch).toBeGreaterThanOrEqual(0)
-    expect(crossing[stretch]).toBe(3)
+    expect(crossing[stretch]).toBe(2)
   })
 
   test('takes a track per walk of the result, and refuses another count', () => {

@@ -243,25 +243,29 @@ Every renderer should print the same text, so the package makes it:
   `insertion 8.9 kb to 9.5 kb (cluster of 56 alleles), 129 haplotypes`,
   `inversion 3.2 kb, continues past the window, 37 haplotypes`, and for a branch
   of no size its place, `walk end at 72,298,388, 46 haplotypes`. Where fewer
-  haplotypes than the fold took cross the site, it counts the carriers among
-  those that do: `deletion 45.5 kb, 263 of 406 haplotypes`. A third argument
-  passes the counts where the host has them. `branchLabel(branch, crossing)`
-  gives one branch's
-- `crossingHaplotypes(result, tracks)`: for each branch, the haplotypes with a
-  walk across its site: those that carry it, those whose track steps the
-  reference across both its breakpoints, and those whose track steps and reads
-  reference on each side of it. Reference a walk reads only in a run the fold
-  dropped does not count, since that run may lie anywhere in the walk. A walk
-  that reads one side only, as one whose contig ends inside the window, has no
-  data there. `tracks` is one per walk of the result: those `foldGraph` took, or
-  for `foldRuns` `[reference.track, ...tracks]`. Undefined for a branch with no
-  site between two reference nodes: a walk end, an overhang, a junction, a
+  haplotypes than the fold took aside from the reference's cross the site, it
+  counts the carriers among those that do:
+  `deletion 45.5 kb, 263 of 406 haplotypes`. A third argument passes the counts
+  where the host has them. `branchLabel(branch, crossing)` gives one branch's
+- `crossingHaplotypes(result, tracks)`: for each branch, the haplotypes aside
+  from the reference's with a walk across its site, as a VCF's AN counts called
+  haplotypes and not the reference: those that carry it, those whose track steps
+  the reference across both its breakpoints, and those whose track steps and
+  reads reference on each side of it. Reference a walk reads only in a run the
+  fold dropped does not count, since that run may lie anywhere in the walk. A
+  walk that reads one side only, as one whose contig ends inside the window, has
+  no data there. `tracks` is one per walk of the result: those `foldGraph` took,
+  or for `foldRuns` `[reference.track, ...tracks]`. Undefined for a branch with
+  no site between two reference nodes: a walk end, an overhang, a junction, a
   departure, a length-only stretch at a walk's end or between two runs, one that
   continues past the window, or one at the window's first or last reference
   node. A walk that steps reference on both sides of a site only by jumping back
   over it, as `f g h a` over a site at `b`, counts as crossing it. Without
   [`ends`](runs.md#open-ends), the end of a contig and the edge of the read look
   alike, so a walk cut by the read counts as no data
+- `haplotypesBesideReference(result, tracks)`: the haplotypes the fold took
+  aside from the reference's, counted as `crossingHaplotypes` counts them, which
+  a branch's crossing count is of where every haplotype crosses
 - Every count a label prints is of haplotypes, never of walks
 
 `foldProblems(nodes, tracks, result, ends)` lists every broken invariant: a step
