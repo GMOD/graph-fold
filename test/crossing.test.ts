@@ -112,6 +112,46 @@ describe('the haplotypes that cross a site', () => {
     expect(labels).toEqual(['deletion 1 kb, 1 haplotype'])
   })
 
+  test("counts the haplotypes a reference track stands for beside the reference, as where a caller merged walks of the reference's steps into it", () => {
+    const { result, tracks, crossing, labels } = fold(
+      { a: 100, b: 1000, c: 100 },
+      [{ sequence: ['a', 'b', 'c'], count: 3 }, 'a c', 'a'],
+    )
+    // two haplotypes take the reference's steps and one carries the
+    // deletion; the one that reads only its left side has no data there
+    expect(crossing).toEqual([undefined, 3])
+    expect(haplotypesBesideReference(result, tracks)).toBe(4)
+    expect(result.tracks[0]!.label).toBe('ref and 2 identical haplotypes')
+    expect(labels[1]).toBe('deletion 1 kb, 1 of 3 haplotypes')
+  })
+
+  test("leaves out another walk of the reference's haplotype, as a second fragment of it in the window", () => {
+    const { result, tracks, crossing, labels } = fold(
+      { a: 100, b: 1000, c: 100 },
+      [
+        { sequence: ['a', 'b', 'c'], haplotype: 'GRCh38#0' },
+        { sequence: ['a', 'b', 'c'], haplotype: 'GRCh38#0' },
+        { sequence: ['a', 'c'], haplotype: 'HG1#1' },
+        { sequence: ['a', 'b', 'c'], haplotype: 'HG1#2' },
+        { sequence: ['a'], haplotype: 'HG2#1' },
+      ],
+    )
+    expect(crossing).toEqual([undefined, 2])
+    expect(haplotypesBesideReference(result, tracks)).toBe(3)
+    expect(labels[1]).toBe('deletion 1 kb, 1 of 2 haplotypes')
+  })
+
+  test('leaves out the reference wherever among the tracks the fold takes it', () => {
+    const { result, tracks, crossing, labels } = fold(
+      { a: 100, b: 1000, c: 100 },
+      ['a c', 'a b c', 'a b c'],
+      { threshold: 50, reference: 1 },
+    )
+    expect(crossing).toEqual([2])
+    expect(haplotypesBesideReference(result, tracks)).toBe(2)
+    expect(labels).toEqual(['deletion 1 kb, 1 haplotype'])
+  })
+
   test('takes no read of reference in a run the fold dropped, which may lie anywhere in the walk', () => {
     const lengths = { a: 100, b: 100, c: 100, d: 100, e: 100, f: 100, x: 500 }
     const { result, crossing } = fold(

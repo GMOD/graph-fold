@@ -21,18 +21,20 @@ const SITED = new Set<BranchForm>([
 
 // For each branch of `fold`, the haplotypes aside from the reference's with a
 // walk across its site, as a VCF's AN counts the called haplotypes and not the
-// reference: those that carry it, those whose track steps the reference across both its
-// breakpoints, and those whose track steps reference on both sides of it by
-// another route. A walk that reads one side only, as one whose contig ends
-// inside the window, has no data there. Junction j is where the reference
-// steps from its node j to node j + 1, and a site the junctions from its first
-// breakpoint to its last. Haplotypes are counted as the fold counts them,
-// `tracks` being one per walk of the result: the tracks foldGraph took, or for
-// foldRuns its reference's track and then its tracks. Undefined for a branch
-// with no such site: a walk end, an overhang, a junction, a departure, a
-// length-only stretch at a walk's end or between two runs, a branch that
-// continues past the window, or one at the window's first or last reference
-// node. Empty for a window the fold refused
+// reference: those that carry it, those whose track steps the reference across
+// both its breakpoints, and those whose track steps reference on both sides of
+// it by another route. A walk that reads one side only, as one whose contig
+// ends inside the window, has no data there. The reference's own track counts
+// for the haplotypes it stands for besides the reference, which a caller may
+// have merged into it, and a walk of the reference's haplotype is not counted.
+// Junction j is where the reference steps from its node j to node j + 1, and a
+// site the junctions from its first breakpoint to its last. Haplotypes are
+// counted as the fold counts them, `tracks` being one per walk of the result:
+// the tracks foldGraph took, or for foldRuns its reference's track and then its
+// tracks. Undefined for a branch with no such site: a walk end, an overhang, a
+// junction, a departure, a length-only stretch at a walk's end or between two
+// runs, a branch that continues past the window, or one at the window's first
+// or last reference node. Empty for a window the fold refused
 export function crossingHaplotypes<T extends WalkFields>(
   fold: FoldResult<never, T> | FoldResult,
   tracks: readonly WalkFields[],
@@ -123,7 +125,7 @@ export function crossingHaplotypes<T extends WalkFields>(
       return start >= 0 && end <= lastJunction ? [start, end] : undefined
     }
   }
-  const haplotypesIn = haplotypeCounter([...tracks])
+  const besideReference = besideReferenceCounter(fold, tracks)
   return branches.map(branch => {
     const site = siteOf(branch)
     if (site === undefined) {
@@ -131,7 +133,7 @@ export function crossingHaplotypes<T extends WalkFields>(
     }
     const [start, end] = site
     const carried = new Set(branch.tracks)
-    return haplotypesIn(
+    return besideReference(
       walks.flatMap(({ track }, i) => {
         if (track === REFERENCE_TRACK) {
           return []
@@ -148,6 +150,24 @@ export function crossingHaplotypes<T extends WalkFields>(
   })
 }
 
+// Counts the haplotypes of some walks aside from the reference's. The
+// reference's own track counts for all it stands for less the reference
+// itself: a caller may merge walks of the reference's steps into it with a
+// count, and those are haplotypes with a call wherever the reference is read.
+// Another walk of the reference's haplotype, as a second fragment of it in
+// the window, is the reference again and is left out with it
+function besideReferenceCounter(
+  { walks }: { walks: readonly { track: number }[] },
+  tracks: readonly WalkFields[],
+) {
+  const haplotypesIn = haplotypeCounter([...tracks])
+  const reference = walks.flatMap(({ track }, i) =>
+    track === REFERENCE_TRACK ? [i] : [],
+  )
+  return (indices: readonly number[]) =>
+    Math.max(0, haplotypesIn([...reference, ...indices]) - 1)
+}
+
 // How many haplotypes the fold took aside from the reference's, counted as
 // crossingHaplotypes counts them: what a branch's crossing count is of where
 // every haplotype crosses its site. Undefined for a window the fold refused
@@ -156,10 +176,6 @@ export function haplotypesBesideReference<T extends WalkFields>(
   tracks: readonly WalkFields[],
 ) {
   return fold.folded
-    ? haplotypeCounter([...tracks])(
-        fold.walks.flatMap(({ track }, i) =>
-          track === REFERENCE_TRACK ? [] : [i],
-        ),
-      )
+    ? besideReferenceCounter(fold, tracks)([...fold.walks.keys()])
     : undefined
 }
