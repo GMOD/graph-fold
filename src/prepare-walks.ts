@@ -83,7 +83,6 @@ function openEnd(
   const pos = table?.pos[row] ?? Number.NaN
   const outside = pos <= refPos(0) || pos >= refPos(refNames.length)
   const kind = table === undefined ? undefined : endKind(table, row)
-  const departs = kind === 'beyond' && table?.missingBp[row] === 0
   const outsideLeft = (side === 'lead') !== run.reversed
   const boundary = outsideLeft ? run.start : run.end
   const at = refPos(boundary)
@@ -101,7 +100,9 @@ function openEnd(
     emitted: own >= threshold || replaced >= threshold,
     site: { left: boundary, right: boundary, inserted, beyond: pos },
   } satisfies OpenEnd
-  return departs && outside && inOrder && !farReversed ? end : undefined
+  return kind === 'beyond' && outside && inOrder && !farReversed
+    ? end
+    : undefined
 }
 
 function wholeEnd(table: EndTable | undefined, row: number) {

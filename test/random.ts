@@ -165,18 +165,28 @@ export function randomEnds(
   to: number,
 ) {
   const random = seeded(seed * 7919 + 17)
+  // of the ends with missing bp, half lack a few bp, a quarter all their own
+  // bp and a quarter all but a few
+  const missingOf = (ownBp: number, drawn: number) =>
+    drawn <= 50 ? drawn : drawn <= 75 ? ownBp : Math.max(0, ownBp - drawn + 75)
   const table = () => {
-    const ends = Array.from({ length: tracks }, () => ({
-      kind: random.pick(['beyond', 'elsewhere', 'edge', 'nowhere'] as const),
-      pos: random.pick([
+    const ends = Array.from({ length: tracks }, () => {
+      const kind = random.pick([
+        'beyond',
+        'elsewhere',
+        'edge',
+        'nowhere',
+      ] as const)
+      const pos = random.pick([
         from - random.below(5000),
         to + random.below(5000),
         from + random.below(Math.max(1, to - from)),
-      ]),
-      reversed: Number(random.chance(0.2)),
-      ownBp: random.pick([0, random.below(60), random.below(5000)]),
-      missingBp: random.chance(0.1) ? 1 + random.below(100) : 0,
-    }))
+      ])
+      const reversed = Number(random.chance(0.2))
+      const ownBp = random.pick([0, random.below(60), random.below(5000)])
+      const drawn = random.chance(0.1) ? 1 + random.below(100) : 0
+      return { kind, pos, reversed, ownBp, missingBp: missingOf(ownBp, drawn) }
+    })
     const result = {
       kinds: ends.map(end => end.kind),
       pos: ends.map(end => end.pos),
@@ -191,20 +201,26 @@ export function randomEnds(
 
 export type RandomEnds = ReturnType<typeof randomEnds>
 
+// `ends` with each departure's own bp at least what its walk holds past its
+// end, an end that lacked all its own bp still lacking all
 export function holding(
   ends: RandomEnds,
   lead: ArrayLike<number>,
   tail: ArrayLike<number>,
 ) {
+  const widen = (table: RandomEnds['before'], held: ArrayLike<number>) => {
+    const ownBp = table.ownBp.map((bp, row) => Math.max(bp, held[row] ?? 0))
+    return {
+      ...table,
+      ownBp,
+      missingBp: table.missingBp.map((bp, row) =>
+        bp > 0 && bp === table.ownBp[row] ? ownBp[row]! : bp,
+      ),
+    }
+  }
   const widened: RandomEnds = {
-    before: {
-      ...ends.before,
-      ownBp: ends.before.ownBp.map((bp, row) => Math.max(bp, lead[row] ?? 0)),
-    },
-    after: {
-      ...ends.after,
-      ownBp: ends.after.ownBp.map((bp, row) => Math.max(bp, tail[row] ?? 0)),
-    },
+    before: widen(ends.before, lead),
+    after: widen(ends.after, tail),
   }
   return widened
 }

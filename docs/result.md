@@ -67,7 +67,9 @@
   as two sites, a site and a walk's end, or a site and a walk with no reference
   step, has no `site`, `refStart`, `refEnd` or `replaces`. A branch at each
   place lists it, except on a walk with no reference step, which no branch
-  reports
+  reports. No node states how much of its sequence the file holds: a host that
+  wants that for a departure past the window reads `missingBp` from the `ends`
+  it passed in
 - `tracks`: the reference first, then one per distinct folded walk. Each is its
   first input walk's own fields, `sourceTrackID` among them, with these set:
   - `id`: its index in `tracks`
@@ -224,7 +226,8 @@ debugging:
 - `join:r1:-r3:80`: a `junction` between a run that leaves `r1` and one that
   enters `r3` reversed
 - `open:r1:right:80:5000`: a `departure` off the right of `r1` whose far end is
-  at 5000
+  at 5000, of 0 bp, `open:r1:right:0:5000`, where its own bp are under the
+  threshold
 - `p`, `p~q`: a `length-only` branch's node, an input node or the short ones it
   joins
 - `inv:r1`, `inv:ins:…`: with `inversions: 'box'`, a copy of `r1` that an

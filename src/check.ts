@@ -86,10 +86,7 @@ function outerBounds(
 ) {
   const undrawn = (side: 'before' | 'after', bp: number) => {
     const table = ends?.[side]
-    return table !== undefined &&
-      (endKind(table, row) !== 'beyond' || table.missingBp[row]! > 0)
-      ? bp
-      : 0
+    return table !== undefined && endKind(table, row) !== 'beyond' ? bp : 0
   }
   return ends === undefined || own === undefined
     ? { least: 0, most: 0 }
@@ -437,11 +434,7 @@ function foldedProblems(
       const table = ends?.[side]
       const kind = table === undefined ? undefined : endKind(table, rowOf(i))
       const stated = table?.ownBp[rowOf(i)] ?? Number.NaN
-      if (
-        (kind === 'beyond' || kind === 'elsewhere') &&
-        table?.missingBp[rowOf(i)] === 0 &&
-        stated < held
-      ) {
+      if ((kind === 'beyond' || kind === 'elsewhere') && stated < held) {
         problems.push(
           `${walk.name} holds ${held} bp of its own past its ${side === 'before' ? 'first' : 'last'} reference step, and its departure there is ${stated} bp`,
         )

@@ -86,7 +86,7 @@ function foldEnds(
 }
 
 describe('a walk that leaves the reference outside the window', () => {
-  test('before it, rejoining inside it, is a deletion that continues past the window', () => {
+  test('before it, rejoining inside it, is a deletion that continues past the window, its walk stepping a node of 0 bp where it leaves', () => {
     const { result, labels, sequences } = foldEnds([
       {
         sequence: 'c d',
@@ -102,11 +102,14 @@ describe('a walk that leaves the reference outside the window', () => {
       refEnd: 12_000,
       open: true,
       beyond: 8000,
-      nodes: [],
+      nodes: ['open:c:left:0:8000'],
       to: 'c~d',
-      anchored: false,
+      anchored: true,
     })
-    expect(sequences).toEqual(['a~b c~d', 'c~d'])
+    expect(sequences).toEqual(['a~b c~d', 'open:c:left:0:8000 c~d'])
+    expect(
+      result.nodes.find(node => node.name === 'open:c:left:0:8000'),
+    ).toMatchObject({ kind: 'branch', sequenceLength: 0 })
   })
 
   test('after it, with sequence of its own, is a replacement that hangs a node of its true bp from the breakpoint', () => {
@@ -178,7 +181,11 @@ describe('a walk that leaves the reference outside the window', () => {
       [10_000, 12_000, 9000],
       [12_000, 14_000, 15_000],
     ])
-    expect(sequences).toEqual(['a~b c~d', '-a~b', '-c~d -open:c:left:600:9000'])
+    expect(sequences).toEqual([
+      'a~b c~d',
+      '-open:b:right:0:15000 -a~b',
+      '-c~d -open:c:left:600:9000',
+    ])
   })
 
   test('an open end walked on both strands is one node its carriers enter by one link', () => {
@@ -275,10 +282,9 @@ describe('ends the fold does not draw', () => {
     ])
   })
 
-  test('an end on the edge of what was read, a departure with bp the file lacks, and one whose far end is inside the window say nothing', () => {
+  test('an end on the edge of what was read and one whose far end is inside the window say nothing', () => {
     for (const end of [
       { kind: 'edge' as const, pos: Number.NaN },
-      { kind: 'beyond' as const, pos: 8000, missingBp: 10 },
       { kind: 'elsewhere' as const, pos: 11_000 },
     ]) {
       const { result, labels, sequences } = foldEnds([
@@ -310,17 +316,6 @@ describe('ends the fold does not draw', () => {
         [500, 0, []],
       ])
     }
-  })
-
-  test('a departure with bp the file lacks draws no stub either', () => {
-    const { labels, sequences } = foldEnds([
-      {
-        sequence: 'x c d',
-        before: { kind: 'beyond', pos: 8000, ownBp: 600, missingBp: 100 },
-      },
-    ])
-    expect(labels).toEqual([])
-    expect(sequences).toEqual(['a~b c~d', 'c~d'])
   })
 
   test('the two ends of one departure back on the reference 902 bp on draw no stub', () => {
@@ -535,44 +530,6 @@ describe('what the fold reads past an end keeps its counts true', () => {
     ])
   })
 
-  test('foldProblems finds the own bp past a departure whose bp the file lacks counted as folded away', () => {
-    const sized = [...nodes, { name: 'lead', sequenceLength: 1000 }]
-    const tracks = [reference, { name: 'hap1', sequence: ['lead', 'c', 'd'] }]
-    const edge = { kind: 'edge' as const, pos: Number.NaN }
-    const lacking = {
-      kind: 'beyond' as const,
-      pos: 9000,
-      ownBp: 1000,
-      missingBp: 400,
-    }
-    const ends = {
-      before: table([undefined, lacking]),
-      after: table([undefined, edge]),
-    }
-    const result = foldGraph(sized, tracks, { threshold: 50, ends })
-    const counted = result.folded
-      ? {
-          ...result,
-          walks: result.walks.map((walk, i) =>
-            i === 1
-              ? {
-                  ...walk,
-                  insertedBp: walk.insertedBp + walk.outerBp,
-                  outerBp: 0,
-                }
-              : walk,
-          ),
-        }
-      : result
-    expect(foldProblems(sized, tracks, result, ends)).toEqual([])
-    expect(foldProblems(sized, tracks, counted, ends)).toEqual([
-      'hap1 states foldedAwayBp 0/0/0 and its walks 1000/1000/1000',
-      'hap1 states insertedBp 0/0/0 and its walks 1000/1000/1000',
-      'hap1 steps lead, which no folded node holds',
-      'hap1 has 0 bp past its first and last reference steps left out, and 1000 to 3000 bp are',
-    ])
-  })
-
   test('an inversion at an end past which the walk has no step on the reference does not continue past the window', () => {
     const { labels } = foldEnds([
       { sequence: 'a b -d -c', after: { kind: 'nowhere', pos: Number.NaN } },
@@ -631,6 +588,144 @@ describe('what the fold reads past an end keeps its counts true', () => {
     ).toBe(
       'ends.before gives hap1 a departure without a finite position and own bp',
     )
+  })
+})
+
+// Departures past the window's edge at three HPRC v2.1 windows on GRCh38, at
+// the page's threshold of 1 kb, the window here 10,000 to 14,000 and each far
+// end as far past its edge as there
+describe('departures past the window as the HPRC graph holds them', () => {
+  const options = { threshold: 1000, cluster: true }
+
+  // chr1:2,632,022-2,672,022: HG02559#1 and HG02818#1 leave at 2,651,987 for
+  // 2,749,513 and 2,753,478 through 210,524 bp and 297,519 bp of their own, of
+  // which their file lacks 73,482 bp and 282,597 bp
+  test('whose own bp the file partly lacks each hang a node of all their own bp', () => {
+    const { result, labels, sequences } = foldEnds(
+      [
+        {
+          sequence: 'a b',
+          after: {
+            kind: 'beyond',
+            pos: 91_491,
+            ownBp: 210_524,
+            missingBp: 73_482,
+          },
+        },
+        {
+          sequence: 'a b',
+          after: {
+            kind: 'beyond',
+            pos: 95_456,
+            ownBp: 297_519,
+            missingBp: 282_597,
+          },
+        },
+      ],
+      options,
+    )
+    expect(labels).toEqual([
+      'other (+210524 -79491) x1 open',
+      'other (+297519 -83456) x1 open',
+    ])
+    expect(sequences.slice(1)).toEqual([
+      'a~b open:b:right:210524:91491',
+      'a~b open:b:right:297519:95456',
+    ])
+    // the fold states nothing of what the file lacks: the host reads `ends`
+    expect(
+      result.nodes.flatMap(node =>
+        node.name.startsWith('open:')
+          ? [Object.keys(node).sort().join(' ')]
+          : [],
+      ),
+    ).toEqual([
+      'kind name replaces sequenceLength site',
+      'kind name replaces sequenceLength site',
+    ])
+  })
+
+  // chr10:46,799,218-46,839,218: 70 haplotypes leave at 46,829,440 and rejoin
+  // at 46,841,268, past the window, with nothing of their own between
+  test('a deletion with none of its own steps a node of 0 bp where it leaves, for the arrow that it goes on', () => {
+    const deleting = {
+      sequence: 'a b c',
+      after: { kind: 'beyond' as const, pos: 24_828, ownBp: 0 },
+    }
+    const { result, labels, sequences } = foldEnds(
+      [deleting, deleting],
+      options,
+    )
+    expect(labels).toEqual(['deletion (+0 -11828) x2 open'])
+    expect(result.branches[0]).toMatchObject({
+      refStart: 13_000,
+      refEnd: 14_000,
+      beyond: 24_828,
+      nodes: ['open:c:right:0:24828'],
+      from: 'a~c',
+      anchored: true,
+    })
+    expect(sequences).toEqual(['a~c d', 'a~c open:c:right:0:24828'])
+    expect(
+      result.nodes.find(node => node.name === 'open:c:right:0:24828'),
+    ).toEqual({
+      name: 'open:c:right:0:24828',
+      sequenceLength: 0,
+      kind: 'branch',
+      site: { leaves: 13_000, rejoins: 24_828 },
+      replaces: { refStart: 13_000, refEnd: 24_828 },
+    })
+    expect(result.walks[1]).toMatchObject({ outerBp: 0, steps: [] })
+  })
+
+  // chr15:20,290,432-20,330,432: ten haplotypes leave at 20,310,431 for
+  // 20,343,821 or 20,343,827, 13 kb past the window, through 29 to 54 kb of
+  // their own that their files lack some or all of, five read forward and five
+  // back
+  test('through own bp the file lacks some or all of, on both strands, each draw', () => {
+    const forward = (ownBp: number, missingBp: number, pos: number) => ({
+      sequence: 'a b',
+      after: { kind: 'beyond' as const, pos, ownBp, missingBp },
+    })
+    const back = (ownBp: number, missingBp: number, pos: number) => ({
+      sequence: '-b -a',
+      before: {
+        kind: 'beyond' as const,
+        pos,
+        reversed: true,
+        ownBp,
+        missingBp,
+      },
+    })
+    const walks = [
+      forward(29_810, 29_810, 27_389),
+      back(53_590, 44_075, 27_395),
+      back(42_664, 12_650, 27_395),
+      back(29_130, 29_130, 27_389),
+      back(34_999, 28_900, 27_395),
+      back(28_931, 28_931, 27_389),
+      forward(53_705, 44_504, 27_395),
+      back(31_900, 31_288, 27_395),
+      forward(42_638, 33_149, 27_395),
+      forward(49_988, 19_872, 27_395),
+    ]
+    const { result, labels } = foldEnds(walks, options)
+    expect(labels).toEqual([
+      'other (+28931 -15389) x3 open cluster of 3',
+      'other (+31900 -15395) x7 open cluster of 7',
+    ])
+    expect(
+      result.nodes.flatMap(node =>
+        node.name.startsWith('open:') ? [[node.name, node.sequenceLength]] : [],
+      ),
+    ).toEqual([
+      ['open:b:right:28931:27389', 28_931],
+      ['open:b:right:31900:27395', 31_900],
+    ])
+    expect(result.walks.slice(1).map(walk => walk.outerBp)).toEqual(
+      walks.map(() => 0),
+    )
+    expect(foldEnds(walks, { threshold: 1000 }).labels).toHaveLength(10)
   })
 })
 

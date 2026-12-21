@@ -914,7 +914,7 @@ describe('window edges', () => {
     ])
   })
 
-  test('a departure past the window whose own bp are the threshold is a node of them, and one a bp short of it is none', () => {
+  test('a departure past the window whose own bp are the threshold is a node of them, and one a bp short of it a node of 0 bp', () => {
     const { nodes, tracks } = graph({ a: 1000, b: 1000, c: 1000, d: 1000 }, [
       'a b c d',
       'a b',
@@ -941,7 +941,7 @@ describe('window edges', () => {
       return result.branches.map(b => [b.kind, b.insertedBp, b.nodes])
     }
     expect(departing(50)).toEqual([['other', 50, ['open:b:right:50:6000']]])
-    expect(departing(49)).toEqual([['deletion', 0, []]])
+    expect(departing(49)).toEqual([['deletion', 0, ['open:b:right:0:6000']]])
   })
 
   test('a walk that steps only the 0 bp reference node of a backbone node skips the rest of it', () => {

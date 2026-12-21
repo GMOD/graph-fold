@@ -67,6 +67,9 @@ export function reportOpen(
   { walk }: WalkScope,
   open: OpenEnd,
 ) {
+  if (!open.emitted) {
+    return undefined
+  }
   const { refNames, refPos, siteOf, refNameAt } = frame
   const drawnSite = leaderOf.get(alleleKey(open.site)) ?? open.site
   const inserted = drawnSite.inserted
@@ -74,42 +77,37 @@ export function reportOpen(
   const at = refPos(open.boundary)
   const key = `open:${alleleKey(drawnSite)}`
   const inside = refNameAt(open.outsideLeft ? open.boundary : open.boundary - 1)
-  const node =
-    inserted > 0
-      ? nodes.branchNode(
-          `open:${inside}:${open.outsideLeft ? 'left' : 'right'}:${inserted}:${open.beyond}`,
-          inserted,
-        )
-      : undefined
-  if (node !== undefined && open.emitted) {
-    nodes.replaces(node, Math.min(at, open.beyond), Math.max(at, open.beyond))
-    nodes.placeSite(node, siteOf(drawnSite))
-  }
+  // of 0 bp where the departure's own bp are under the threshold, so the walk
+  // still steps a node where it leaves the window
+  const node = nodes.branchNode(
+    `open:${inside}:${open.outsideLeft ? 'left' : 'right'}:${inserted}:${open.beyond}`,
+    inserted,
+  )
+  nodes.replaces(node, Math.min(at, open.beyond), Math.max(at, open.beyond))
+  nodes.placeSite(node, siteOf(drawnSite))
   const span = open.outsideLeft
     ? { refStart: refPos(0), refEnd: at }
     : { refStart: at, refEnd: refPos(refNames.length) }
-  if (open.emitted) {
-    branches.carry(key, walk, () => ({
-      kind: kindOf(inserted, deletedBp),
-      form: 'departure',
-      insertedBp: inserted,
-      deletedBp,
-      ...(deletedBp > 0 ? span : { refStart: at, refEnd: at }),
-      nodes: node === undefined ? [] : [node],
-      site: siteOf(drawnSite),
-      ...(open.outsideLeft
-        ? { to: backbone.segmentNameAt(open.boundary) }
-        : { from: backbone.segmentNameAt(open.boundary - 1) }),
-      open: true,
-      beyond: open.beyond,
-    }))
-    branches.tallyAllele(key, walk, isOpen(drawnSite), alleleKey(open.site), {
-      ...(open.replaced > 0 ? span : { refStart: at, refEnd: at }),
-      insertedBp: open.site.inserted,
-      deletedBp: open.replaced,
-    })
-  }
-  return open.emitted ? node : undefined
+  branches.carry(key, walk, () => ({
+    kind: kindOf(inserted, deletedBp),
+    form: 'departure',
+    insertedBp: inserted,
+    deletedBp,
+    ...(deletedBp > 0 ? span : { refStart: at, refEnd: at }),
+    nodes: [node],
+    site: siteOf(drawnSite),
+    ...(open.outsideLeft
+      ? { to: backbone.segmentNameAt(open.boundary) }
+      : { from: backbone.segmentNameAt(open.boundary - 1) }),
+    open: true,
+    beyond: open.beyond,
+  }))
+  branches.tallyAllele(key, walk, isOpen(drawnSite), alleleKey(open.site), {
+    ...(open.replaced > 0 ? span : { refStart: at, refEnd: at }),
+    insertedBp: open.site.inserted,
+    deletedBp: open.replaced,
+  })
+  return node
 }
 
 export function reportWalkEnd(
