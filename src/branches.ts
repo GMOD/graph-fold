@@ -1,4 +1,4 @@
-import type { Branch, BranchAllele, WalkEnds } from './types.ts'
+import type { Branch, BranchAllele } from './types.ts'
 
 export type BranchDraft = Omit<Branch, 'tracks' | 'anchored' | 'haplotypes'>
 
@@ -10,6 +10,11 @@ export interface BranchTally {
     { allele: Omit<BranchAllele, 'haplotypes'>; walks: Set<number> }
   >
 }
+
+// how far past an inversion a walk was read: `closed`, the threshold or more
+// past both its breakpoints, or to where the walk ends; `short`, past both, and
+// less than that past one; `unread`, not past one of them
+export type InversionRead = 'closed' | 'short' | 'unread'
 
 export interface Passes {
   total: number
@@ -24,12 +29,12 @@ export function kindOf(insertedBp: number, deletedBp: number) {
       : 'deletion'
 }
 
-export function branchRegistry(ends: WalkEnds | undefined) {
+export function branchRegistry() {
   const drafts = new Map<string, BranchDraft>()
   const carriers = new Map<string, Set<number>>()
   const tallies = new Map<string, BranchTally>()
-  const marked = new Map<number, string[]>()
   const repeats = new Map<string, Map<number, Passes>>()
+  const inversions = new Map<string, Map<number, InversionRead>>()
   const carry = (
     key: string,
     walk: { index: number },
@@ -38,17 +43,6 @@ export function branchRegistry(ends: WalkEnds | undefined) {
     const draft = drafts.get(key) ?? branch()
     drafts.set(key, draft)
     carriers.set(key, (carriers.get(key) ?? new Set()).add(walk.index))
-    if (
-      ends !== undefined &&
-      (draft.form === 'departure' || draft.form === 'walk-end')
-    ) {
-      const marks = marked.get(walk.index)
-      if (marks === undefined) {
-        marked.set(walk.index, [key])
-      } else {
-        marks.push(key)
-      }
-    }
   }
   const listNode = (key: string, node: string) => {
     const listed = drafts.get(key)
@@ -86,16 +80,30 @@ export function branchRegistry(ends: WalkEnds | undefined) {
       (repeats.get(key) ?? new Map<number, Passes>()).set(walk.index, passes),
     )
   }
+  const readInversion = (
+    key: string,
+    walk: { index: number },
+    read: InversionRead,
+  ) => {
+    inversions.set(
+      key,
+      (inversions.get(key) ?? new Map<number, InversionRead>()).set(
+        walk.index,
+        read,
+      ),
+    )
+  }
   return {
     drafts,
     carriers,
     tallies,
-    marked,
     repeats,
     carry,
     listNode,
     tallyAllele,
     countRepeat,
+    inversions,
+    readInversion,
   }
 }
 

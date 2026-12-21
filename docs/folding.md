@@ -65,9 +65,14 @@
   span of the run before it, by less than the threshold, folds the same way, at
   a walk's end too: of `r0 r1 r0`, both under the threshold, the second `r0` is
   sequence past the end of `r1`
-- Where fewer than the threshold bp of a kept first or last run were read, the
-  inversion beside it is `open`: the read cannot tell its flanks from a walk
-  that turns again
+- Where fewer than the threshold bp of a kept first or last run were read, that
+  walk alone cannot tell the flanks of the inversion beside it from a walk that
+  turns again. Where another walk was read past both breakpoints of the same
+  inversion by the threshold or more, or to where it ends, the two are carriers
+  of one branch; where none was, the branch is `open`. A walk that stops at one
+  of the breakpoints and reads nothing past it is always in an `open` branch, so
+  an inversion can have two branches over the same reference, the `open` one
+  counting the walks that were not read past it
 - Sequence off the reference before a walk's first reference step or after its
   last never rejoins in the window, so it is kept however short, as one node off
   the end of the reference node it hangs from, an `overhang`. A walk and its
@@ -109,8 +114,9 @@
   `x r0` as an insertion. A walk whose twin has the same reference steps at the
   same places, `r0 x -r0` and `r0 -x -r0`, cannot be told from it, and folds
   alike stored either way
-- Walks that fold to the same steps become one track whose `count` is their sum
-  and whose `haplotypes` counts their distinct haplotypes
+- Walks that fold to the same steps and carry the same branches become one track
+  whose `count` is their sum and whose `haplotypes` counts their distinct
+  haplotypes
 - Each branch's `form` names which of these it is: a `detour`, an `inversion`, a
   `repeat`, reference taken `out-of-order`, an `overhang` before a walk's first
   reference step or after its last, a `junction` between two of its runs, a

@@ -393,12 +393,24 @@ export function reportInversion(
   const { segmentNameAt, segmentNames } = backbone
   if (inverted !== undefined) {
     const { start, end } = inverted
-    const open =
+    const { anchors } = runs[r]!
+    // reference read past an end of the run counts though the fold dropped it
+    const unread =
+      (walk.anchors[0]!.at === anchors[0]!.at && !lead.nowhere) ||
+      (endStep(walk.anchors.at(-1)!) === endStep(anchors.at(-1)!) &&
+        !tail.nowhere)
+    const short =
       (r === 0 && !lead.nowhere) ||
       (r === runs.length - 1 && !tail.nowhere) ||
       (r === 1 && lead.shortRun) ||
       (r === runs.length - 2 && tail.shortRun)
-    branches.carry(`inversion:${start}:${end}:${open}`, walk, () => ({
+    const key = `inversion:${start}:${end}`
+    branches.readInversion(
+      key,
+      walk,
+      unread ? 'unread' : short ? 'short' : 'closed',
+    )
+    branches.carry(key, walk, () => ({
       kind: 'inversion',
       form: 'inversion',
       insertedBp: 0,
@@ -410,7 +422,6 @@ export function reportInversion(
         : segmentNames(start, end),
       ...(start > 0 ? { from: segmentNameAt(start - 1) } : {}),
       ...(end < frame.refNames.length ? { to: segmentNameAt(end) } : {}),
-      ...(open ? { open } : {}),
     }))
   }
 }

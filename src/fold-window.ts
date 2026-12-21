@@ -1,5 +1,5 @@
 import { buildBackbone } from './backbone.ts'
-import { listBranches } from './branch-list.ts'
+import { carriedBranches, listBranches } from './branch-list.ts'
 import { branchRegistry } from './branches.ts'
 import { foldWalk } from './fold-walk.ts'
 import { haplotypeCounter, haplotypesOf } from './haplotypes.ts'
@@ -98,7 +98,7 @@ export function foldWindow<T extends WalkFields>(
     leaderOf,
     backbone,
     nodes: nodeRegistry(frame, backbone, taken),
-    branches: branchRegistry(ends),
+    branches: branchRegistry(),
   }
   const foldedWalks = drawn.map(walk => foldWalk(fold, walk))
   const { referenceTrack, haplotypeTracks, trackOfWalk } = foldedTracks(
@@ -107,7 +107,7 @@ export function foldWindow<T extends WalkFields>(
       tracks,
       reference,
       referenceSequence: backbone.segments.map(segment => segment.name),
-      marked: fold.branches.marked,
+      carried: carriedBranches(fold.branches),
       haplotypesIn,
     },
   )

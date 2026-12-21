@@ -137,8 +137,10 @@
     such as where a walk ends inside the window. Its `refStart` and `refEnd` are
     both the position where the walk starts or ends. Place it at that position
     or list it beside the picture
-  - `open`: an inversion the window cuts through, or a departure that continues
-    past the window, see [Open ends](runs.md#open-ends)
+  - `open`: an inversion none of whose walks was read past both its breakpoints
+    by the threshold or more, or whose walks stop at one of them, see
+    [the rule](folding.md#the-rule), or a departure that continues past the
+    window, see [Open ends](runs.md#open-ends)
   - `beyond`, only on a departure that continues past the window: where on the
     reference its far end is
   - `cluster` and `alleles`, only on a clustered branch

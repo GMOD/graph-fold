@@ -22,14 +22,14 @@ export function refuseFreq(tracks: WalkFields[]) {
 
 function groupWalks(
   foldedWalks: FoldedWalkDraft[],
-  marked: Map<number, string[]>,
+  carried: Map<number, string[]>,
 ) {
   const groups = new Map<string, number[]>()
   foldedWalks.forEach(({ walk, sequence, lengthOnlyBp }, w) => {
     const key = [
       sequence.join('\0'),
       lengthOnlyBp > 0 ? 'hides length only' : '',
-      ...(marked.get(walk.index) ?? []),
+      ...(carried.get(walk.index) ?? []),
     ].join('\n')
     const group = groups.get(key)
     if (group === undefined) {
@@ -80,17 +80,17 @@ export function foldedTracks<T extends WalkFields>(
     tracks,
     reference,
     referenceSequence,
-    marked,
+    carried,
     haplotypesIn,
   }: {
     tracks: T[]
     reference: number
     referenceSequence: string[]
-    marked: Map<number, string[]>
+    carried: Map<number, string[]>
     haplotypesIn: (walks: Iterable<number>) => number
   },
 ) {
-  const groups = groupWalks(foldedWalks, marked)
+  const groups = groupWalks(foldedWalks, carried)
   const trackOfWalk = new Map<number, number>()
   const refTrack = tracks[reference]!
   const refName = trackName(refTrack, reference)

@@ -102,14 +102,39 @@ function copiesOf(
     : {}
 }
 
+// the walks that carry a branch, in one group, or in two of an inversion some
+// walk was read well past: those read past both its breakpoints, however
+// little, and those that were not, whose branch is open. Where no walk was read
+// well past it, all are open: such a read cannot tell its flanks from a walk
+// that turns again
+function carrierGroups({ carriers, inversions }: BranchRegistry, key: string) {
+  const walks = [...(carriers.get(key) ?? [])]
+  const reads = inversions.get(key)
+  const closed = [...(reads?.values() ?? [])].includes('closed')
+  const isOpen = (walk: number) =>
+    reads !== undefined && (!closed || reads.get(walk) === 'unread')
+  return [
+    { open: false, walks: walks.filter(walk => !isOpen(walk)) },
+    { open: true, walks: walks.filter(isOpen) },
+  ].filter(group => group.walks.length > 0)
+}
+
 export function listBranches(
-  { drafts, carriers, tallies, repeats }: BranchRegistry,
+  registry: BranchRegistry,
   nodes: NodeRegistry,
   listing: Listing,
 ) {
+  const { drafts, tallies, repeats } = registry
   const { haplotypesIn, trackOfWalk } = listing
   return [...drafts]
-    .map(([key, draft]) => {
+    .flatMap(([key, draft]) =>
+      carrierGroups(registry, key).map(({ open, walks }) => ({
+        key,
+        draft: open ? { ...draft, open } : draft,
+        walks,
+      })),
+    )
+    .map(({ key, draft, walks }) => {
       const clustered = clusterOf(tallies.get(key), listing)
       if (clustered !== undefined) {
         for (const name of draft.nodes) {
@@ -118,14 +143,34 @@ export function listBranches(
       }
       return {
         ...draft,
-        haplotypes: haplotypesIn(carriers.get(key) ?? []),
+        haplotypes: haplotypesIn(walks),
         ...clustered,
         ...copiesOf(repeats.get(key), listing),
-        tracks: tracksOf(carriers.get(key) ?? [], trackOfWalk),
+        tracks: tracksOf(walks, trackOfWalk),
         anchored:
           draft.nodes.length > 0 ||
           (draft.from !== undefined && draft.to !== undefined),
       } satisfies Branch
     })
     .sort((a, b) => a.refStart - b.refStart || a.refEnd - b.refEnd)
+}
+
+// the branches each walk carries, an open one of an inversion apart from the
+// closed one. Walks share a track where they take the same steps and carry the
+// same branches, so that a branch's tracks hold its carriers alone
+export function carriedBranches(registry: BranchRegistry) {
+  const carried = new Map<number, string[]>()
+  for (const key of registry.drafts.keys()) {
+    for (const { open, walks } of carrierGroups(registry, key)) {
+      for (const walk of walks) {
+        const keys = carried.get(walk) ?? []
+        keys.push(`${key}:${open}`)
+        carried.set(walk, keys)
+      }
+    }
+  }
+  for (const keys of carried.values()) {
+    keys.sort()
+  }
+  return carried
 }
