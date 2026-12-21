@@ -13,6 +13,13 @@ import type {
   WalkEnds,
 } from '../src/index.ts'
 
+const ref = (sequence: string[]): InputTrack => ({ name: 'ref', sequence })
+const walk = (haplotype: string, sequence: string[]): InputTrack => ({
+  name: `${haplotype}#c`,
+  haplotype,
+  sequence,
+})
+
 // chr7:102,503,825: one site whose alleles carry 206 to 216 kb, which a
 // fold with the site open draws as four nodes
 const lengths = {
@@ -307,12 +314,6 @@ describe('a site past the window', () => {
 })
 
 describe('the merged sites', () => {
-  const ref = (sequence: string[]): InputTrack => ({ name: 'ref', sequence })
-  const walk = (haplotype: string, sequence: string[]): InputTrack => ({
-    name: `${haplotype}#c`,
-    haplotype,
-    sequence,
-  })
   const merged = (
     lengths: Record<string, number>,
     tracks: InputTrack[],
@@ -351,5 +352,66 @@ describe('the merged sites', () => {
         walk('h1', ['a', 'x', '-b', 'y', 'c']),
       ]),
     ).toEqual([])
+  })
+})
+
+describe('sites where some walks draw a branch and others fold', () => {
+  const partly = (
+    lengths: Record<string, number>,
+    tracks: InputTrack[],
+    options: FoldOptions = {},
+  ) => {
+    const result = foldGraph(nodesOf(lengths), tracks, {
+      threshold: 50,
+      ...options,
+    })
+    expect(foldProblems(nodesOf(lengths), tracks, result)).toEqual([])
+    return result.folded
+      ? { merged: result.mergedSites, partly: result.partlyMergedSites }
+      : undefined
+  }
+  const alleles = { a: 100, b: 100, x: 80, y: 30, z: 90 }
+
+  test('are listed with the haplotypes that fold there, clustered or not', () => {
+    const tracks = [
+      ref(['a', 'b']),
+      walk('h1', ['a', 'x', 'b']),
+      walk('h2', ['a', 'z', 'b']),
+      walk('h3', ['a', 'y', 'b']),
+      walk('h4', ['a', 'y', 'b']),
+      walk('h5', ['a', 'b']),
+    ]
+    const listed = {
+      merged: [],
+      partly: [{ leaves: 100, rejoins: 100, haplotypes: 2 }],
+    }
+    expect(partly(alleles, tracks)).toEqual(listed)
+    expect(partly(alleles, tracks, { cluster: true })).toEqual(listed)
+    expect(
+      partly(alleles, tracks, { cluster: true, openSites: 'all' }),
+    ).toEqual(listed)
+  })
+
+  test('leave out a haplotype another of whose walks draws a branch there', () => {
+    expect(
+      partly(alleles, [
+        ref(['a', 'b']),
+        { ...walk('h1', ['a', 'x', 'b']), haplotype: 'H' },
+        { ...walk('h2', ['a', 'y', 'b']), haplotype: 'H' },
+      ]),
+    ).toEqual({ merged: [], partly: [] })
+  })
+
+  test('are of the exact breakpoints: one base off is a merged site of its own', () => {
+    expect(
+      partly({ ...alleles, m: 1 }, [
+        ref(['a', 'm', 'b']),
+        walk('h1', ['a', 'x', 'm', 'b']),
+        walk('h2', ['a', 'm', 'y', 'b']),
+      ]),
+    ).toEqual({
+      merged: [{ leaves: 101, rejoins: 101, haplotypes: 1 }],
+      partly: [],
+    })
   })
 })

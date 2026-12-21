@@ -90,13 +90,17 @@ export function drawnWalks(
 
 export type DrawnWalk = ReturnType<typeof drawnWalks>[number]
 
-export function mergedSites(
+// the sites walks fold into the backbone: `mergedSites` where no walk draws a
+// branch, and `partlyMergedSites` where one does, less each haplotype one of
+// whose walks draws it, which the branch counts
+export function foldedSites(
   walks: PreparedWalk[],
   { refBp, endBp, siteOf }: ReferenceFrame,
   haplotypesIn: (walks: Iterable<number>) => number,
+  haplotypeOf: (walk: number) => string | number,
 ) {
   const sites = new Map<string, { site: SiteRef; walks: Set<number> }>()
-  const drawn = new Set<string>()
+  const drawn = new Map<string, Set<string | number>>()
   for (const { runs, index } of walks) {
     for (const { anchors, detours } of runs) {
       // a jump over reference the walk reads in another run is a move, which
@@ -119,7 +123,10 @@ export function mergedSites(
             const site = siteOf({ left, right, inserted: 0 })
             const key = siteKeyOf(site)
             if (drawnPairs.has(pair)) {
-              drawn.add(key)
+              drawn.set(
+                key,
+                (drawn.get(key) ?? new Set()).add(haplotypeOf(index)),
+              )
             } else {
               const seen = sites.get(key) ?? { site, walks: new Set() }
               sites.set(key, { site, walks: seen.walks.add(index) })
@@ -129,11 +136,21 @@ export function mergedSites(
       })
     }
   }
-  return [...sites]
-    .filter(([key]) => !drawn.has(key))
-    .map(([, { site, walks: carried }]): MergedSite => ({
-      ...site,
-      haplotypes: haplotypesIn(carried),
-    }))
-    .sort((a, b) => a.leaves - b.leaves || a.rejoins - b.rejoins)
+  const listed = [...sites].map(([key, { site, walks: carried }]) => {
+    const drawing = drawn.get(key)
+    const folding = [...carried].filter(
+      walk => drawing?.has(haplotypeOf(walk)) !== true,
+    )
+    return {
+      partly: drawing !== undefined,
+      folding,
+      site: { ...site, haplotypes: haplotypesIn(folding) } satisfies MergedSite,
+    }
+  })
+  const inOrder = (partly: boolean) =>
+    listed
+      .filter(entry => entry.partly === partly && entry.folding.length > 0)
+      .map(entry => entry.site)
+      .sort((a, b) => a.leaves - b.leaves || a.rejoins - b.rejoins)
+  return { mergedSites: inOrder(false), partlyMergedSites: inOrder(true) }
 }

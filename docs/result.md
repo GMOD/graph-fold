@@ -151,6 +151,14 @@
   nothing for it, with the `haplotypes` of those walks. A site where any walk
   draws a branch is not merged, and a run the fold drops or trims is part of the
   site between the steps around it, never a site of its own
+- `partlyMergedSites`, in reference order: each site where some walks draw a
+  branch and others leave the reference by too little to keep, as `mergedSites`
+  lists a site where all do, with the `haplotypes` that only fold there. At a
+  site whose alleles run from 48 to 82 bp, a 50 bp threshold draws some and
+  folds the rest, and a branch's `haplotypes` counts the drawn alone. A site is
+  its two exact breakpoints: haplotypes that leave the reference a base away, as
+  in a short repeat, are at another site, so one listed nowhere here can still
+  fold a change beside a branch
 - `walks`: one per input track, in the order of the input: `track` is the `id`
   of its folded track, and
   `originalBp = foldedBp - skippedBp - clippedBp + insertedBp + outerBp`.

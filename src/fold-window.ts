@@ -2,11 +2,11 @@ import { buildBackbone } from './backbone.ts'
 import { carriedBranches, listBranches } from './branch-list.ts'
 import { branchRegistry } from './branches.ts'
 import { foldWalk } from './fold-walk.ts'
-import { haplotypeCounter, haplotypesOf } from './haplotypes.ts'
+import { haplotypeCounter, haplotypeKey, haplotypesOf } from './haplotypes.ts'
 import { nodeRegistry } from './node-registry.ts'
 import { prepareWalks } from './prepare-walks.ts'
 import { referenceFrame } from './reference.ts'
-import { drawnWalks, mergedSites, openSiteTest, siteLeaders } from './sites.ts'
+import { drawnWalks, foldedSites, openSiteTest, siteLeaders } from './sites.ts'
 import { foldedTracks } from './tracks.ts'
 
 import type { Backbone } from './backbone.ts'
@@ -149,7 +149,9 @@ export function foldWindow<T extends WalkFields>(
     tracks: [referenceTrack, ...haplotypeTracks],
     members: fold.nodes.memberLists(),
     branches,
-    mergedSites: mergedSites(walks, frame, haplotypesIn),
+    ...foldedSites(walks, frame, haplotypesIn, walk =>
+      haplotypeKey(tracks, walk),
+    ),
     walks: tracks.map((_, index) => walkOfInput.get(index) ?? refWalk),
   }
   return result

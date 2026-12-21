@@ -259,6 +259,9 @@ export interface Folded<T extends WalkFields = InputTrack> extends FoldSummary {
   nodes: FoldedNode[]
   tracks: FoldedTrack<T>[]
   mergedSites: MergedSite[]
+  // the sites some walks draw a branch at and others fold into the backbone,
+  // with the haplotypes that only fold there
+  partlyMergedSites: MergedSite[]
 }
 
 export interface Unfolded<
