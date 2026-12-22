@@ -212,7 +212,7 @@
   zero-length node only where it lists it in `passedNodes`. On a node of a
   walk's own sequence, `clippedBp` is that sequence past the read, which the
   walk has, as on an `open:` node: a walk is on it where `skippedBp` is less
-  than its length
+  than its length, and on one of 0 bp wherever its track steps it
 
 ### Node names
 
