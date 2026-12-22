@@ -1,3 +1,26 @@
+## [5.0.0](https://github.com/GMOD/graph-fold/compare/v4.8.0...v5.0.0) (2026-12-22)
+
+### Bug Fixes
+
+- A short first or last run at an end the walk is read to comes back where a later drop leaves the threshold or more of the walk's own sequence between it and the run kept, and the repeat trim no longer takes away a last run with that much own sequence before it ([14a8989](https://github.com/GMOD/graph-fold/commit/14a8989c00e09355cc1f3f1a2748d70d7a53881b))
+- **BREAKING** Ends that state more bp missing than a departure's own bp are refused, and foldProblems lists a departure whose own bp less those missing are fewer than the loaded sequence its walk holds past that end ([47c9f8b](https://github.com/GMOD/graph-fold/commit/47c9f8bfadc27d95bc76f5dea14e47f790762e32))
+- The passes that drop, trim and bring back a walk's runs throw once past a bound instead of looping without end, and the end rule's return takes the outermost run, the one with the most of the walk's sequence before the runs kept ([074ec1c](https://github.com/GMOD/graph-fold/commit/074ec1c7c2e239d166a7c8dafed7ffc91ee93df8))
+
+### Documentation
+
+- Upgrading-to-5.0 lists the breaking changes of the open ends, result.md says a branch node can be 0 bp and lists what foldProblems checks as check.ts does, and runs.md says the window an open branch is clamped to is the reference passed in ([4808ebc](https://github.com/GMOD/graph-fold/commit/4808ebcac85e0968cd875da75b55c77da43eba1b))
+- Result.md lists what foldProblems checks as check.ts and check-carriers.ts do, and the random goldens are those of the rebased branch ([cd3c595](https://github.com/GMOD/graph-fold/commit/cd3c595d1950a86c5acc97ca46fdddcfa286682e))
+- Upgrading-to-5.0 lists the end rule, the anchored departures and foldRuns' lists of length-only nodes, and result.md the walkers of a 0 bp node ([fb93182](https://github.com/GMOD/graph-fold/commit/fb93182924c305aecce0ecccf553001d077c932e))
+
+### Features
+
+- **BREAKING** A departure past the window is drawn whether or not the file holds its own sequence, and one under the threshold steps a node of 0 bp ([26b888b](https://github.com/GMOD/graph-fold/commit/26b888be4ffb56f321fee19fa9034804ac0c642b))
+- FoldRuns takes several length-only nodes before one stretch: `stretches.lengthOnlyBefore[k]` may list `{ name, bp }` in walk order, summing to `offBefore[k]`, each folded as foldGraph folds the same nodes stepped one after another, where a name stood for one node of all `offBefore[k]`; a host that splits HG00128#2's 33,782 bp at chr16:32.28 Mb into 9,050 bp held, 14,378 left out and 10,354 held folds the same three nodes from runs as from steps ([ece8a93](https://github.com/GMOD/graph-fold/commit/ece8a935a0c31589f53ddb7e63044980f7fd1007))
+
+### Tests
+
+- FoldProblems' check of a departure of fewer own bp than its walk holds, and a beyond end whose far end lies on the window's other side or inside it, have named tests ([422f08d](https://github.com/GMOD/graph-fold/commit/422f08dceb240215f5aff81e39df7dbe0a325ba7))
+
 ## [4.8.0](https://github.com/GMOD/graph-fold/compare/v4.7.0...v4.8.0) (2026-12-22)
 
 ### Bug Fixes
