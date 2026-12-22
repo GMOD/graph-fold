@@ -9,10 +9,10 @@ block:
 
 ![chr16 folded at 1000 bp: the carriers' tube loops back through the 16.6 kb block](chr16-inversion-fold-1000.png)
 
-A 51 kb window, chr1:72,298,000-72,349,000, lays out 1,385 columns and 115,475
+A 51 kb window, chr1:72,298,000-72,349,000, lays out 1,385 columns and 106,342
 px wide:
 
-![The chr1 window before folding: a hairline at 1.2% scale, and its first screen](chr1-deletion-before.png)
+![The chr1 window before folding: a hairline at 1.3% scale, and its first screen](chr1-deletion-before.png)
 
 Folded at 1000 bp with clustering it is 8 nodes in 7 columns, and the 306
 haplotypes with the deletion pass over 45.5 kb of reference without reading it:
@@ -27,18 +27,18 @@ by `tubes: { stat: 'band' }` and unbanded.
 
 | window          | graph                               | nodes | distinct walks | columns, banded | px wide, banded | columns, unbanded | px wide, unbanded |
 | --------------- | ----------------------------------- | ----- | -------------- | --------------- | --------------- | ----------------- | ----------------- |
-| chr15-alleles   | before                              | 439   | 88             | 299             | 20,981          | 299               | 24,099            |
-| chr15-alleles   | folded at 50 bp                     | 15    | 7              | 13              | 1,510           | 13                | 1,463             |
-| chr15-alleles   | folded at 1000 bp                   | 1     | 2              | 1               | 135             | 1                 | 135               |
-| chr1-deletion   | before                              | 1,906 | 279            | 1,385           | 115,475         | 1,385             | 125,245           |
-| chr1-deletion   | folded at 50 bp                     | 65    | 64             | 9               | 1,686           | 9                 | 1,385             |
-| chr1-deletion   | folded at 1000 bp                   | 63    | 64             | 7               | 1,458           | 7                 | 1,167             |
-| chr1-deletion   | folded at 50 bp, clustered          | 10    | 6              | 9               | 1,309           | 9                 | 1,182             |
-| chr1-deletion   | folded at 1000 bp, clustered        | 8     | 6              | 7               | 1,081           | 7                 | 982               |
-| chr16-inversion | before                              | 1,655 | 377            | 1,106           | 86,768          | 1,106             | 156,725           |
-| chr16-inversion | folded at 50 bp                     | 5     | 4              | 5               | 758             | 5                 | 742               |
-| chr16-inversion | folded at 1000 bp                   | 3     | 3              | 3               | 504             | 3                 | 491               |
-| chr16-inversion | folded at 1000 bp, inversions boxed | 4     | 3              | 3               | 463             | 3                 | 463               |
+| chr15-alleles   | before                              | 439   | 88             | 299             | 18,411          | 299               | 20,360            |
+| chr15-alleles   | folded at 50 bp                     | 15    | 7              | 13              | 1,348           | 13                | 1,265             |
+| chr15-alleles   | folded at 1000 bp                   | 1     | 2              | 1               | 119             | 1                 | 119               |
+| chr1-deletion   | before                              | 1,906 | 279            | 1,385           | 106,342         | 1,385             | 106,066           |
+| chr1-deletion   | folded at 50 bp                     | 65    | 64             | 9               | 1,436           | 9                 | 1,358             |
+| chr1-deletion   | folded at 1000 bp                   | 63    | 64             | 7               | 1,234           | 7                 | 1,178             |
+| chr1-deletion   | folded at 50 bp, clustered          | 10    | 6              | 9               | 1,184           | 9                 | 1,080             |
+| chr1-deletion   | folded at 1000 bp, clustered        | 8     | 6              | 7               | 982             | 7                 | 900               |
+| chr16-inversion | before                              | 1,655 | 377            | 1,106           | 81,844          | 1,106             | 128,578           |
+| chr16-inversion | folded at 50 bp                     | 5     | 4              | 5               | 881             | 5                 | 850               |
+| chr16-inversion | folded at 1000 bp                   | 3     | 3              | 3               | 659             | 3                 | 575               |
+| chr16-inversion | folded at 1000 bp, inversions boxed | 4     | 3              | 3               | 424             | 3                 | 424               |
 
 - chr15, folded at 50 bp: insertions of 50 bp (177 haplotypes), 51 bp (2) and 99
   bp (310), deletions of 74 bp (310), 80 bp (271) and 156 bp (39), and a 159 bp

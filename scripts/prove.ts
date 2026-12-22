@@ -28,7 +28,9 @@ const linear = (basesPerPixel: number) =>
   ({
     nodes: {
       encoding: {
-        width: { scale: { domain: [0, basesPerPixel], range: [0, 1] } },
+        width: {
+          scale: { type: 'linear', domain: [0, basesPerPixel], range: [0, 1] },
+        },
       },
     },
   }) satisfies TubeMapSpec

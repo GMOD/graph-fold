@@ -116,14 +116,9 @@ function shapesSvg(layout: Layout, fold: Folded | undefined, tubes: boolean) {
   const colors = trackColors(layout, fold)
   const fill = (id: number) => colors.get(id) ?? haplotypeColor
   const parts: string[] = []
-  const { rectangles, verticalRectangles, curves, corners } = layout.shapes
+  const { rectangles, curves, turns } = layout.shapes
   const box = (x: number, y: number, w: number, h: number, id: number) =>
     `<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="${fill(id)}"`
-  for (const r of verticalRectangles) {
-    parts.push(
-      `${box(r.xStart, r.yStart, r.xEnd - r.xStart + 1, r.yEnd - r.yStart + 1, r.id)}/>`,
-    )
-  }
   for (const r of rectangles) {
     const height = r.yEnd - r.yStart + 1
     const read = tubes
@@ -159,8 +154,8 @@ function shapesSvg(layout: Layout, fold: Folded | undefined, tubes: boolean) {
       parts.push(`<path d="${c.path}" fill="${fill(c.id)}"/>`)
     }
   }
-  for (const c of corners) {
-    parts.push(`<path d="${c.path}" fill="${fill(c.id)}"/>`)
+  for (const turn of turns) {
+    parts.push(`<path d="${turn.path}" fill="${fill(turn.id)}"/>`)
   }
   const branchKind = new Map(
     (fold?.branches ?? []).flatMap(branch =>
