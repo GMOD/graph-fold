@@ -1,7 +1,13 @@
 import { execFileSync } from 'node:child_process'
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 
-import { bpLabel, foldGraph, foldProblems } from '../src/index.ts'
+import {
+  bpLabel,
+  branchGroups,
+  foldGraph,
+  foldProblems,
+  mostCommonTracks,
+} from '../src/index.ts'
 import { branchCaption, branchSize, drawTubeMap } from './draw.ts'
 import { layoutTubeMap } from './tubemap.ts'
 import { expectedBranches, windows } from './windows.ts'
@@ -95,27 +101,6 @@ function expectBranch(
   }
 }
 
-const nodeName = (step: string) => (step.startsWith('-') ? step.slice(1) : step)
-
-function mostCarried(fold: Folded, most: number) {
-  const tracks = [
-    fold.tracks[0]!,
-    ...fold.tracks
-      .slice(1)
-      .sort((a, b) => b.count - a.count)
-      .slice(0, most),
-  ]
-  const stepped = new Set(tracks.flatMap(t => t.sequence.map(nodeName)))
-  const ids = new Set(tracks.map(t => t.id))
-  const shown: Folded = {
-    ...fold,
-    tracks,
-    nodes: fold.nodes.filter(node => stepped.has(node.name)),
-    branches: fold.branches.filter(b => b.tracks.some(id => ids.has(id))),
-  }
-  return shown
-}
-
 for (const { id, title, file, drawnAt } of windows) {
   if (!existsSync(file)) {
     throw new Error(`${file} is missing; run pnpm fetch`)
@@ -206,7 +191,9 @@ for (const { id, title, file, drawnAt } of windows) {
               `${id} at ${label}, ${b.refStart}-${b.refEnd}: ${branchCaption(b)}; ${b.copies!.map(c => `${c.haplotypes} pass ${c.passes} times${c.reversed > 0 ? ` (${c.reversed} reversed)` : ''}`).join(', ')}`,
           ),
       )
-      const shown = mostCarried(fold, 8)
+      const common = mostCommonTracks(fold, window.tracks)
+      const shown: Folded = { ...fold, ...common }
+      const groups = branchGroups(fold, window.tracks)
       const basesPerPixel = Math.max(
         1,
         Math.ceil(
@@ -223,10 +210,12 @@ for (const { id, title, file, drawnAt } of windows) {
           }),
           [
             `${title}: folded at ${label}`,
-            `${count(fold.nodes.length)} nodes and ${count(fold.tracks.length)} distinct walks of ${haplotypes} walks; the reference and the ${shown.tracks.length - 1} most carried walks are drawn, with their ${shown.branches.length} of ${fold.branches.length} kept branches; ${basesPerPixel} bp to the px`,
+            common.label,
+            `${fold.branches.length} kept branches under ${groups.length} labels; ${basesPerPixel} bp to the px`,
           ],
           shown,
           true,
+          groups,
         ),
       )
     }

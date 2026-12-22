@@ -276,7 +276,66 @@ Every renderer should print the same text, so the package makes it:
 - `haplotypesBesideReference(result, tracks)`: the haplotypes the fold took
   aside from the reference's, counted as `crossingHaplotypes` counts them, which
   a branch's crossing count is of where every haplotype crosses
-- Every count a label prints is of haplotypes, never of walks
+- `branchGroups(result, tracks, { within })`: the branches under fewer labels,
+  see [Fewer labels](#fewer-labels)
+- `mostCommonTracks(result, tracks, most)`: the tracks the most haplotypes take,
+  see [Fewer tubes](#fewer-tubes)
+- Every count of carriers a label prints is of haplotypes, never of walks
+
+### Fewer labels
+
+A breakpoint a few bases away is another site, and sequence between two runs is
+a branch for each length it has, so a change many haplotypes carry can be many
+branches that few carry each. On AMY1 at 5000 bp, 55 `junction` branches at one
+place differ in length alone, none on more than 13 haplotypes. `branchGroups`
+puts them under one label,
+`junction 75 kb to 77.9 kb (55 nearby alleles), 161 haplotypes`, and the
+window's 164 branches under 58.
+
+- Two branches share a label where they have the same `form` and `kind`, both
+  continue past the window or neither does, their `refStart`, `refEnd` and
+  `beyond` each lie `within` bp of each other, and their `insertedBp` and
+  `deletedBp` each differ by `within` bp or less, or by a tenth of the larger or
+  less. Two insertions at one base can be 51 bp and 1.8 kb, so near breakpoints
+  alone are not enough
+- Each is measured against the most carried branch of its group and not against
+  the next one along, so a row of near sites does not run together
+- `within` is 50 by default. No value is right for every window: AMY1 has 58
+  labels at any distance from 50 to 200 bp, where chr14:34,543,000-34,562,000 at
+  50 bp goes from 46 to 25 at 50 bp, 20 at 100 and 16 at 200
+- A group is `{ branches, alleles, haplotypes, tracks, label }`, `branches` the
+  most carried first. Its `haplotypes` counts one that carries several of them
+  once. `alleles` counts each of a cluster's
+- The label gives the range of the group's sizes. A group of one branch has the
+  label `branchLabels` gives it
+- No branch, node or walk moves. Every branch is in one group, and the walks
+  still leave and rejoin the reference where they do. A group says its changes
+  are near each other and alike in size, not that they are one allele
+
+### Fewer tubes
+
+`mostCommonTracks` keeps the reference and the `most` tracks, 16 by default,
+that the most haplotypes take, as `{ nodes, tracks, branches, hidden, label }`.
+`nodes` and `tracks` go into `layoutTubeMap`, and `branches` are those a kept
+track carries, each with its count over the whole window.
+
+- **Print `label`.** What is hidden can be half the window:
+  `the 16 most common of 165 distinct walks: 242 of 489 haplotypes; 146 of 164 changes not shown`
+- `hidden` is `{ tracks, haplotypes, branches }`. A haplotype with one walk
+  drawn and another not is hidden
+- It takes the whole fold's groups: put a group's label at the first of its
+  `branches` that is in the kept `branches`
+
+```ts
+const { nodes, tracks: tubes, branches, label } = mostCommonTracks(fold, tracks)
+const layout = layoutTubeMap(nodes, tubes, [], layoutOptions)
+for (const group of branchGroups(fold, tracks)) {
+  const at = group.branches.find(branch => branches.includes(branch))
+  if (at) {
+    drawLabel(at, group.label)
+  }
+}
+```
 
 `foldProblems(nodes, tracks, result, ends)` lists broken invariants: a step on a
 node that is not there, a jump no branch its track carries reports, a haplotype

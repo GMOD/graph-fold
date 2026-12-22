@@ -1,9 +1,15 @@
 import { haplotypeCounter } from './haplotypes.ts'
 
-import type { Branch, BranchForm, FoldResult, WalkFields } from './types.ts'
+import type {
+  Branch,
+  BranchForm,
+  Folded,
+  FoldResult,
+  WalkFields,
+} from './types.ts'
 
 // the reference's track among a result's tracks, which its own walk keeps
-const REFERENCE_TRACK = 0
+export const REFERENCE_TRACK = 0
 
 const bare = (step: string) => (step.startsWith('-') ? step.slice(1) : step)
 
@@ -42,6 +48,18 @@ export function crossingHaplotypes<T extends WalkFields>(
   if (!fold.folded) {
     return []
   }
+  const besideReference = besideReferenceCounter(fold, tracks)
+  return crossingWalks(fold, tracks).map(walks =>
+    walks === undefined ? undefined : besideReference(walks),
+  )
+}
+
+// The walks crossingHaplotypes counts for each branch, as indices into
+// `tracks`, the reference's own left out
+export function crossingWalks<T extends WalkFields>(
+  fold: Folded<T> | Folded,
+  tracks: readonly WalkFields[],
+): (number[] | undefined)[] {
   const { nodes, tracks: folded, walks, branches } = fold
   if (tracks.length !== walks.length) {
     throw new Error(
@@ -125,7 +143,6 @@ export function crossingHaplotypes<T extends WalkFields>(
       return start >= 0 && end <= lastJunction ? [start, end] : undefined
     }
   }
-  const besideReference = besideReferenceCounter(fold, tracks)
   return branches.map(branch => {
     const site = siteOf(branch)
     if (site === undefined) {
@@ -133,20 +150,18 @@ export function crossingHaplotypes<T extends WalkFields>(
     }
     const [start, end] = site
     const carried = new Set(branch.tracks)
-    return besideReference(
-      walks.flatMap(({ track }, i) => {
-        if (track === REFERENCE_TRACK) {
-          return []
-        }
-        const junctions = walkedJunctions[track]
-        const read = readSpans[i]!
-        return carried.has(track) ||
-          (junctions?.has(start) === true && junctions.has(end)) ||
-          (read.first <= start && read.last > end)
-          ? [i]
-          : []
-      }),
-    )
+    return walks.flatMap(({ track }, i) => {
+      if (track === REFERENCE_TRACK) {
+        return []
+      }
+      const junctions = walkedJunctions[track]
+      const read = readSpans[i]!
+      return carried.has(track) ||
+        (junctions?.has(start) === true && junctions.has(end)) ||
+        (read.first <= start && read.last > end)
+        ? [i]
+        : []
+    })
   })
 }
 
@@ -156,7 +171,7 @@ export function crossingHaplotypes<T extends WalkFields>(
 // count, and those are haplotypes with a call wherever the reference is read.
 // Another walk of the reference's haplotype, as a second fragment of it in
 // the window, is the reference again and is left out with it
-function besideReferenceCounter(
+export function besideReferenceCounter(
   { walks }: { walks: readonly { track: number }[] },
   tracks: readonly WalkFields[],
 ) {

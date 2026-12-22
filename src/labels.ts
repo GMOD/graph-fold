@@ -21,7 +21,7 @@ export function bpLabel(bp: number) {
       : `${bp} bp`
 }
 
-function plural(count: number, noun: string) {
+export function plural(count: number, noun: string) {
   return `${count.toLocaleString('en-US')} ${noun}${count === 1 ? '' : 's'}`
 }
 
@@ -68,15 +68,35 @@ const FORM_NAMES: Record<BranchForm, string> = {
   'length-only': 'length only',
 }
 
-function kindName({ kind, form }: Branch) {
+export function kindName({ kind, form }: Pick<Branch, 'kind' | 'form'>) {
   return kind === 'other' ? FORM_NAMES[form] : kind
 }
 
-function clusterRange({ minLength, maxLength }: ClusterInfo) {
-  const shortest = bpLabel(minLength)
-  const longest = bpLabel(maxLength)
-  return shortest === longest ? `about ${longest}` : `${shortest} to ${longest}`
+// two lengths that differ and print the same are `about` that length
+export function rangeLabel(least: number, most: number) {
+  const shortest = bpLabel(least)
+  const longest = bpLabel(most)
+  return least === most
+    ? longest
+    : shortest === longest
+      ? `about ${longest}`
+      : `${shortest} to ${longest}`
 }
+
+function clusterRange({ minLength, maxLength }: ClusterInfo) {
+  return minLength === maxLength
+    ? `about ${bpLabel(maxLength)}`
+    : rangeLabel(minLength, maxLength)
+}
+
+export function carriersLabel(haplotypes: number, crossing?: number) {
+  return crossing === undefined
+    ? plural(haplotypes, 'haplotype')
+    : `${haplotypes.toLocaleString('en-US')} of ${plural(crossing, 'haplotype')}`
+}
+
+export const pastWindow = (open: boolean | undefined) =>
+  open === true ? ', continues past the window' : ''
 
 function sizeLabel({
   cluster,
@@ -105,12 +125,7 @@ function sizeLabel({
 // size. Given `crossing`, the haplotypes with a walk across the site, it
 // counts the carriers among those: `deletion 45.5 kb, 306 of 420 haplotypes`
 export function branchLabel(branch: Branch, crossing?: number) {
-  const cut = branch.open === true ? ', continues past the window' : ''
-  const carriers =
-    crossing === undefined
-      ? plural(branch.haplotypes, 'haplotype')
-      : `${branch.haplotypes.toLocaleString('en-US')} of ${plural(crossing, 'haplotype')}`
-  return `${[kindName(branch), sizeLabel(branch)].filter(Boolean).join(' ')}${cut}, ${carriers}`
+  return `${[kindName(branch), sizeLabel(branch)].filter(Boolean).join(' ')}${pastWindow(branch.open)}, ${carriersLabel(branch.haplotypes, crossing)}`
 }
 
 // Each branch's label, in the order of the result's branches, its carriers

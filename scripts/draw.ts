@@ -1,7 +1,7 @@
 import { bpLabel, variationLabel } from '../src/index.ts'
 import { curvePaths, nodeOutlinePath } from './tubemap.ts'
 
-import type { Branch, Folded } from '../src/index.ts'
+import type { Branch, BranchGroup, Folded } from '../src/index.ts'
 import type { layoutTubeMap } from '@jbrowse/tubemap-core'
 
 type Layout = NonNullable<ReturnType<typeof layoutTubeMap>>
@@ -241,6 +241,7 @@ export function drawTubeMap(
   lines: string[],
   fold?: Folded,
   tubesCrossBoxes = false,
+  groups?: BranchGroup[],
 ) {
   const tubes =
     fold === undefined
@@ -261,13 +262,30 @@ export function drawTubeMap(
   const scale = Math.min(1.5, (pictureWidth - 2 * margin) / natural)
   const toX = (x: number) => margin + (x - minX + 10) * scale
   const anchored = fold ? anchors(layout, fold) : []
-  const labelled = [...anchored]
-    .sort((a, b) => b.branch.haplotypes - a.branch.haplotypes)
+  // one label per group, at the most carried of its branches drawn here
+  const captions = (
+    groups ??
+    (fold?.branches ?? []).map(branch => ({
+      branches: [branch],
+      haplotypes: branch.haplotypes,
+      label: branchCaption(branch),
+    }))
+  )
+    .filter(group => group.branches.some(b => fold?.branches.includes(b)))
+    .map(({ branches, haplotypes, label }) => ({
+      haplotypes,
+      label,
+      at: branches.flatMap(b => anchored.filter(a => a.branch === b))[0],
+    }))
+  const placedCaptions = captions.flatMap(({ at, ...caption }) =>
+    at ? [{ ...caption, ...at }] : [],
+  )
+  const labelled = [...placedCaptions]
+    .sort((a, b) => b.haplotypes - a.haplotypes)
     .slice(0, labelLimit)
     .sort((a, b) => a.x - b.x)
   const rows: number[] = []
-  const labels = labelled.map(({ branch, x, y }) => {
-    const text = branchCaption(branch)
+  const labels = labelled.map(({ branch, label: text, x, y }) => {
     const width = text.length * 6.6 + 8
     const left = Math.min(
       Math.max(margin, toX(x) - width / 2),
@@ -278,10 +296,8 @@ export function drawTubeMap(
     rows[row] = left + width
     return { branch, text, left, width, row, x, y }
   })
-  const unanchored = (fold?.branches ?? []).filter(
-    branch => !anchored.some(a => a.branch === branch),
-  )
-  const unlabelled = anchored.length - labels.length
+  const unanchored = captions.filter(({ at }) => at === undefined)
+  const unlabelled = placedCaptions.length - labels.length
   const footer = [
     ...(fold
       ? [
@@ -291,10 +307,10 @@ export function drawTubeMap(
     ...tubes.map(({ folded }, i) => `tube ${i + 1}: ${variationLabel(folded)}`),
     ...unanchored
       .slice(0, 4)
-      .map(branch => `no box or band of its own: ${branchCaption(branch)}`),
+      .map(({ label }) => `no box or band of its own: ${label}`),
     ...(unlabelled > 0
       ? [
-          `${unlabelled} more ${unlabelled === 1 ? 'branch is' : 'branches are'} drawn and not labelled`,
+          `${unlabelled} more ${groups ? (unlabelled === 1 ? 'group of branches is' : 'groups of branches are') : unlabelled === 1 ? 'branch is' : 'branches are'} drawn and not labelled`,
         ]
       : []),
   ]

@@ -198,6 +198,35 @@ export interface Branch {
   site?: SiteRef
 }
 
+// branches of one form and kind whose places and sizes are near those of the
+// most carried of them, under one label
+export interface BranchGroup {
+  // the most carried first
+  branches: Branch[]
+  // the alleles of the group's branches, a cluster's each counted
+  alleles: number
+  // the distinct haplotypes that carry any of them
+  haplotypes: number
+  tracks: number[]
+  label: string
+}
+
+export interface BranchGroupOptions {
+  // how far apart, in bp, two branches' breakpoints may lie in one group
+  within?: number
+}
+
+export interface CommonTracks<T extends WalkFields = InputTrack> {
+  nodes: FoldedNode[]
+  // the reference, then the most carried first, each with the `id` it has in
+  // the fold
+  tracks: FoldedTrack<T>[]
+  // those a track here carries, each counting its carriers in the whole fold
+  branches: Branch[]
+  hidden: { tracks: number; haplotypes: number; branches: number }
+  label: string
+}
+
 export interface FoldedStep {
   step: number
   node: string

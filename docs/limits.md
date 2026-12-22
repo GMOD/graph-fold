@@ -38,7 +38,8 @@
 - **A branch counts the haplotypes of its exact breakpoints.** The alleles of
   one repeat can leave the reference a few bp apart, each a branch with its own
   count, clustered or not, so a count is the least that carry such a change and
-  not its allele frequency
+  not its allele frequency. `branchGroups` counts the near ones together, see
+  [Fewer labels](result.md#fewer-labels)
 - **An inversion's length is the reference it spans.** A walk that turns and
   jumps most of what lies between, `a -d -b e` with `b` and `d` 1 bp and 9,998
   bp between them, has an inversion of 10 kb and a deletion of 9,998 bp
@@ -57,7 +58,8 @@
 - **Sequence between two runs is not clustered.** AMY1 keeps 95 `junction`
   branches at every threshold, clustered or not, though most fall in a few
   groups: 39 between 74,978 and 75,317 bp, 17 within 40 bp of 77.9 kb, 14 within
-  50 bp of 94.1 kb and 9 within 30 bp of 72.4 kb
+  50 bp of 94.1 kb and 9 within 30 bp of 72.4 kb. `branchGroups` labels them
+  together and leaves them drawn apart
 - **An inversion inside an inversion is two inversions.** `A -D C -B E` reports
   `B` and `D` inverted and `C` not, which is the route and not the nesting. No
   window with one was found: none of the 142 windows over the inversions of the

@@ -86,8 +86,9 @@ breakpoints.
 - **chr1:103,550,000-103,800,000, AMY1.** Walks pass the same reference up to
   eight times, forward and reversed. 378 walks take the 94.2 kb jump, and at
   5000 bp with clustering 254 of them pass some reference more than once. Of its
-  166 distinct folded walks, the reference among them, the picture draws the 8
-  most carried
+  166 distinct folded walks, the reference among them, the picture draws the 16
+  most common beside the reference, 242 of 489 haplotypes, and labels its
+  branches in groups, see [Fewer labels](result.md#fewer-labels)
 
 ![chr14 folded at 1000 bp with clustering](chr14-inversion-fold-1000-clustered.png)
 

@@ -52,7 +52,8 @@ if (fold.folded) {
 ## Docs
 
 - [Input and result](docs/result.md): every field in and out, the options, and
-  labels
+  labels, with [fewer labels](docs/result.md#fewer-labels) and
+  [fewer tubes](docs/result.md#fewer-tubes) for a crowded window
 - [How a window folds](docs/folding.md): what is kept and what is merged
 - [Runs and open ends](docs/runs.md): walks as stretches, and what lies past a
   window's edge

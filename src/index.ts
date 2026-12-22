@@ -4,6 +4,8 @@ export { foldGraph } from './fold-graph.ts'
 export { foldProblems, foldRunsProblems } from './check.ts'
 export { foldRuns } from './fold-runs.ts'
 export { crossingHaplotypes, haplotypesBesideReference } from './crossing.ts'
+export { branchGroups } from './branch-groups.ts'
+export { mostCommonTracks } from './most-common.ts'
 export {
   branchLabel,
   branchLabels,
