@@ -359,8 +359,10 @@ export function carrierProblems(
   const siteKey = (at: { leaves: number; rejoins: number }) =>
     `${at.leaves}-${at.rejoins}`
   const drawnAt = new Set(
-    result.branches.flatMap(({ site }) =>
-      site === undefined ? [] : [siteKey(site)],
+    // a departure past the window is at no site between two reference steps,
+    // though beside a zero-length edge node its positions are one's
+    result.branches.flatMap(({ site, form }) =>
+      site === undefined || form === 'departure' ? [] : [siteKey(site)],
     ),
   )
   const siteProblems = [

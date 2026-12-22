@@ -110,3 +110,20 @@ describe('foldProblems finds', () => {
     ).toEqual(['no branch is at 50-50, listed as partly merged'])
   })
 })
+
+test('a departure beside a zero-length edge node is no branch at the merged site there', () => {
+  const nodes = nodesOf({ a: 200, b: 0, x: 10 })
+  const tracks = ['a b', 'a x b', 'a'].map(walk => ({
+    sequence: walk.split(' '),
+  }))
+  const table = (last: 'edge' | 'beyond') => ({
+    kinds: ['edge', 'edge', last] as const,
+    pos: [0, 0, 200],
+    reversed: [0, 0, 0],
+    ownBp: [0, 0, 150],
+    missingBp: [0, 0, 0],
+  })
+  const ends = { before: table('edge'), after: table('beyond') }
+  const fold = foldGraph(nodes, tracks, { threshold: 100, ends })
+  expect(foldProblems(nodes, tracks, fold, ends)).toEqual([])
+})
