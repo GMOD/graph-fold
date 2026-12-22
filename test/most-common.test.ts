@@ -37,14 +37,14 @@ describe('mostCommonTracks', () => {
     expect(shown.nodes.every(n => n.kind === 'reference')).toBe(true)
     expect(shown.hidden).toEqual({ tracks: 1, haplotypes: 1, branches: 1 })
     expect(shown.label).toBe(
-      'the 2 most common of 3 distinct walks: 7 of 8 haplotypes; 1 of 3 changes not shown',
+      'the reference and the 2 most common of 3 other walks: 7 of 8 haplotypes; 1 of 3 changes not shown',
     )
   })
 
   test('says so where it hides nothing', () => {
     expect(common([reference, noB, noD])).toMatchObject({
       hidden: { tracks: 0, haplotypes: 0, branches: 0 },
-      label: 'all 2 distinct walks: 2 haplotypes',
+      label: 'the reference and all 2 other walks: 2 haplotypes',
     })
   })
 
@@ -72,6 +72,29 @@ describe('mostCommonTracks', () => {
       1,
     )
     expect(shown.hidden).toEqual({ tracks: 1, haplotypes: 0, branches: 1 })
+  })
+
+  test('says the reference is drawn alone, with the haplotypes that walk as it does', () => {
+    expect(common([{ ...reference, count: 5 }]).label).toBe(
+      'the reference alone: 4 haplotypes',
+    )
+    expect(common([{ ...reference, count: 5 }, noB], 0).label).toBe(
+      'the reference alone: 4 of 5 haplotypes; 1 of 1 change not shown',
+    )
+  })
+
+  test('keeps a node a branch lists and no track steps, as the copy of reference a boxed inversion jumps', () => {
+    const boxed = nodesOf({ a: 50, b: 1160, c: 48, d: 53, e: 9, f: 6, g: 44 })
+    const tracks = ['a b c d e f g', 'd e f g -c -a'].map((walk, i) => ({
+      name: `w${i}`,
+      sequence: walk.split(' '),
+    }))
+    const fold = foldGraph(boxed, tracks, { threshold: 300, inversions: 'box' })
+    if (!fold.folded) {
+      throw new Error(fold.reason)
+    }
+    expect(fold.branches.flatMap(b => b.nodes)).toContain('inv:b')
+    expect(mostCommonTracks(fold, tracks).nodes).toEqual(fold.nodes)
   })
 
   test('refuses a number of tracks that is none', () => {

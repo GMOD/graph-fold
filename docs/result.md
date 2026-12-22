@@ -320,7 +320,7 @@ that the most haplotypes take, as `{ nodes, tracks, branches, hidden, label }`.
 track carries, each with its count over the whole window.
 
 - **Print `label`.** What is hidden can be half the window:
-  `the 16 most common of 165 distinct walks: 242 of 489 haplotypes; 146 of 164 changes not shown`
+  `the reference and the 16 most common of 165 other walks: 242 of 489 haplotypes; 146 of 164 changes not shown`
 - `hidden` is `{ tracks, haplotypes, branches }`. A haplotype with one walk
   drawn and another not is hidden
 - It takes the whole fold's groups: put a group's label at the first of its

@@ -44,17 +44,22 @@ function near(leader: Branch, branch: Branch, within: number) {
       (leader.beyond !== undefined &&
         branch.beyond !== undefined &&
         nearPlace(leader.beyond, branch.beyond))) &&
+    // one that replaces nothing has no `in place of` to give a range of
+    leader.insertedBp > 0 === branch.insertedBp > 0 &&
+    leader.deletedBp > 0 === branch.deletedBp > 0 &&
     nearSize(leader.insertedBp, branch.insertedBp, within) &&
     nearSize(leader.deletedBp, branch.deletedBp, within)
   )
 }
 
+// a replacement's size is what it inserts, as a cluster's lengths are, whichever
+// of its two sizes is the larger
 function sizeRange(branches: Branch[]) {
   const sizes = branches.flatMap(
     ({ cluster, insertedBp, deletedBp, refStart, refEnd }) =>
       cluster
         ? [cluster.minLength, cluster.maxLength]
-        : [Math.max(insertedBp, deletedBp) || refEnd - refStart],
+        : [insertedBp || deletedBp || refEnd - refStart],
   )
   return { min: least(sizes), max: most(sizes) }
 }
@@ -80,7 +85,8 @@ function groupLabel(
       : leader.insertedBp > 0 && leader.deletedBp > 0
         ? `${rangeLabel(min, max)} in place of ${rangeLabel(least(replaced), most(replaced))}`
         : rangeLabel(min, max)
-  return `${[kindName(leader), size].filter(Boolean).join(' ')} (${alleles.toLocaleString('en-US')} nearby alleles)${pastWindow(leader.open)}, ${carriersLabel(haplotypes, crossing)}`
+  const noun = leader.form === 'walk-end' ? 'places' : 'alleles'
+  return `${[kindName(leader), size].filter(Boolean).join(' ')} (${alleles.toLocaleString('en-US')} nearby ${noun})${pastWindow(leader.open)}, ${carriersLabel(haplotypes, crossing)}`
 }
 
 // The branches of `fold` under as few labels as say no more than is so of each:

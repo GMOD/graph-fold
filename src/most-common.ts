@@ -35,6 +35,9 @@ export function mostCommonTracks<T extends WalkFields>(
   const ids = new Set(shown.map(t => t.id))
   const stepped = new Set(shown.flatMap(t => t.sequence.map(nodeName)))
   const branches = fold.branches.filter(b => b.tracks.some(id => ids.has(id)))
+  // a branch can list a node no track steps, as the copy of reference a boxed
+  // inversion's walk jumps
+  const listed = new Set(branches.flatMap(b => b.nodes))
 
   const besideReference = besideReferenceCounter(fold, tracks)
   const haplotypes = besideReference([...fold.walks.keys()])
@@ -47,14 +50,22 @@ export function mostCommonTracks<T extends WalkFields>(
     branches: fold.branches.length - branches.length,
   }
   const count = (n: number) => n.toLocaleString('en-US')
+  const drawn =
+    common.length === 0
+      ? 'the reference alone'
+      : hidden.tracks === 0
+        ? `the reference and ${common.length === 1 ? 'the 1 other walk' : `all ${count(common.length)} other walks`}`
+        : `the reference and the ${count(common.length)} most common of ${count(others.length)} other walks`
   return {
-    nodes: fold.nodes.filter(node => stepped.has(node.name)),
+    nodes: fold.nodes.filter(
+      node => stepped.has(node.name) || listed.has(node.name),
+    ),
     tracks: shown,
     branches,
     hidden,
     label:
       hidden.tracks === 0
-        ? `all ${plural(others.length, 'distinct walk')}: ${plural(haplotypes, 'haplotype')}`
-        : `the ${count(common.length)} most common of ${plural(others.length, 'distinct walk')}: ${count(haplotypes - hidden.haplotypes)} of ${plural(haplotypes, 'haplotype')}; ${count(hidden.branches)} of ${plural(fold.branches.length, 'change')} not shown`,
+        ? `${drawn}: ${plural(haplotypes, 'haplotype')}`
+        : `${drawn}: ${count(haplotypes - hidden.haplotypes)} of ${plural(haplotypes, 'haplotype')}; ${count(hidden.branches)} of ${plural(fold.branches.length, 'change')} not shown`,
   }
 }

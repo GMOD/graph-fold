@@ -1,6 +1,7 @@
 import { describe, expect, test } from 'vitest'
 
 import {
+  bpLabel,
   branchGroups,
   branchLabels,
   foldGraph,
@@ -9,7 +10,12 @@ import {
 import { nodesOf } from './helpers.ts'
 import { randomCases } from './random-cases.ts'
 
-import type { FoldOptions, FoldResult, InputTrack } from '../src/index.ts'
+import type {
+  Branch,
+  FoldOptions,
+  FoldResult,
+  InputTrack,
+} from '../src/index.ts'
 
 function grouped(
   lengths: Record<string, number>,
@@ -84,6 +90,18 @@ describe('branchGroups', () => {
     ])
   })
 
+  test('sizes a replacement by what it inserts, where what it deletes is longer', () => {
+    expect(
+      labels({ a: 500, b: 400, x: 300, y: 320, e: 500 }, [
+        'a b e',
+        'a x e',
+        'a y e',
+      ]),
+    ).toEqual([
+      '300 bp to 320 bp in place of 400 bp (2 nearby alleles), 2 haplotypes',
+    ])
+  })
+
   test('measures each branch against the most carried, so a row of near sites is not one group', () => {
     const row = { a: 500, b: 40, c: 40, d: 1000, e: 500 }
     expect(
@@ -110,7 +128,7 @@ describe('branchGroups', () => {
 
   test('gives walk ends the range of their places', () => {
     expect(labels({ a: 500, b: 10, c: 500 }, ['a b c', 'a', 'a b'])).toEqual([
-      'walk end at 501 to 511 (2 nearby alleles), 2 haplotypes',
+      'walk end at 501 to 511 (2 nearby places), 2 haplotypes',
     ])
   })
 
@@ -172,6 +190,22 @@ describe('branchGroups', () => {
             }
             if (branches.length > 1) {
               several++
+              const [{ insertedBp, deletedBp }] = branches as [Branch]
+              const own = branches.flatMap(b =>
+                b.cluster
+                  ? [b.cluster.minLength, b.cluster.maxLength]
+                  : [b.insertedBp],
+              )
+              const ends = [Math.min(...own), Math.max(...own)].map(bpLabel)
+              if (
+                insertedBp > 0 &&
+                deletedBp > 0 &&
+                !ends.every(end =>
+                  label.split(' in place of ')[0]!.includes(end),
+                )
+              ) {
+                wrong.push(`${name}: ${label} inserts ${ends.join(' to ')}`)
+              }
             } else if (label !== alone[result.branches.indexOf(branches[0]!)]) {
               wrong.push(`${name}: ${label} is not the branch's own label`)
             }
