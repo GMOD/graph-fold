@@ -1,3 +1,14 @@
+## [4.8.0](https://github.com/GMOD/graph-fold/compare/v4.7.0...v4.8.0) (2026-12-22)
+
+### Bug Fixes
+
+- FoldProblems takes no departure past the window for a branch at the merged site beside a zero-length edge node ([1faaba6](https://github.com/GMOD/graph-fold/commit/1faaba60e26b313e730e3b6d77c5af0f102e9f78))
+- A group of replacements is sized by what they insert, mostCommonTracks keeps every node its branches list, and its label says the reference is drawn beside the walks it counts ([c8edb5a](https://github.com/GMOD/graph-fold/commit/c8edb5a8de2f55f437b82ee5ef61c798d2a8a278))
+
+### Features
+
+- BranchGroups labels near branches of like size together, and mostCommonTracks keeps the tracks the most haplotypes take, with what that hides ([0a0a23f](https://github.com/GMOD/graph-fold/commit/0a0a23fc67e6d9bcf2a1efaeec907ba41bc1c228))
+
 ## [4.7.0](https://github.com/GMOD/graph-fold/compare/v4.6.1...v4.7.0) (2026-12-21)
 
 ### Bug Fixes
