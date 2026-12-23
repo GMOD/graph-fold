@@ -10,7 +10,7 @@
 - `members` of a branch node, or of the backbone node before a deletion, can
   list reference nodes a walk reads between the pieces of such a change, which
   the backbone node there lists too. A host that maps an original node to the
-  one folded node that holds it now finds two
+  one folded node that holds it now finds more than one
 - A walk's `passedNodes` can list a node it jumps, where it reads a little of it
   between the pieces of a deletion, so a deletion's carrier can be among the
   walkers of the reference it deletes

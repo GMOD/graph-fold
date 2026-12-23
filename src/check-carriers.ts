@@ -49,7 +49,8 @@ function drawnRoutes(result: Folded<WalkFields>) {
   }
   // whether a walk runs against the reference: as its first and last reference
   // steps do where they agree, else as most of the bp it reads, and undefined
-  // where it reads as many each way
+  // where the bp it is not drawn reading, inside a joined change or beside a
+  // snapped one, could turn that
   const againstOf = (w: number) => {
     const steps = placed[result.walks[w]!.track] ?? []
     const on = steps.filter(step => step.index !== undefined)
@@ -57,9 +58,14 @@ function drawnRoutes(result: Folded<WalkFields>) {
       (sum, bp, k) => sum + (steps[k]!.reversed ? bp : -bp),
       0,
     )
+    const { insertedBp, passedNodes = [] } = result.walks[w]!
+    const undrawn = passedNodes.reduce(
+      (sum, { node }) => sum + bpOf(node),
+      insertedBp,
+    )
     return on[0]?.reversed === on.at(-1)?.reversed
       ? on[0]?.reversed
-      : net === 0
+      : Math.abs(net) <= undrawn
         ? undefined
         : net > 0
   }

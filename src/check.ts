@@ -236,9 +236,17 @@ function foldedProblems(
   })
   for (const branch of result.branches) {
     const where = `the branch at ${branch.refStart}-${branch.refEnd}`
-    const sizes = (branch.alleles ?? []).flatMap(a =>
-      a.insertedBp > 0 ? [a.insertedBp] : [],
+    const sizes = (branch.alleles ?? []).map(a =>
+      a.insertedBp > 0 ? a.insertedBp : a.deletedBp,
     )
+    if (
+      branch.cluster !== undefined &&
+      branch.cluster.members !== sizes.length
+    ) {
+      problems.push(
+        `${where} counts ${branch.cluster.members} alleles and lists ${sizes.length}`,
+      )
+    }
     if (
       branch.cluster !== undefined &&
       branch.cluster.haplotypes !== branch.haplotypes
@@ -247,10 +255,7 @@ function foldedProblems(
         `${where} counts ${branch.haplotypes} haplotypes and its cluster ${branch.cluster.haplotypes}`,
       )
     }
-    if (
-      branch.cluster !== undefined &&
-      sizes.length === branch.alleles?.length
-    ) {
+    if (branch.cluster !== undefined) {
       const least = sizes.reduce((m, n) => Math.min(m, n), Infinity)
       const most = sizes.reduce((m, n) => Math.max(m, n), -Infinity)
       if (
@@ -456,10 +461,15 @@ function foldedProblems(
       )
     }
     const own = ownEnds(i)
-    for (const [side, held, loaded] of [
-      ['before', own?.lead ?? 0, (own?.lead ?? 0) - (own?.hollowLead ?? 0)],
-      ['after', own?.tail ?? 0, (own?.tail ?? 0) - (own?.hollowTail ?? 0)],
-    ] as const) {
+    // the reference has no ends of its own, and its entry of `ends` is unread
+    const heldPast =
+      own === undefined
+        ? []
+        : ([
+            ['before', own.lead, own.lead - own.hollowLead],
+            ['after', own.tail, own.tail - own.hollowTail],
+          ] as const)
+    for (const [side, held, loaded] of heldPast) {
       const table = ends?.[side]
       const kind = table === undefined ? undefined : endKind(table, rowOf(i))
       const stated = table?.ownBp[rowOf(i)] ?? Number.NaN

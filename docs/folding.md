@@ -315,7 +315,7 @@ One site of the chr1 window has insertions of 56 lengths from 8.9 to 9.5 kb on
   shortest first: each at its most carried length, with the least and most own
   bp of the alleles it holds, all within the threshold of that length. Opening
   the site draws a node for each group longer than 0 bp, at its length, and
-  changes no other node
+  without `snap` changes no other node
 - foldProblems holds a band's count to the haplotypes of its tracks and its
   cluster, its range to its alleles' extremes, and every allele to the band's
   site
@@ -341,8 +341,14 @@ breakpoints of a more carried one near it:
   `largestInsertedBp` or `largestSkippedBp`
 - An allele stays at its own breakpoints where its walk would step no reference
   between it and the detour beside it, where a length-only node lies in it, and
-  at an open site. Junctions, departures past the window and inversions are not
-  snapped
+  at an open site. It stays there too where the reference it would move over
+  lies in another run of its walk, so a walk's repeats and inversions are those
+  it has without `snap`
+- Junctions, departures past the window, inversions, and a deletion between two
+  runs of a walk, as beside an inversion, are not snapped
+- Opening a site in `openSites` also draws the alleles snapped to it at their
+  own breakpoints, which changes nodes beside it, and its `cluster.groups` are
+  of the alleles drawn at the site, less any snapped from it to another
 - `result.snap` states it, which `foldProblems` reads to hold each allele to it
 
 At 50 bp, clustered, chr14:34,543,000-34,562,000 goes from 74 branches and 116

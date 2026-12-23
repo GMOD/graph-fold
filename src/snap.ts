@@ -73,15 +73,23 @@ export function snapLeaders(
 
 // the allele each of a run's detours is drawn as: its cluster's, at the
 // breakpoints of the one near it where the run still steps reference between
-// that and the detours either side, and at its own where it would not. Taken in
-// reference order, so a walk and its twin are drawn alike
+// that and the detours either side, and at its own where it would not. Nor does
+// it move over reference another run of the walk covers, `others`, which would
+// change how often the walk is drawn passing it, and so its repeats and
+// inversions. Taken in reference order, so a walk and its twin are drawn alike
 export function drawnAlleles(
   run: PlacedRun,
   detours: Detour[],
+  others: PlacedRun[],
   leaderOf: Map<string, Allele>,
   snapOf: Map<string, Allele>,
 ) {
   const drawn = new Map<Detour, Allele>()
+  const covered = (a: number, b: number) =>
+    a !== b &&
+    others.some(
+      ({ start, end }) => start < Math.max(a, b) && Math.min(a, b) < end,
+    )
   const along = inRefOrder(run, detours)
   let reached = run.start
   along.forEach((detour, k) => {
@@ -94,7 +102,11 @@ export function drawnAlleles(
         : undefined
     const next = along[k + 1]?.left ?? run.end
     const allele =
-      near !== undefined && near.left > reached && near.right < next
+      near !== undefined &&
+      near.left > reached &&
+      near.right < next &&
+      !covered(own.left, near.left) &&
+      !covered(own.right, near.right)
         ? near
         : own
     drawn.set(detour, allele)

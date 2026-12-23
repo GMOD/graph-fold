@@ -6,7 +6,7 @@ import {
   foldProblems,
   foldRuns,
 } from '../src/index.ts'
-import { nodesOf, twinOf } from './helpers.ts'
+import { nodeName, nodesOf, twinOf } from './helpers.ts'
 import { randomEndsHolding, randomSiblings } from './random.ts'
 import { stepsToRuns } from './steps-to-runs.ts'
 import { walkersWrong } from './walkers.ts'
@@ -166,6 +166,9 @@ describe('snap draws an allele at the breakpoints of a more carried one near it'
           ]),
         )
         .sort()
+    // snapping moves detours, and no other branch
+    const others = (branches: Branch[]) =>
+      facts(branches.filter(b => b.form !== 'detour'))
     let snapped = 0
     let fewer = 0
     for (let seed = 1; seed <= 1000; seed++) {
@@ -197,15 +200,17 @@ describe('snap draws an allele at the breakpoints of a more carried one near it'
           }).branches,
         ),
       ]).toEqual([seed, once])
+      const exact = foldGraph(some, tracks, options)
+      expect([seed, others(result.branches)]).toEqual([
+        seed,
+        others(exact.branches),
+      ])
       snapped += result.branches.filter(b =>
         b.alleles?.some(
           a => a.refStart !== b.refStart || a.refEnd !== b.refEnd,
         ),
       ).length
-      fewer += Number(
-        result.branches.length <
-          foldGraph(some, tracks, options).branches.length,
-      )
+      fewer += Number(result.branches.length < exact.branches.length)
     }
     expect(snapped).toBeGreaterThan(300)
     expect(fewer).toBeGreaterThan(150)
@@ -231,4 +236,113 @@ describe('snap draws an allele at the breakpoints of a more carried one near it'
       }
     }
   }, 300_000)
+
+  // a fold of walks given with their nodes' lengths, `a100 m3 n10`
+  const spelled = (
+    reference: string,
+    walks: string[],
+    options: FoldOptions = {},
+  ) => {
+    const steps = reference.split(' ')
+    const name = (step: string) => step.replace(/\d+$/, '')
+    const some = [...steps, ...walks.join(' ').split(' ')]
+      .filter(step => /\d$/.test(step))
+      .map(step => ({
+        name: nodeName(name(step)),
+        sequenceLength: Number(/\d+$/.exec(step)![0]),
+      }))
+    const tracks = [steps, ...walks.map(walk => walk.split(' '))].map(
+      (walk, i) => ({
+        name: i === 0 ? 'ref' : `h${i}`,
+        sequence: walk.map(name),
+      }),
+    )
+    const given = { threshold: 50, cluster: true, snap: 50, ...options }
+    const result = foldGraph(some, tracks, given)
+    expect(foldProblems(some, tracks, result)).toEqual([])
+    return {
+      result,
+      forms: result.branches.map(b => [b.form, b.refStart, b.refEnd]),
+    }
+  }
+
+  test('and a skip its jump covers is on no step', () => {
+    const walks = ['a e', 'a e', 'a -m n e', 'a n e']
+    const { result } = spelled('a100 m3 n10 D60 e100', walks, { threshold: 20 })
+    expect(result.branches).toHaveLength(1)
+    for (const { steps } of result.walks) {
+      for (const step of steps) {
+        expect([step.largestSkippedBp, step.passedBp ?? 0]).toEqual([0, 0])
+      }
+    }
+  })
+
+  test('not over reference another run of the walk covers, so its repeats and inversions are its own', () => {
+    const reference = 'a100 p45 q10 D200 e100 f100 g100'
+    // `p` alone is passed twice, 45 bp
+    expect(
+      spelled(reference, ['a p q e f g', 'a p q e f g', 'a p e f -q -p g'])
+        .forms,
+    ).not.toContainEqual(expect.arrayContaining(['repeat']))
+    // `p q`, 55 bp
+    expect(
+      spelled(reference, ['a p e f g', 'a p e f g', 'a p q e f -q -p g']).forms,
+    ).toContainEqual(['repeat', 100, 155])
+    expect(
+      spelled(reference, ['a p q e f g', 'a p q e f g', 'a p e f -D -q g'])
+        .forms,
+    ).toContainEqual(['inversion', 145, 355])
+  })
+
+  test('and a haplotype snapped to a site is not one that only folds there', () => {
+    const { result } = spelled('r100 s10 t100', [
+      'r X100 s t',
+      'r X s t',
+      'r y10 s Z100 t',
+    ])
+    expect(result.branches.map(b => [b.refStart, b.haplotypes])).toEqual([
+      [100, 3],
+    ])
+    expect(result.folded && result.partlyMergedSites).toEqual([])
+  })
+
+  test('and foldProblems does not take the bp a walk is drawn off its route for the way it runs', () => {
+    const { forms } = spelled('a50 q10 D200 b50 c105', [
+      'a b c',
+      'a b c',
+      'a q b -c',
+    ])
+    expect(forms).toContainEqual(['inversion', 310, 415])
+  })
+
+  test('and its node says what it replaces only where every carrier replaces that', () => {
+    const { result } = spelled('a100 b3 c200 e100', [
+      'a x80 e',
+      'a x e',
+      'a b y90 e',
+    ])
+    const [node] = result.folded
+      ? result.nodes.filter(n => n.kind === 'branch')
+      : []
+    expect(node?.cluster?.members).toBe(2)
+    expect(node).not.toHaveProperty('replaces')
+  })
+
+  test('and foldProblems holds the cluster to the sizes and number of its alleles', () => {
+    const result = fold(near, { snap: 10 })
+    const changed = (change: object) =>
+      foldProblems(nodes, near, {
+        ...result,
+        branches: result.branches.map(branch => ({
+          ...branch,
+          cluster: { ...branch.cluster!, ...change },
+        })),
+      })
+    expect(changed({ minLength: 1 })).toEqual([
+      'the branch at 103-303 spans 1-204 bp and its alleles 200-204 bp',
+    ])
+    expect(changed({ members: 77 })).toEqual([
+      'the branch at 103-303 counts 77 alleles and lists 3',
+    ])
+  })
 })

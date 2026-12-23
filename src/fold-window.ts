@@ -157,7 +157,7 @@ export function foldWindow<T extends WalkFields>(
     tracks: [referenceTrack, ...haplotypeTracks],
     members: fold.nodes.memberLists(),
     branches,
-    ...foldedSites(walks, frame, haplotypesIn, walk =>
+    ...foldedSites(drawn, frame, haplotypesIn, walk =>
       haplotypeKey(tracks, walk),
     ),
     walks: tracks.map((_, index) => walkOfInput.get(index) ?? refWalk),

@@ -35,7 +35,8 @@ function insertionVisit(
   const node = boxing
     ? nodes.insideInversion(name, detour.inserted, detour)
     : nodes.branchNode(name, detour.inserted, detour)
-  nodes.replaces(node, refPos(detour.left), refPos(detour.right))
+  const { left, right } = detour.original
+  nodes.replaces(node, refPos(left), refPos(right))
   return ownVisit(
     node,
     detour.inserted,
@@ -176,16 +177,25 @@ function foldGap(
     absorbAround(drawnAs, from, anchor.at, skipped, gapBp - groupBp)
   }
   const { left, right } = gapBetween(before, anchor)
+  // reference a snapped detour of the run jumps has no visit here, and what the
+  // walk skips or passes of it is on no step of its track
   if (!jumps.has(pair) && right > left) {
     for (const s of backbone.segmentsIn(left, right)) {
-      const visit = bySegment.get(s) ?? home
-      visit.largestSkipped = Math.max(visit.largestSkipped, refBp(left, right))
+      const visit = bySegment.get(s)
+      if (visit !== undefined) {
+        visit.largestSkipped = Math.max(
+          visit.largestSkipped,
+          refBp(left, right),
+        )
+      }
     }
     for (const [ref, turned] of passedBetween(dropped, run, before, anchor)) {
-      const visit = bySegment.get(backbone.segmentOf[ref]!) ?? home
-      const bp = refBp(ref, ref + 1)
-      visit.passed += bp
-      visit.turned += turned ? bp : 0
+      const visit = bySegment.get(backbone.segmentOf[ref]!)
+      if (visit !== undefined) {
+        const bp = refBp(ref, ref + 1)
+        visit.passed += bp
+        visit.turned += turned ? bp : 0
+      }
     }
   }
 }

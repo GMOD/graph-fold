@@ -698,25 +698,35 @@ describe('what the fold reads past an end keeps its counts true', () => {
     const entries = [
       { kind: 9, pos: 0 },
       { kind: END_KINDS.indexOf('beyond'), pos: Number.NaN },
+      // more missing than its own bp
+      { kind: END_KINDS.indexOf('beyond'), pos: 0, ownBp: 0, missingBp: 5 },
     ]
     const nowhere = END_KINDS.indexOf('nowhere')
-    const fold = (kind: number, pos: number, at: 0 | 1) => {
+    const fold = (
+      {
+        kind,
+        pos,
+        ownBp = Number.NaN,
+        missingBp = Number.NaN,
+      }: { kind: number; pos: number; ownBp?: number; missingBp?: number },
+      at: 0 | 1,
+    ) => {
       const row = <T>(own: T, other: T) =>
         at === 0 ? [own, other] : [other, own]
       const side: EndTable = {
         kinds: row(kind, nowhere),
         pos: row(pos, 0),
         reversed: [0, 0],
-        ownBp: row(Number.NaN, 0),
-        missingBp: row(Number.NaN, 0),
+        ownBp: row(ownBp, 0),
+        missingBp: row(missingBp, 0),
       }
       const tracks = row<InputTrack>(reference, hap)
       const ends = { before: side, after: side }
       const result = foldGraph(nodes, tracks, { reference: at, ends })
       return [result.folded, foldProblems(nodes, tracks, result, ends)]
     }
-    for (const { kind, pos } of entries) {
-      expect([fold(kind, pos, 0), fold(kind, pos, 1)]).toEqual([
+    for (const entry of entries) {
+      expect([fold(entry, 0), fold(entry, 1)]).toEqual([
         [true, []],
         [true, []],
       ])

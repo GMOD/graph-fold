@@ -80,8 +80,9 @@ export function drawnWalks(
 ) {
   return walks.map(walk => ({
     ...walk,
-    runs: walk.runs.map(({ detours, ...run }) => {
-      const alleles = drawnAlleles(run, detours, leaderOf, snapOf)
+    runs: walk.runs.map(({ detours, ...run }, r) => {
+      const others = walk.runs.filter((_, k) => k !== r)
+      const alleles = drawnAlleles(run, detours, others, leaderOf, snapOf)
       return {
         ...run,
         drawn: detours.map(detour => {
@@ -103,17 +104,26 @@ export type DrawnWalk = ReturnType<typeof drawnWalks>[number]
 
 // the sites walks fold into the backbone: `mergedSites` where no walk draws a
 // branch, and `partlyMergedSites` where one does, less each haplotype one of
-// whose walks draws it, which the branch counts
+// whose walks draws it, there or snapped there from beside it, which the branch
+// counts
 export function foldedSites(
-  walks: PreparedWalk[],
+  walks: DrawnWalk[],
   { refBp, endBp, siteOf }: ReferenceFrame,
   haplotypesIn: (walks: Iterable<number>) => number,
   haplotypeOf: (walk: number) => string | number,
 ) {
   const sites = new Map<string, { site: SiteRef; walks: Set<number> }>()
   const drawn = new Map<string, Set<string | number>>()
+  const draw = (key: string, walk: number) => {
+    drawn.set(key, (drawn.get(key) ?? new Set()).add(haplotypeOf(walk)))
+  }
   for (const { runs, index } of walks) {
-    for (const { anchors, detours } of runs) {
+    for (const { anchors, drawn: detours } of runs) {
+      for (const { isAllele, left, right } of detours) {
+        if (isAllele) {
+          draw(siteKeyOf(siteOf({ left, right, inserted: 0 })), index)
+        }
+      }
       // a jump over reference the walk reads in another run is a move, which
       // neither draws the site nor merges it
       const drawnPairs = new Set(
@@ -133,10 +143,7 @@ export function foldedSites(
             const site = siteOf({ left, right, inserted: 0 })
             const key = siteKeyOf(site)
             if (drawnPairs.has(pair)) {
-              drawn.set(
-                key,
-                (drawn.get(key) ?? new Set()).add(haplotypeOf(index)),
-              )
+              draw(key, index)
             } else {
               const seen = sites.get(key) ?? { site, walks: new Set() }
               sites.set(key, { site, walks: seen.walks.add(index) })

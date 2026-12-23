@@ -94,7 +94,7 @@
   Where a change came [in pieces](folding.md#the-rule), the node its own
   sequence is drawn in or folded into, a branch's or the backbone node before a
   deletion, also lists the reference nodes the walk reads between them, so a
-  reference node can be in the lists of two nodes
+  reference node can be in the lists of more than one node
 - `branches`, in reference order:
   - `form`: what the branch is. Every branch has one, and it tells apart the
     branches that share kind `other`:
