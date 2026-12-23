@@ -3,12 +3,16 @@ export interface Allele {
   right: number
   inserted: number
   beyond?: number
+  // the place of sequence a walk has between two of its runs, which leaves the
+  // reference by one node and enters it by another
+  join?: string
 }
 
-export function alleleKey({ left, right, inserted, beyond }: Allele) {
-  return beyond === undefined
+export function alleleKey({ left, right, inserted, beyond, join }: Allele) {
+  const past = beyond ?? join
+  return past === undefined
     ? `${left}:${right}:${inserted}`
-    : `${left}:${right}:${inserted}:${beyond}`
+    : `${left}:${right}:${inserted}:${past}`
 }
 
 // of two alleles at one place

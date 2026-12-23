@@ -1,4 +1,4 @@
-import { flip, ownBp } from './helpers.ts'
+import { flip, nodeName, ownBp, twinOf } from './helpers.ts'
 
 import type { FoldOptions, InputNode, InputTrack } from '../src/index.ts'
 
@@ -156,6 +156,54 @@ export function randomGraph(seed: number, placed = false) {
     inversions: random.chance(0.3) ? 'box' : 'walk',
   }
   return { nodes, tracks, options }
+}
+
+// `randomGraph(seed)` with two or three siblings of each walk: the walk with
+// some of its steps off the reference on nodes of other lengths, some of them
+// stored back to front. Alleles of one place, which two random walks seldom
+// have, are then in most graphs, between the runs of a walk too
+export function randomSiblings(seed: number) {
+  const graph = randomGraph(seed, true)
+  const { options } = graph
+  const random = seeded(seed * 104_723 + 5)
+  const reference = options.reference ?? 0
+  const onReference = new Set(graph.tracks[reference]!.sequence.map(nodeName))
+  const nodes = [...graph.nodes]
+  const other = () => {
+    const name = `s${nodes.length}`
+    nodes.push({ name, sequenceLength: 1 + random.below(400) })
+    return name
+  }
+  const siblingOf = (track: InputTrack, name: string) => {
+    const sequence = track.sequence.map(step =>
+      onReference.has(nodeName(step)) || random.chance(0.4)
+        ? step
+        : step.startsWith('-')
+          ? `-${other()}`
+          : other(),
+    )
+    const sibling: InputTrack = {
+      name,
+      sequence: random.chance(0.3) ? twinOf(sequence) : sequence,
+    }
+    return sibling
+  }
+  const siblings = graph.tracks.flatMap((track, t) =>
+    t === reference
+      ? []
+      : Array.from({ length: 2 + random.below(2) }, (_, k) =>
+          siblingOf(track, `sibling${t}.${k}`),
+        ),
+  )
+  return {
+    nodes,
+    tracks: [...graph.tracks, ...siblings],
+    options: {
+      ...options,
+      threshold: random.pick([5, 20, 50, 100]),
+      cluster: true,
+    } satisfies FoldOptions,
+  }
 }
 
 export function randomEnds(

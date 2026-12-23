@@ -6,6 +6,7 @@ import {
   randomEnds,
   randomEndsHolding,
   randomGraph,
+  randomSiblings,
   seeded,
 } from './random.ts'
 import { stepsToRuns } from './steps-to-runs.ts'
@@ -15,6 +16,7 @@ import type { Case } from './golden.ts'
 
 export const seeds = 3000
 export const runSeeds = 1000
+export const siblingSeeds = 1000
 
 export interface RandomCase extends Case {
   read: { nodes: InputNode[]; tracks: InputTrack[]; reference: number }
@@ -125,6 +127,21 @@ function edgeCases(seed: number) {
   return [...atOwn, ...atGap]
 }
 
+function siblingCases(seed: number) {
+  const { nodes, tracks, options } = randomSiblings(seed)
+  const cases: RandomCase[] =
+    seed <= siblingSeeds
+      ? [
+          {
+            name: `siblings ${seed}`,
+            read: { nodes, tracks, reference: options.reference ?? 0 },
+            fold: () => foldGraph(nodes, tracks, options),
+          },
+        ]
+      : []
+  return cases
+}
+
 export function randomCases(seed: number): RandomCase[] {
   const graph = randomGraph(seed)
   const placed = randomGraph(seed, true)
@@ -169,5 +186,6 @@ export function randomCases(seed: number): RandomCase[] {
     }),
     ...runsCases(seed),
     ...edgeCases(seed),
+    ...siblingCases(seed),
   ]
 }

@@ -23,7 +23,7 @@
 | Option              | Default | Effect                                                                                                               |
 | ------------------- | ------- | -------------------------------------------------------------------------------------------------------------------- |
 | `threshold`         | 50      | Smallest difference, in bp, kept as a branch; 1 or more                                                              |
-| `cluster`           | false   | Draw every allele of one site that carries sequence as one branch, see [Sites](folding.md#sites)                     |
+| `cluster`           | false   | Draw every allele of one site, or one junction, that carries sequence as one branch, see [Sites](folding.md#sites)   |
 | `openSites`         | none    | Sites `{ leaves, rejoins }`, or `'all'`, whose alleles join only where their lengths differ by less than `threshold` |
 | `reference`         | 0       | Index of the reference track                                                                                         |
 | `referenceRevisits` | none    | Nodes the reference passes twice in the whole graph; above 0 it won't fold, see [the gate](folding.md#the-gate)      |
@@ -292,13 +292,13 @@ Every renderer should print the same text, so the package makes it:
 
 ### Fewer labels
 
-A breakpoint a few bases away is another site, and sequence between two runs is
-a branch for each length it has, so a change many haplotypes carry can be many
-branches that few carry each. On AMY1 at 5000 bp, 55 `junction` branches at one
-place differ in length alone, none on more than 13 haplotypes. `branchGroups`
-puts them under one label,
-`junction 75 kb to 77.9 kb (55 nearby alleles), 161 haplotypes`, and the
-window's 164 branches under 58.
+A breakpoint a few bases away is another site, so a change many haplotypes carry
+can be many branches that few carry each. On chr14:34,543,000-34,562,000 at 50
+bp, clustered, nine `detour` branches in one short repeat leave and rejoin the
+reference a few bp apart, none on more than 7 haplotypes. `branchGroups` puts
+them under one label,
+`122 bp to 214 bp in place of 1 bp to 22 bp (24 nearby alleles), 26 of 462 haplotypes`,
+and the window's 46 branches under 25.
 
 - Two branches share a label where they have the same `form` and `kind`, both
   continue past the window or neither does, their `refStart`, `refEnd` and
@@ -308,9 +308,9 @@ window's 164 branches under 58.
   alone are not enough
 - Each is measured against the most carried branch of its group and not against
   the next one along, so a row of near sites does not run together
-- `within` is 50 by default. No value is right for every window: AMY1 has 58
-  labels at any distance from 50 to 200 bp, where chr14:34,543,000-34,562,000 at
-  50 bp goes from 46 to 25 at 50 bp, 20 at 100 and 16 at 200
+- `within` is 50 by default. No value is right for every window: AMY1 at 5000 bp
+  has 57 labels at any distance from 50 to 200 bp, where chr14 goes from 46
+  branches to 25 labels at 50 bp, 20 at 100 and 16 at 200
 - A group is `{ branches, alleles, haplotypes, tracks, label }`, `branches` the
   most carried first. Its `haplotypes` counts one that carries several of them
   once. `alleles` counts each of a cluster's
@@ -328,7 +328,7 @@ that the most haplotypes take, as `{ nodes, tracks, branches, hidden, label }`.
 track carries, each with its count over the whole window.
 
 - **Print `label`.** What is hidden can be half the window:
-  `the reference and the 16 most common of 165 other walks: 242 of 489 haplotypes; 146 of 164 changes not shown`
+  `the reference and the 16 most common of 98 other walks: 359 of 489 haplotypes; 57 of 74 changes not shown`
 - `hidden` is `{ tracks, haplotypes, branches }`. A haplotype with one walk
   drawn and another not is hidden
 - It takes the whole fold's groups: put a group's label at the first of its

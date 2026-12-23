@@ -136,21 +136,24 @@ export function reportWalkEnd(
 }
 
 export function reportOutsideRun(
-  { frame, branches }: Fold,
+  { frame, branches, isOpen }: Fold,
   { walk }: WalkScope,
   {
     node,
     form,
     insertedBp,
     boundary,
+    allele,
   }: {
     node: string
     form: 'overhang' | 'junction'
     insertedBp: number
     boundary: number
+    allele?: Allele | undefined
   },
 ) {
-  branches.carry(`${form}:${node}`, walk, () => ({
+  const key = `${form}:${node}`
+  branches.carry(key, walk, () => ({
     kind: 'other',
     form,
     insertedBp,
@@ -159,6 +162,14 @@ export function reportOutsideRun(
     refEnd: frame.refPos(boundary),
     nodes: [node],
   }))
+  if (allele !== undefined) {
+    branches.tallyAllele(key, walk, isOpen(allele), alleleKey(allele), {
+      refStart: frame.refPos(boundary),
+      refEnd: frame.refPos(boundary),
+      insertedBp: allele.inserted,
+      deletedBp: 0,
+    })
+  }
 }
 
 function reportLengthOnly(

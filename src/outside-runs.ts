@@ -1,7 +1,9 @@
 import { endStep, firstRef, lastRef } from './chain.ts'
+import { alleleKey } from './cluster.ts'
+import { junctionBetween } from './junctions.ts'
 import { lengthOnlyGroups } from './length-only.ts'
 import { entryOf, exitOf } from './prepare-walks.ts'
-import { bpOf, stepText } from './steps.ts'
+import { bpOf } from './steps.ts'
 import { inWalkOrder, lengthOnlyVisits, ownVisit } from './visits.ts'
 import {
   reportLengthOnlyAt,
@@ -11,6 +13,7 @@ import {
   reportWalkEnd,
 } from './walk-branches.ts'
 
+import type { Allele } from './cluster.ts'
 import type { Fold } from './fold-window.ts'
 import type { OpenEnd, PlacedRun, Side } from './prepare-walks.ts'
 import type { ReferenceFrame } from './reference.ts'
@@ -27,6 +30,7 @@ interface Unanchored {
   to: number
   bp: number
   boundary: number
+  allele?: Allele | undefined
 }
 
 function endPlace({ refNameAt }: ReferenceFrame, run: PlacedRun, side: Side) {
@@ -37,32 +41,6 @@ function endPlace({ refNameAt }: ReferenceFrame, run: PlacedRun, side: Side) {
     label: `${onRight ? 'tail' : 'lead'}:${refNameAt(ref)}`,
     flipped: run.reversed,
   } satisfies Place
-}
-
-function joinPlace(
-  { refNameAt }: ReferenceFrame,
-  before: PlacedRun,
-  run: PlacedRun,
-  backward: boolean,
-) {
-  const from = lastRef(before.anchors.at(-1)!)
-  const to = firstRef(run.anchors[0]!)
-  const flipped =
-    before.reversed === run.reversed
-      ? before.reversed
-      : to === from
-        ? backward
-        : to < from
-  const [a, b] = flipped
-    ? [
-        stepText(refNameAt(to), !run.reversed),
-        stepText(refNameAt(from), !before.reversed),
-      ]
-    : [
-        stepText(refNameAt(from), before.reversed),
-        stepText(refNameAt(to), run.reversed),
-      ]
-  return { label: `join:${a}:${b}`, flipped } satisfies Place
 }
 
 function unanchoredEnd(
@@ -94,11 +72,12 @@ function foldUnanchored(
     to,
     bp,
     boundary,
+    allele,
     hideIn,
     form,
   }: Unanchored & { hideIn?: Visit | undefined; form: 'overhang' | 'junction' },
 ) {
-  const { threshold, nodes } = fold
+  const { threshold, nodes, leaderOf } = fold
   const { walk, visits, absorbAround, hide, hideLengthOnly } = scope
   const lengthOnly = walk.lengthOnly(from, to)
   const loadedBp = bp - bpOf(lengthOnly)
@@ -112,12 +91,15 @@ function foldUnanchored(
   const own = groups.map(({ visit }) => visit)
   const groupBp = bpOf(own)
   const skipped = groups.flatMap(group => group.steps)
+  const drawnBp =
+    (allele === undefined ? undefined : leaderOf.get(alleleKey(allele)))
+      ?.inserted ?? loadedBp
   const node =
     loadedBp >= threshold || (hideIn === undefined && loadedBp > 0)
-      ? nodes.branchNode(`${place.label}:${loadedBp}`, loadedBp)
+      ? nodes.branchNode(`${place.label}:${drawnBp}`, drawnBp)
       : undefined
   const loaded =
-    node === undefined ? undefined : ownVisit(node, loadedBp, place.flipped)
+    node === undefined ? undefined : ownVisit(node, drawnBp, place.flipped)
   hideLengthOnly(bpOf(lengthOnly) - groupBp)
   if (loaded !== undefined) {
     absorbAround(loaded, from, to, skipped, bp - groupBp)
@@ -139,8 +121,9 @@ function foldUnanchored(
     reportOutsideRun(fold, scope, {
       node,
       form,
-      insertedBp: loadedBp,
+      insertedBp: drawnBp,
       boundary,
+      allele,
     })
   }
   if (own.length > 0) {
@@ -219,17 +202,9 @@ export function foldJunction(
   before: PlacedRun,
   run: PlacedRun,
 ) {
-  const { frame } = fold
   const { walk, visits } = scope
-  const first = run.anchors[0]!
-  const last = before.anchors.at(-1)!
-  const place = joinPlace(frame, before, run, walk.backward)
   foldUnanchored(fold, scope, {
-    place,
-    from: endStep(last),
-    to: first.at,
-    bp: first.bp - frame.endBp(last),
-    boundary: place.flipped ? entryOf(run) : exitOf(before),
+    ...junctionBetween(fold.frame, walk, before, run, fold.threshold),
     hideIn: visits.at(-1),
     form: 'junction',
   })

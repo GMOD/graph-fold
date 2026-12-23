@@ -279,7 +279,11 @@ One site of the chr1 window has insertions of 56 lengths from 8.9 to 9.5 kb on
   nothing
 - A walk drawn through a cluster keeps the difference in its `steps`, so its bp
   still reconcile
-- Inversions are not clustered
+- Sequence between two runs of a walk, a `junction`, joins the same way: at any
+  length, where the walks leave the reference by one end of a node and enter it
+  by one end of another. On AMY1 at 5000 bp, 55 lengths from 75 to 77.9 kb on
+  161 haplotypes, none on more than 13, are one node
+- Inversions, repeats and overhangs are not clustered
 
 ### Sites
 
@@ -293,6 +297,8 @@ One site of the chr1 window has insertions of 56 lengths from 8.9 to 9.5 kb on
   alleles join only where their lengths differ by less than the threshold, the
   most carried leading. A length cluster is no fact of the data and moves with
   the threshold; the band of a closed site does not
+- A junction has no site, so naming one in `openSites` does not open it: only
+  `'all'` does. Its `cluster.groups` say what it is drawn as then
 - A closed band's `cluster.groups` lists the nodes the site would draw open,
   shortest first: each at its most carried length, with the least and most own
   bp of the alleles it holds, all within the threshold of that length. Opening

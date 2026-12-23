@@ -90,7 +90,8 @@ export interface FoldOptions {
   // every allele of a site that carries sequence of its own is one band,
   // whatever its length; those of a site in `openSites`, or of every site
   // where it is 'all', join only where their lengths differ by less than the
-  // threshold
+  // threshold. Sequence between two runs of a walk joins as a site's alleles
+  // do, and only 'all' opens it
   cluster?: boolean
   openSites?: SiteRef[] | 'all'
   reference?: number

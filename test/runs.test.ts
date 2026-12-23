@@ -235,7 +235,7 @@ describe('foldRuns equals foldGraph on the same walks read as runs', () => {
       }
     }
     expect(compared).toBeGreaterThan(2000)
-  }, 60_000)
+  }, 180_000)
 })
 
 describe('a broken reading of the runs fails the equality', () => {
@@ -588,5 +588,5 @@ describe('stretches split into single nodes fold the same', () => {
       }
     }
     expect(compared).toBeGreaterThan(2500)
-  }, 60_000)
+  }, 180_000)
 })

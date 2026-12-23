@@ -262,14 +262,16 @@ function foldedProblems(
         )
       }
     }
-    if (branch.site !== undefined && branch.open !== true) {
+    if (branch.open !== true) {
+      // a junction has no site, and its alleles all lie where it does
+      const site = branch.site ?? {
+        leaves: branch.refStart,
+        rejoins: branch.refEnd,
+      }
       for (const allele of branch.alleles ?? []) {
-        if (
-          allele.refStart !== branch.site.leaves ||
-          allele.refEnd !== branch.site.rejoins
-        ) {
+        if (allele.refStart !== site.leaves || allele.refEnd !== site.rejoins) {
           problems.push(
-            `${where} holds an allele at ${allele.refStart}-${allele.refEnd}, off its site ${branch.site.leaves}-${branch.site.rejoins}`,
+            `${where} holds an allele at ${allele.refStart}-${allele.refEnd}, off its site ${site.leaves}-${site.rejoins}`,
           )
         }
       }

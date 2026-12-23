@@ -1,5 +1,6 @@
 import { gapBetween } from './chain.ts'
 import { alleleKey, clusterLeaders } from './cluster.ts'
+import { junctionBetween } from './junctions.ts'
 
 import type { Allele } from './cluster.ts'
 import type {
@@ -20,12 +21,15 @@ export function openSiteTest(
   siteOf: (allele: Allele) => SiteRef,
 ) {
   const opened = new Set(openSites === 'all' ? [] : openSites.map(siteKeyOf))
+  // a junction is at no site, and only every site opened opens it
   return (allele: Allele) =>
-    openSites === 'all' || opened.has(siteKeyOf(siteOf(allele)))
+    openSites === 'all' ||
+    (allele.join === undefined && opened.has(siteKeyOf(siteOf(allele))))
 }
 
 export function siteLeaders(
   walks: PreparedWalk[],
+  frame: ReferenceFrame,
   haplotypesIn: (walks: Iterable<number>) => number,
   threshold: number,
   cluster: boolean,
@@ -36,7 +40,14 @@ export function siteLeaders(
     const seen = siteWalks.get(alleleKey(site)) ?? { site, walks: new Set() }
     siteWalks.set(alleleKey(site), { site, walks: seen.walks.add(index) })
   }
-  for (const { runs, index, lead, tail } of walks) {
+  for (const walk of walks) {
+    const { runs, index, lead, tail } = walk
+    runs.slice(1).forEach((run, r) => {
+      const { allele } = junctionBetween(frame, walk, runs[r]!, run, threshold)
+      if (allele !== undefined) {
+        tallySite(allele, index)
+      }
+    })
     for (const { detours } of runs) {
       for (const { left, right, inserted, isAllele } of detours) {
         if (isAllele) {

@@ -10,7 +10,7 @@ import {
   update,
 } from './golden.ts'
 import { firstDifference } from './helpers.ts'
-import { randomCases, runSeeds, seeds } from './random-cases.ts'
+import { randomCases, runSeeds, seeds, siblingSeeds } from './random-cases.ts'
 
 import type { Results } from './golden.ts'
 
@@ -38,7 +38,7 @@ function shown(differing: string[]) {
     : `${name}${firstDifference(refolded(name), readGolden(sampled)[name])}`
 }
 
-test(`${seeds.toLocaleString('en')} seeded random graphs fold as the golden corpus stores them: plain, with ends, every site open, some nodes length only, at a threshold an end's own bp or two alleles' difference makes, and the first ${runSeeds.toLocaleString('en')} read as runs`, () => {
+test(`${seeds.toLocaleString('en')} seeded random graphs fold as the golden corpus stores them: plain, with ends, every site open, some nodes length only, at a threshold an end's own bp or two alleles' difference makes, the first ${runSeeds.toLocaleString('en')} read as runs, and the first ${siblingSeeds.toLocaleString('en')} with siblings of each walk, clustered`, () => {
   const found: Results = {}
   const sample: Results = {}
   for (let seed = 1; seed <= seeds; seed++) {
@@ -54,4 +54,4 @@ test(`${seeds.toLocaleString('en')} seeded random graphs fold as the golden corp
     goldenFailure(sampled, sample, seedGroup, () => '')
   }
   expect(goldenFailure(hashes, found, seedGroup, shown)).toBe('')
-}, 60_000)
+}, 180_000)

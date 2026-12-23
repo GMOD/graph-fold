@@ -83,6 +83,7 @@ export function foldWindow<T extends WalkFields>(
   const walks = prepareWalks(input, frame, threshold, ends)
   const { leaderOf, openLeaderOf } = siteLeaders(
     walks,
+    frame,
     haplotypesIn,
     threshold,
     cluster,

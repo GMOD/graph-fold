@@ -1,11 +1,17 @@
 import { describe, expect, test } from 'vitest'
 
-import { foldGraph } from '../src/index.ts'
+import { foldGraph, foldProblems } from '../src/index.ts'
 import { clusterProblems } from './cluster-check.ts'
-import { randomGraph } from './random.ts'
+import { nodesOf, twinOf } from './helpers.ts'
+import { randomGraph, randomSiblings } from './random.ts'
 import { readWindow, windowFiles } from './windows.ts'
 
-import type { FoldOptions, InputNode, InputTrack } from '../src/index.ts'
+import type {
+  Branch,
+  FoldOptions,
+  InputNode,
+  InputTrack,
+} from '../src/index.ts'
 
 function problems(
   nodes: InputNode[],
@@ -162,4 +168,139 @@ describe('a clustered fold draws each walk where its own fold does', () => {
     expect(fold('z')).toHaveLength(2)
     expect(fold('z', [])).toHaveLength(1)
   })
+})
+
+describe('sequence between two runs of a walk', () => {
+  const nodes = nodesOf({ r0: 100, r1: 100, r2: 100, r3: 100, x: 300, y: 900 })
+  const walks = {
+    ref: 'r0 r1 r2 r3',
+    h1: 'r0 r1 x -r3 -r2',
+    h2: 'r0 r1 x -r3 -r2',
+    h3: 'r0 r1 y -r3 -r2',
+    twin: 'r2 r3 -y -r1 -r0',
+    // leaves r2, not r3, so it lies at another place
+    elsewhere: 'r0 r1 y -r2',
+  }
+  const tracks: InputTrack[] = Object.entries(walks).map(([name, walk]) => ({
+    name,
+    sequence: walk.split(' '),
+  }))
+  const junctions = (options: FoldOptions) => {
+    const fold = foldGraph(nodes, tracks, { threshold: 100, ...options })
+    expect(foldProblems(nodes, tracks, fold)).toEqual([])
+    return fold.branches.filter(branch => branch.form === 'junction')
+  }
+
+  test('joins at any length where it leaves and enters the reference by the same nodes, each walk keeping its own bp', () => {
+    const fold = foldGraph(nodes, tracks, { threshold: 100, cluster: true })
+    const [joined, apart] = junctions({ cluster: true })
+    // two walks of 300 bp and two of 900: the shorter leads
+    expect(joined).toMatchObject({
+      nodes: ['join:r1:-r3:300'],
+      insertedBp: 300,
+      haplotypes: 4,
+      cluster: {
+        members: 2,
+        minLength: 300,
+        maxLength: 900,
+        haplotypes: 4,
+        groups: [
+          { length: 300, minLength: 300, maxLength: 300 },
+          { length: 900, minLength: 900, maxLength: 900 },
+        ],
+      },
+    })
+    expect(joined?.alleles?.map(a => [a.insertedBp, a.haplotypes])).toEqual([
+      [300, 2],
+      [900, 2],
+    ])
+    expect(apart).toMatchObject({ nodes: ['join:r1:-r2:900'], haplotypes: 1 })
+    expect(apart).not.toHaveProperty('cluster')
+    expect(
+      fold.walks.map(({ name, insertedBp }) => [name, insertedBp]),
+    ).toEqual([
+      ['ref', 0],
+      ['h1', 0],
+      ['h2', 0],
+      ['h3', 600],
+      ['twin', 600],
+      ['elsewhere', 0],
+    ])
+  })
+
+  test('is a node for each length without clustering and with every site open, which naming a site does not open', () => {
+    const lengths = (options: FoldOptions) =>
+      junctions(options).map(branch => branch.insertedBp)
+    const at = { leaves: 200, rejoins: 200 }
+    expect(lengths({})).toEqual([300, 900, 900])
+    expect(lengths({ cluster: true, openSites: 'all' })).toEqual([
+      300, 900, 900,
+    ])
+    expect(lengths({ cluster: true, openSites: [at] })).toEqual([300, 900])
+  })
+
+  test('lists as groups the nodes it is drawn as with every site open, and breaks nothing foldProblems checks, on 1,000 seeded random graphs of walks and their siblings', () => {
+    const placeOf = (branch: Branch) =>
+      `${branch.refStart} ${branch.nodes[0]!.replace(/:\d+'*$/, '')}`
+    const lengthsAt = (branches: Branch[], place: string) =>
+      branches
+        .filter(b => b.form === 'junction' && placeOf(b) === place)
+        .map(b => b.insertedBp)
+        .sort((a, b) => a - b)
+    let checked = 0
+    for (let seed = 1; seed <= 1000; seed++) {
+      const { nodes: some, tracks: walks, options } = randomSiblings(seed)
+      const closed = foldGraph(some, walks, options)
+      const open = foldGraph(some, walks, { ...options, openSites: 'all' })
+      expect([
+        seed,
+        foldProblems(some, walks, closed),
+        foldProblems(some, walks, open),
+        problems(some, walks, options, closed),
+      ]).toEqual([seed, [], [], []])
+      for (const branch of closed.branches) {
+        if (branch.form === 'junction' && branch.cluster !== undefined) {
+          checked += 1
+          expect([
+            seed,
+            branch.cluster.groups?.map(group => group.length),
+          ]).toEqual([seed, lengthsAt(open.branches, placeOf(branch))])
+        }
+      }
+    }
+    expect(checked).toBeGreaterThan(300)
+  }, 120_000)
+
+  test('is the same branches whatever the order of the walks and whichever way each is stored, on 500 of those graphs', () => {
+    const facts = (branches: Branch[]) =>
+      branches
+        .map(b =>
+          JSON.stringify([
+            b.form,
+            b.kind,
+            b.insertedBp,
+            b.deletedBp,
+            b.refStart,
+            b.refEnd,
+            b.haplotypes,
+            b.cluster,
+          ]),
+        )
+        .sort()
+    for (let seed = 1; seed <= 500; seed++) {
+      const { nodes: some, tracks: walks, options } = randomSiblings(seed)
+      const reference = options.reference ?? 0
+      const fold = (given: InputTrack[], at: number) =>
+        facts(foldGraph(some, given, { ...options, reference: at }).branches)
+      const stored = walks.map((walk, t) =>
+        t === reference ? walk : { ...walk, sequence: twinOf(walk.sequence) },
+      )
+      const once = fold(walks, reference)
+      expect([seed, fold(stored, reference)]).toEqual([seed, once])
+      expect([
+        seed,
+        fold([...walks].reverse(), walks.length - 1 - reference),
+      ]).toEqual([seed, once])
+    }
+  }, 120_000)
 })
