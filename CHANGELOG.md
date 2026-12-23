@@ -1,3 +1,10 @@
+## [6.0.1](https://github.com/GMOD/graph-fold/compare/v6.0.0...v6.0.1) (2026-12-23)
+
+### Bug Fixes
+
+- A piece of a contig that lies on one strand, with both ends departing to the other, is an inversion that ends where the walk turns, where a cut that splits a contig carrying an inversion into forward, reversed and forward records drew the reversed one as a contig on the reverse strand and no inversion: chr17:44-47 Mb HG01123#1's middle record, 46,444,458 to 45,578,419, is one. foldProblems reads such a walk the same way, by the ends given ([28b3251](https://github.com/GMOD/graph-fold/commit/28b32513d19220e979ffd74edfa230e5cc98e441))
+- `snap` draws an insertion only at one whose length is within `snap` bp or a tenth of the longer, as branchGroups groups them, where a 1.6 kb insertion at CYP2D6 was drawn through a 12.2 kb one 1 bp away and counted among its carriers ([19f5942](https://github.com/GMOD/graph-fold/commit/19f59426701eca6cd6d9f8ef947d63883c04d68e))
+
 ## [6.0.0](https://github.com/GMOD/graph-fold/compare/v5.0.0...v6.0.0) (2026-12-23)
 
 ### Bug Fixes
