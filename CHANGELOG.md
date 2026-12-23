@@ -1,3 +1,36 @@
+## [6.0.0](https://github.com/GMOD/graph-fold/compare/v5.0.0...v6.0.0) (2026-12-23)
+
+### Bug Fixes
+
+- FoldGraph leaves the reference's own entry of `ends` unread, as runs.md says, where an entry holding no end kind refused the window ([21dc394](https://github.com/GMOD/graph-fold/commit/21dc3944950d9cbc098808fd5c6a43c9b068435a))
+- FoldRuns refuses offsets that run backwards, a column of the stretches shorter than they are and own bp that are negative or not finite, where a missing `against` read as an inversion and the rest folded as if absent ([ea08cb8](https://github.com/GMOD/graph-fold/commit/ea08cb86fd68d02006efe1e38b794767b1204ee8))
+- FoldProblems takes a run that starts on the node the run before it ends on for a run of its own, where it joined the two into one stretch and reported the reference turned beside a repeat as an inversion no branch lists ([353541e](https://github.com/GMOD/graph-fold/commit/353541e118e1e6e56b12c83b19167994367074cc))
+- FoldProblems takes a step in an inversion's box as walked where a walk takes it outside, and one outside where a walk takes it in the box, an insertion in the box among them ([f026184](https://github.com/GMOD/graph-fold/commit/f0261844177be514085588100ecd8b822bc16d23))
+- Which way a walk runs counts the reference it reads between the pieces of a joined change, without which a near tie could take the wrong run for the inversion ([f76da3c](https://github.com/GMOD/graph-fold/commit/f76da3c6cf8e02576fc150044fe09bd065171344))
+- `snap` moves no detour over reference another run of its walk covers, so its repeats and inversions stay its own, credits no node with a skip the drawn jump covers, and leaves a haplotype snapped to a site out of those that only fold there ([c5cab19](https://github.com/GMOD/graph-fold/commit/c5cab19596d375bcb4a28e43799e50f74574bc35))
+
+### Chores
+
+- Test and draw with @jbrowse/tubemap-core 9.0.0, whose layouts of every window are 8.0.0's ([7dd566c](https://github.com/GMOD/graph-fold/commit/7dd566c4ee894498c4e03d2cb4a754043a07a363))
+
+### Documentation
+
+- The windows' pictures and widths are tubemap-core 8.0.0's, from 6.3.0: an inversion's tube is as wide round its turns as along its rows, and nodes and columns lie closer ([6355852](https://github.com/GMOD/graph-fold/commit/6355852100a969d688b862ef6bbcba0cbeb97ea2))
+
+### Features
+
+- **BREAKING** With `cluster`, sequence between two runs of a walk joins at any length where its walks leave and enter the reference by the same nodes, as the alleles of a site do ([72f9a1d](https://github.com/GMOD/graph-fold/commit/72f9a1da7c5aae64396eb1623aa2a10cb03095ae))
+- `snap`, with `cluster`, draws an allele at the breakpoints of a more carried one that many bp away or less ([8164b42](https://github.com/GMOD/graph-fold/commit/8164b4271d648cdcf1c3963e3a82ae4ab206c56a))
+- **BREAKING** A change the graph breaks into pieces, each under the threshold, is one detour from its first piece to its last ([1ddd13b](https://github.com/GMOD/graph-fold/commit/1ddd13bd0febee10d5e8e45d1b1720c9ef88486d))
+
+### Performance Improvements
+
+- An allele looks for its cluster's leader among those of its own breakpoints, not every leader of the window: 4,000 clustered sites fold in 0.4 s of CPU, from 1.7 s ([1734827](https://github.com/GMOD/graph-fold/commit/1734827bed730ab3ef5b1608355243c5843a886b))
+
+### Refactoring
+
+- The gap between two stretches of a run is worked out in one place, gapBetween, and crossing and most-common read a step as the fold does ([022e289](https://github.com/GMOD/graph-fold/commit/022e289fded93f8351b6c3078b55081b70d94ac9))
+
 ## [5.0.0](https://github.com/GMOD/graph-fold/compare/v4.8.0...v5.0.0) (2026-12-22)
 
 ### Bug Fixes
