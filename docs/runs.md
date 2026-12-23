@@ -58,8 +58,9 @@ const fold = foldRuns(
   a first stretch given in its `offBefore`, a length-only node named before a
   stretch with no own bp before it, listed length-only nodes whose bp are not
   its `offBefore` or one of 0 bp, a reference node of 0 bp, whose position no
-  stretch can tell from its neighbour's, and reference nodes whose starts leave
-  a gap or overlap
+  stretch can tell from its neighbour's, reference nodes whose starts leave a
+  gap or overlap, `offsets` that run backwards, a column of `stretches` shorter
+  than the last of `offsets`, and own bp that are negative or not finite
 - `foldRunsProblems(input, result)` lists the broken invariants `foldProblems`
   lists
 - Its work grows with the stretches and what lies between them, not with the

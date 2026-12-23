@@ -320,6 +320,54 @@ describe('runs the fold cannot read are refused, with the reason', () => {
     expect(foldRunsProblems(input, result)).toEqual([])
   })
 
+  test('a column of the stretches shorter than the stretches', () => {
+    const short = (column: 'starts' | 'bp' | 'against' | 'offBefore') =>
+      reason({
+        ...input,
+        stretches: {
+          ...input.stretches,
+          [column]: Array.from(input.stretches[column]).slice(0, 1),
+        },
+      })
+    expect(
+      (['starts', 'bp', 'against', 'offBefore'] as const).map(short),
+    ).toEqual([
+      'the input has 1 stretches.starts for 2 stretches',
+      'the input has 1 stretches.bp for 2 stretches',
+      'the input has 1 stretches.against for 2 stretches',
+      'the input has 1 stretches.offBefore for 2 stretches',
+    ])
+  })
+
+  test('own bp that are no number of bp', () => {
+    for (const bp of [Number.NaN, -5, Infinity]) {
+      expect(
+        reason({
+          ...input,
+          stretches: { ...input.stretches, offBefore: [0, bp] },
+        }),
+      ).toBe(`hap1 has ${bp} bp before its stretch at 1110`)
+      expect(reason({ ...input, leadBp: [bp] })).toBe(
+        `hap1 has leadBp of ${bp}`,
+      )
+      expect(reason({ ...input, tailBp: [bp] })).toBe(
+        `hap1 has tailBp of ${bp}`,
+      )
+    }
+  })
+
+  test('offsets that run backwards', () => {
+    expect(
+      reason({
+        ...input,
+        tracks: [{ name: 'hap1' }, { name: 'hap2' }],
+        offsets: [0, 2, 1],
+        leadBp: [0, 0],
+        tailBp: [0, 0],
+      }),
+    ).toBe('hap2 has stretches from 2 to 1')
+  })
+
   test('a stretch that does not start and end on reference nodes', () => {
     expect(
       reason({

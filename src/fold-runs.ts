@@ -52,6 +52,9 @@ function lengthOnlyNodes(
       : named
 }
 
+const isBp = (bp: number | undefined) =>
+  bp !== undefined && bp >= 0 && Number.isFinite(bp)
+
 function whyRunsUnreadable(
   input: RunsInput,
   { span }: ReturnType<typeof referenceIndex>,
@@ -76,6 +79,17 @@ function whyRunsUnreadable(
     [reference.starts.length, reference.nodes.length, 'reference starts'],
   ] as const
   const misshapen = shapes.find(([found, wanted]) => found !== wanted)
+  const backwards = tracks.findIndex(
+    (_, t) => !(offsets[t]! >= 0 && offsets[t + 1]! >= offsets[t]!),
+  )
+  const held = offsets[tracks.length]!
+  const short = (['starts', 'bp', 'against', 'offBefore'] as const).find(
+    column => stretches[column].length < held,
+  )
+  const unmeasured = (['leadBp', 'tailBp'] as const).flatMap(side => {
+    const t = tracks.findIndex((_, row) => !isBp(input[side][row]))
+    return t < 0 ? [] : [`${trackName(t)} has ${side} of ${input[side][t]}`]
+  })[0]
   const stretchProblem = () => {
     for (let t = 0; t < tracks.length; t++) {
       for (let k = offsets[t]!; k < offsets[t + 1]!; k++) {
@@ -83,6 +97,9 @@ function whyRunsUnreadable(
         const bp = stretches.bp[k]!
         if (span(start, bp) === undefined) {
           return `${trackName(t)} has a stretch of ${bp} bp at ${start} that does not start and end on the reference's nodes`
+        }
+        if (!isBp(stretches.offBefore[k])) {
+          return `${trackName(t)} has ${stretches.offBefore[k]} bp before its stretch at ${start}`
         }
         if (k === offsets[t] && stretches.offBefore[k] !== 0) {
           return `${trackName(t)} has ${stretches.offBefore[k]} bp before its first stretch outside leadBp`
@@ -121,9 +138,14 @@ function whyRunsUnreadable(
           ? `reference node ${nodes[gap]!.name} ends at ${starts[gap]! + nodes[gap]!.sequenceLength} and the next starts at ${starts[gap + 1]}`
           : base !== undefined && base !== starts[0]
             ? `the reference track starts at ${base} and its first node at ${starts[0]}`
-            : (stretchProblem() ??
-              whyEndsUnreadable(input.ends, tracks.length, trackName) ??
-              whyRefused(threshold, referenceRevisits, repeats))
+            : backwards >= 0
+              ? `${trackName(backwards)} has stretches from ${offsets[backwards]} to ${offsets[backwards + 1]}`
+              : short !== undefined
+                ? `the input has ${stretches[short].length} stretches.${short} for ${held} stretches`
+                : (unmeasured ??
+                  stretchProblem() ??
+                  whyEndsUnreadable(input.ends, tracks.length, trackName) ??
+                  whyRefused(threshold, referenceRevisits, repeats))
 }
 
 interface RefSpan {
