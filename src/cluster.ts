@@ -11,6 +11,7 @@ export function alleleKey({ left, right, inserted, beyond }: Allele) {
     : `${left}:${right}:${inserted}:${beyond}`
 }
 
+// of two alleles at one place
 function near(
   leader: Allele,
   allele: Allele,
@@ -18,11 +19,8 @@ function near(
   byLength: boolean,
 ) {
   return (
-    leader.left === allele.left &&
-    leader.right === allele.right &&
-    leader.beyond === allele.beyond &&
-    (Math.abs(leader.inserted - allele.inserted) < threshold ||
-      (!byLength && leader.inserted > 0 && allele.inserted > 0))
+    Math.abs(leader.inserted - allele.inserted) < threshold ||
+    (!byLength && leader.inserted > 0 && allele.inserted > 0)
   )
 }
 
@@ -36,7 +34,7 @@ export function clusterLeaders(
   threshold: number,
   open: (allele: Allele) => boolean = () => false,
 ) {
-  const leaders: Allele[] = []
+  const leadersAt = new Map<string, Allele[]>()
   const leaderOf = new Map<string, Allele>()
   const mostCarriedFirst = [...tally.values()].sort(
     (a, b) =>
@@ -46,6 +44,9 @@ export function clusterLeaders(
       a.allele.inserted - b.allele.inserted,
   )
   for (const { allele } of mostCarriedFirst) {
+    const place = alleleKey({ ...allele, inserted: 0 })
+    const leaders = leadersAt.get(place) ?? []
+    leadersAt.set(place, leaders)
     const leader = leaders.find(l => near(l, allele, threshold, open(allele)))
     leaderOf.set(alleleKey(allele), leader ?? allele)
     if (leader === undefined) {
