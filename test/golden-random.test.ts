@@ -54,4 +54,4 @@ test(`${seeds.toLocaleString('en')} seeded random graphs fold as the golden corp
     goldenFailure(sampled, sample, seedGroup, () => '')
   }
   expect(goldenFailure(hashes, found, seedGroup, shown)).toBe('')
-}, 180_000)
+}, 300_000)

@@ -264,13 +264,13 @@ export interface FoldedStep {
 
 // a folded reference node the walk is among the walkers of, though no step of
 // its track counts it there: one of 1 bp or more that it reads only in runs the
-// fold dropped, where its track has no step on the node nor on its inverted
-// copy, and every zero-length one its input steps, in a run kept or dropped,
-// whatever its track steps. The walk takes no route there and none of its bp
-// are counted there. `reversed` where it reads the node reverse complemented,
-// against the reference: more of the node's bp that way than along it, each
-// counted once whichever runs read it, or, of a zero-length node, at every
-// step it takes on it
+// fold dropped or between the pieces of one change, where its track has no step
+// on the node nor on its inverted copy, and every zero-length one its input
+// steps, in a run kept or dropped, whatever its track steps. The walk takes no
+// route there and none of its bp are counted there. `reversed` where it reads
+// the node reverse complemented, against the reference: more of the node's bp
+// that way than along it, each counted once whichever runs read it, or, of a
+// zero-length node, at every step it takes on it
 export interface PassedNode {
   node: string
   reversed: boolean

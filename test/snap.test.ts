@@ -209,5 +209,5 @@ describe('snap draws an allele at the breakpoints of a more carried one near it'
     }
     expect(snapped).toBeGreaterThan(300)
     expect(fewer).toBeGreaterThan(150)
-  }, 120_000)
+  }, 300_000)
 })

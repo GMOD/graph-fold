@@ -28,13 +28,19 @@
   999 bp folds into the reference, a difference of 1,998 bp that no branch
   reports. The walk's step there says so, with `insertedBp` and `skippedBp` of
   999 each
-- **A change the graph breaks up folds piece by piece.** Each detour between two
-  reference steps is judged alone, however short the reference between them, so
-  at 1000 bp a deletion of 1,400 bp whose walk keeps a 2 bp node in its middle
-  is two of 700 bp and folds away. At chr14:34,557,496-34,557,560, a short
-  repeat, four haplotypes gain 1.1 to 1.4 kb in 12 or 13 pieces and draw no
-  branch at 1000 bp. The bp are in the walk's `steps` and the track's
-  `variation`, which do not say they lie together
+- **A change in pieces is joined by length alone.** Pieces under the threshold
+  with little reference between them are [one detour](folding.md#the-rule), and
+  the reference the walk reads between them counts as its own sequence there,
+  which its branch does not say. A piece just under the threshold beside one
+  over it is not joined: at 1000 bp, 990 bp and 1,010 bp skipped either side of
+  2 bp read are a deletion of 1,010 bp and 990 bp folded away. Nor is a piece
+  joined to a departure past the window: at 1000 bp, 700 bp and 800 bp skipped
+  either side of 2 bp read are a deletion of 1,502 bp, and nothing where the
+  window ends inside the 800. In a short repeat the walks break at different
+  places, so joined changes there are many branches of few haplotypes:
+  chr14:34,543,000-34,562,000 at 50 bp has 233, or 74 clustered, where joining
+  none gave 143 and 46. `snap: 50` draws the 74 as 44, and
+  [`branchGroups`](result.md#fewer-labels) labels them as 25 either way
 - **A branch counts the haplotypes of its exact breakpoints.** The alleles of
   one repeat can leave the reference a few bp apart, each a branch with its own
   count, clustered or not, so a count is the least that carry such a change and
@@ -54,7 +60,7 @@
   reference say what it walks
 - **A repeat is cut where the pass count changes.** A walk with three copies of
   one stretch and two of the next gets two repeat branches, and walks with
-  different ends get different branches, so AMY1 at 5000 bp has 25 of them. They
+  different ends get different branches, so AMY1 at 5000 bp has 26 of them. They
   are not clustered
 - **A clustered junction can range widely.** Sequence between two runs joins at
   any length, as an insertion does: with `cluster`, AMY1's 95 `junction`

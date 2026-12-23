@@ -1,3 +1,4 @@
+import { joinBrokenChanges } from './broken-changes.ts'
 import { chainWalk, endStep, gapBetween, runBounds, runBp } from './chain.ts'
 import { endKind } from './ends.ts'
 import { lengthOnlyGroups } from './length-only.ts'
@@ -289,11 +290,14 @@ export function prepareWalks(
       wholeEnd(ends?.before, walk.row),
       wholeEnd(ends?.after, walk.row),
     ] as const
-    const { runs: chained, backward } = chainWalk(
-      walk,
-      offsets,
-      threshold,
-      whole,
+    const { runs: read, backward } = chainWalk(walk, offsets, threshold, whole)
+    const chained = read.map(run =>
+      joinBrokenChanges(
+        run,
+        (from, to) => walk.lengthOnly(from, to).length > 0,
+        frame,
+        threshold,
+      ),
     )
     const kept = chained.map(run => detoursOf(walk, run, frame, threshold))
     const moved = movedReference(

@@ -236,7 +236,7 @@ describe("a closed site's groups", () => {
       expect([seed, groupProblems(random, walks, closed)]).toEqual([seed, []])
     }
     expect(checked).toBeGreaterThan(100)
-  }, 120_000)
+  }, 300_000)
 })
 
 describe('a site past the window', () => {

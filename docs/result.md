@@ -90,7 +90,11 @@
     [What a tube hides](#what-a-tube-hides)
 - `members`: for each folded node, the original node names it holds. A backbone
   node lists its reference nodes in order and then the nodes of the variants
-  folded into it; an insertion lists the nodes of every allele drawn as it
+  folded into it; an insertion lists the nodes of every allele drawn as it.
+  Where a change came [in pieces](folding.md#the-rule), the node its own
+  sequence is drawn in or folded into, a branch's or the backbone node before a
+  deletion, also lists the reference nodes the walk reads between them, so a
+  reference node can be in the lists of two nodes
 - `branches`, in reference order:
   - `form`: what the branch is. Every branch has one, and it tells apart the
     branches that share kind `other`:
@@ -191,15 +195,16 @@
   lists in reference order, as `{ node, reversed }`, each reference node whose
   walkers, as the next item defines them, include the walk where no step of its
   track counts it: each node of 1 bp or more it reads only in runs the fold
-  dropped, where its track steps neither the node nor its inverted copy, and
-  each zero-length node its input steps. `reversed` is true where the walk reads
-  the node reverse complemented, against the reference: more of the node's bp
-  that way than along it, each bp counted once however many runs read it, or, of
-  a zero-length node, at every step its input takes on it. A listed node is no
-  route: the track need not step it, and listing it adds nothing to `foldedBp`,
-  `skippedBp`, `insertedBp` or the track's `variation`, as `passedBp` adds
-  nothing to a step's: the read's bp count where the rest of the dropped run's
-  do
+  dropped or between the pieces of [one change](folding.md#the-rule), as the
+  carrier of a deletion in pieces reads a little of the node it jumps, where its
+  track steps neither the node nor its inverted copy, and each zero-length node
+  its input steps. `reversed` is true where the walk reads the node reverse
+  complemented, against the reference: more of the node's bp that way than along
+  it, each bp counted once however many runs read it, or, of a zero-length node,
+  at every step its input takes on it. A listed node is no route: the track need
+  not step it, and listing it adds nothing to `foldedBp`, `skippedBp`,
+  `insertedBp` or the track's `variation`, as `passedBp` adds nothing to a
+  step's: the read's bp count where the rest of the dropped run's do
 - A reference node's walkers, the walks to count on it, as a hover's haplotypes
   do, are the walks whose input reads it, anywhere in the walk, in a run the
   fold kept or one it dropped. A walk reads a node of 1 bp or more where its
@@ -296,11 +301,11 @@ Every renderer should print the same text, so the package makes it:
 
 A breakpoint a few bases away is another site, so a change many haplotypes carry
 can be many branches that few carry each. On chr14:34,543,000-34,562,000 at 50
-bp, clustered, nine `detour` branches in one short repeat leave and rejoin the
+bp, clustered, 15 `detour` branches in one short repeat leave and rejoin the
 reference a few bp apart, none on more than 7 haplotypes. `branchGroups` puts
 them under one label,
-`122 bp to 214 bp in place of 1 bp to 22 bp (24 nearby alleles), 26 of 462 haplotypes`,
-and the window's 46 branches under 25.
+`93 bp to 190 bp in place of 2 bp to 44 bp (34 nearby alleles), 31 of 462 haplotypes`,
+and the window's 74 branches under 25.
 
 - Two branches share a label where they have the same `form` and `kind`, both
   continue past the window or neither does, their `refStart`, `refEnd` and
@@ -311,7 +316,7 @@ and the window's 46 branches under 25.
 - Each is measured against the most carried branch of its group and not against
   the next one along, so a row of near sites does not run together
 - `within` is 50 by default. No value is right for every window: AMY1 at 5000 bp
-  has 57 labels at any distance from 50 to 200 bp, where chr14 goes from 46
+  has 63 labels at any distance from 50 to 200 bp, where chr14 goes from 74
   branches to 25 labels at 50 bp, 20 at 100 and 16 at 200
 - A group is `{ branches, alleles, haplotypes, tracks, label }`, `branches` the
   most carried first. Its `haplotypes` counts one that carries several of them
@@ -330,7 +335,7 @@ that the most haplotypes take, as `{ nodes, tracks, branches, hidden, label }`.
 track carries, each with its count over the whole window.
 
 - **Print `label`.** What is hidden can be half the window:
-  `the reference and the 16 most common of 98 other walks: 359 of 489 haplotypes; 57 of 74 changes not shown`
+  `the reference and the 16 most common of 98 other walks: 359 of 489 haplotypes; 63 of 80 changes not shown`
 - `hidden` is `{ tracks, haplotypes, branches }`. A haplotype with one walk
   drawn and another not is hidden
 - It takes the whole fold's groups: put a group's label at the first of its

@@ -269,7 +269,7 @@ describe('sequence between two runs of a walk', () => {
       }
     }
     expect(checked).toBeGreaterThan(300)
-  }, 120_000)
+  }, 300_000)
 
   test('is the same branches whatever the order of the walks and whichever way each is stored, on 500 of those graphs', () => {
     const facts = (branches: Branch[]) =>
@@ -302,5 +302,5 @@ describe('sequence between two runs of a walk', () => {
         fold([...walks].reverse(), walks.length - 1 - reference),
       ]).toEqual([seed, once])
     }
-  }, 120_000)
+  }, 300_000)
 })

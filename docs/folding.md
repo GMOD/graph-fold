@@ -16,6 +16,16 @@
   - a kept detour leaves the backbone where the walk leaves it and rejoins it
     where the walk rejoins it, so the few bp an insertion replaces are a
     backbone node of their own that its walks go round
+- A change the graph breaks into pieces, each under the threshold, with a little
+  reference the walk reads between them, is one detour from the first piece to
+  the last. Of `a p m q b`, `p` and `q` 700 bp and `m` 2 bp, the walk `a m b` at
+  1000 bp is a deletion of 1,402 bp, as the walk `a b` is, and the 2 bp it reads
+  are its own sequence there, folded away. The pieces are joined where the bp
+  they insert, or the bp they skip, less the reference read between them reach
+  the threshold, and nowhere on the way does that figure fall 50 bp from its
+  highest: two deletions of 700 bp with 300 bp read between them stay two
+  changes, and fold. A detour at or over the threshold by itself, or one that
+  holds a [length-only node](#length-only-nodes), is joined to nothing
 - A run in the other direction is an inversion. It stays a block the walk takes
   reversed, `A -B C`, and is never a deletion
 - Reference a walk passes more than once is a repeat, kind `other`, with the
@@ -335,8 +345,8 @@ breakpoints of a more carried one near it:
   snapped
 - `result.snap` states it, which `foldProblems` reads to hold each allele to it
 
-At 50 bp, chr14:34,543,000-34,562,000 goes from 46 branches and 76 nodes to 19
-branches and 33 nodes. Where it draws no fewer, as on
+At 50 bp, clustered, chr14:34,543,000-34,562,000 goes from 74 branches and 116
+nodes to 44 branches and 77 nodes. Where it draws no fewer, as on
 chr1:72,298,000-72,349,000, nothing is lost by leaving it out. To keep the
 drawing exact and only have fewer labels, use
 [`branchGroups`](result.md#fewer-labels).

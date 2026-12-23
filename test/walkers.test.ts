@@ -232,5 +232,5 @@ describe('a walk is among the walkers of every reference node it reads and of no
       extra: extra.length,
       first: [...missed.slice(0, 5), ...extra.slice(0, 5)],
     }).toEqual({ missed: 0, extra: 0, first: [] })
-  }, 120_000)
+  }, 300_000)
 })

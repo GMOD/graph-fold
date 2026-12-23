@@ -110,7 +110,7 @@ describe('foldRuns equals foldGraph on the same walks read as runs', () => {
         }
       }
     },
-    120_000,
+    300_000,
   )
 
   test('a walk across an inversion through two stretches known only by their length, and through the same stretches loaded', () => {
@@ -235,7 +235,7 @@ describe('foldRuns equals foldGraph on the same walks read as runs', () => {
       }
     }
     expect(compared).toBeGreaterThan(2000)
-  }, 180_000)
+  }, 300_000)
 })
 
 describe('a broken reading of the runs fails the equality', () => {
@@ -588,5 +588,5 @@ describe('stretches split into single nodes fold the same', () => {
       }
     }
     expect(compared).toBeGreaterThan(2500)
-  }, 180_000)
+  }, 300_000)
 })

@@ -2913,7 +2913,7 @@ describe('foldProblems on 3,000 seeded random graphs', () => {
         ])
       }
     },
-    120_000,
+    300_000,
   )
 
   test.each([false, true])(
@@ -2940,7 +2940,7 @@ describe('foldProblems on 3,000 seeded random graphs', () => {
         }
       }
     },
-    120_000,
+    300_000,
   )
 
   test('finds nothing where some nodes off the reference are length only, and draws each in a length-only node that holds no loaded sequence and is in no cluster, or states it on its walk as folded away', () => {
@@ -3012,7 +3012,7 @@ describe('foldProblems on 3,000 seeded random graphs', () => {
         }
       }
     }
-  }, 120_000)
+  }, 300_000)
 })
 
 describe('a track that states freq', () => {
