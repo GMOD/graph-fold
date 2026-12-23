@@ -7,7 +7,7 @@ import {
   foldRuns,
 } from '../src/index.ts'
 import { nodesOf, twinOf } from './helpers.ts'
-import { randomSiblings } from './random.ts'
+import { randomEndsHolding, randomSiblings } from './random.ts'
 import { stepsToRuns } from './steps-to-runs.ts'
 import { walkersWrong } from './walkers.ts'
 
@@ -209,5 +209,26 @@ describe('snap draws an allele at the breakpoints of a more carried one near it'
     }
     expect(snapped).toBeGreaterThan(300)
     expect(fewer).toBeGreaterThan(150)
+  }, 300_000)
+
+  test('with ends, inversions boxed or not, and joined changes and junctions, on 150 of those graphs, breaking nothing foldProblems checks', () => {
+    // the last has a plain insertion alone where a snapped walk's is in a box
+    const seeds = [...Array.from({ length: 150 }, (_, k) => k + 1), 200_107]
+    for (const seed of seeds) {
+      const { nodes: some, tracks, options } = randomSiblings(seed, 0.2)
+      const reference = options.reference ?? 0
+      const ends = randomEndsHolding(seed, some, tracks, reference)
+      for (const inversions of ['walk', 'box'] as const) {
+        for (const threshold of [options.threshold, 200]) {
+          const given = { ...options, threshold, inversions, ends, snap: 50 }
+          const result = foldGraph(some, tracks, given)
+          expect([
+            seed,
+            foldProblems(some, tracks, result, ends),
+            walkersWrong(result, { nodes: some, tracks, reference }),
+          ]).toEqual([seed, [], []])
+        }
+      }
+    }
   }, 300_000)
 })

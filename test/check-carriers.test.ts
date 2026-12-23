@@ -143,3 +143,35 @@ test('a run that starts on the node the run before it ends on is not one stretch
   ])
   expect(foldProblems(nodes, tracks, fold)).toEqual([])
 })
+
+test.each(['walk', 'box'] as const)(
+  'foldProblems finds a step between two nodes no walk has a base on both of, inversions drawn as %s',
+  inversions => {
+    const nodes = nodesOf(lengths)
+    const tracks = ['a b c d', 'a d', 'a -c -b d'].map((walk, i) => ({
+      name: i === 0 ? 'ref' : `hap${i}`,
+      sequence: walk.split(' '),
+    }))
+    const fold = foldGraph(nodes, tracks, { threshold: 50, inversions })
+    if (!fold.folded) {
+      throw new Error(fold.reason)
+    }
+    expect(foldProblems(nodes, tracks, fold)).toEqual([])
+    // the deletion's one carrier no longer reads `d`
+    const step = {
+      step: 1,
+      node: 'd',
+      insertedBp: 0,
+      skippedBp: 100,
+      clippedBp: 0,
+      largestInsertedBp: 0,
+      largestSkippedBp: 0,
+    }
+    const walks = fold.walks.map(walk =>
+      walk.name === 'hap1' ? { ...walk, steps: [step] } : walk,
+    )
+    expect(foldProblems(nodes, tracks, { ...fold, walks })).toContain(
+      'hap1 steps from a to d, and no walk has a base on both',
+    )
+  },
+)

@@ -336,13 +336,6 @@ function foldedProblems(
     return places
   }
   const placesOn = (id: number) => placesByTrack.get(id) ?? placesFound(id)
-  const copied = (from: string, to: string) => {
-    const a = copyOf.get(nodeName(from))
-    const b = copyOf.get(nodeName(to))
-    return a === undefined && b === undefined
-      ? undefined
-      : pairKey(a ?? nodeName(from), b ?? nodeName(to))
-  }
   const holders = new Map<string, string[]>()
   for (const [name, held] of Object.entries(result.members)) {
     for (const member of held) {
@@ -364,9 +357,12 @@ function foldedProblems(
     const name = stepNode(step)
     return boxedAs.get(name) ?? name
   }
+  const boxed = (step: string) => unboxed(step) !== nodeName(step)
   const walkedSteps = new Set<string>()
+  // the pairs of nodes some walk has a base on both of, one after the other, by
+  // the nodes they stand for, and those of them some walk steps in a box or
+  // beside one
   const walkedPairs = new Set<string>()
-  // the pairs a walk steps in a box, or beside one, by the nodes they stand for
   const boxedPairs = new Set<string>()
   result.walks.forEach((walk, i) => {
     const sequence = result.tracks[walk.track]?.sequence ?? []
@@ -385,25 +381,27 @@ function foldedProblems(
     })
     sequence.forEach((step, s) => {
       if (s > 0 && based[s - 1] && based[s]) {
-        walkedSteps.add(stepKey(sequence[s - 1]!, step))
-        walkedPairs.add(pairKey(nodeName(sequence[s - 1]!), nodeName(step)))
-        const pair = [sequence[s - 1]!, step] as const
-        if (pair.some(on => unboxed(on) !== nodeName(on))) {
-          boxedPairs.add(pairKey(unboxed(pair[0]), unboxed(pair[1])))
+        const last = sequence[s - 1]!
+        const pair = pairKey(unboxed(last), unboxed(step))
+        walkedSteps.add(stepKey(last, step))
+        walkedPairs.add(pair)
+        if (boxed(last) || boxed(step)) {
+          boxedPairs.add(pair)
         }
       }
     })
   })
+  // a step in the box is walked where a walk takes it outside, and one outside
+  // where a walk takes it in the box
+  const walked = (before: string, step: string) =>
+    walkedSteps.has(stepKey(before, step)) ||
+    (boxed(before) || boxed(step) ? walkedPairs : boxedPairs).has(
+      pairKey(unboxed(before), unboxed(step)),
+    )
   for (const track of result.tracks) {
     track.sequence.forEach((step, s) => {
       const before = track.sequence[s - 1]
-      const copies = before === undefined ? undefined : copied(before, step)
-      if (
-        before !== undefined &&
-        !walkedSteps.has(stepKey(before, step)) &&
-        !(copies !== undefined && walkedPairs.has(copies)) &&
-        !boxedPairs.has(pairKey(unboxed(before), unboxed(step)))
-      ) {
+      if (before !== undefined && !walked(before, step)) {
         problems.push(
           `${track.name} steps from ${before} to ${step}, and no walk has a base on both`,
         )
