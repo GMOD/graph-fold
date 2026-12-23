@@ -1,11 +1,10 @@
 import { besideReferenceCounter, REFERENCE_TRACK } from './crossing.ts'
 import { plural } from './labels.ts'
+import { nodeName } from './steps.ts'
 
 import type { CommonTracks, Folded, WalkFields } from './types.ts'
 
 const defaultMost = 16
-
-const nodeName = (step: string) => (step.startsWith('-') ? step.slice(1) : step)
 
 // The reference's track and the `most` others that the most haplotypes take,
 // with the nodes they step and the branches they carry, for a window of more

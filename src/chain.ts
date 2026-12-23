@@ -27,6 +27,15 @@ export function lastRef({ from, to, reversed }: Anchor) {
   return reversed ? from : to - 1
 }
 
+// the reference between two consecutive stretches of one run, from `left` up to
+// `right`, whichever way the run reads it
+export function gapBetween(before: Anchor, after: Anchor) {
+  return {
+    left: Math.min(lastRef(before), firstRef(after)) + 1,
+    right: Math.max(lastRef(before), firstRef(after)),
+  }
+}
+
 export function endStep({ from, to, at }: Anchor) {
   return at + to - from
 }

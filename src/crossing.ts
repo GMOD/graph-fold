@@ -1,4 +1,5 @@
 import { haplotypeCounter } from './haplotypes.ts'
+import { isReversedStep, nodeName } from './steps.ts'
 
 import type {
   Branch,
@@ -10,8 +11,6 @@ import type {
 
 // the reference's track among a result's tracks, which its own walk keeps
 export const REFERENCE_TRACK = 0
-
-const bare = (step: string) => (step.startsWith('-') ? step.slice(1) : step)
 
 // the forms whose site lies between two reference nodes of the window: a walk
 // end, an overhang, a junction and a departure lie at a walk's end or between
@@ -68,18 +67,18 @@ export function crossingWalks<T extends WalkFields>(
   }
   const byName = new Map(nodes.map(node => [node.name, node]))
   const reference = folded[0]?.sequence ?? []
-  const backbone = new Map(reference.map((step, i) => [bare(step), i]))
+  const backbone = new Map(reference.map((step, i) => [nodeName(step), i]))
   const lastJunction = reference.length - 2
   // a step's index on the reference and whether it runs against it; an
   // inverted copy stands for its reference node, turned
   const place = (step: string) => {
-    const node = byName.get(bare(step))
-    const index = backbone.get(node?.invertedOf ?? bare(step))
+    const node = byName.get(nodeName(step))
+    const index = backbone.get(node?.invertedOf ?? nodeName(step))
     return index === undefined
       ? undefined
       : {
           index,
-          reversed: step.startsWith('-') !== (node?.invertedOf !== undefined),
+          reversed: isReversedStep(step) !== (node?.invertedOf !== undefined),
         }
   }
   const walkedJunctions = folded.map(({ sequence }) => {
@@ -109,7 +108,7 @@ export function crossingWalks<T extends WalkFields>(
     let last = -Infinity
     folded[track]?.sequence.forEach((step, k) => {
       const at = place(step)
-      const length = byName.get(bare(step))?.sequenceLength ?? 0
+      const length = byName.get(nodeName(step))?.sequenceLength ?? 0
       const differ = differs.get(k)
       const readBp =
         length - (differ?.skippedBp ?? 0) - (differ?.clippedBp ?? 0)

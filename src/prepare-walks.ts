@@ -1,11 +1,4 @@
-import {
-  chainWalk,
-  endStep,
-  firstRef,
-  lastRef,
-  runBounds,
-  runBp,
-} from './chain.ts'
+import { chainWalk, endStep, gapBetween, runBounds, runBp } from './chain.ts'
 import { endKind } from './ends.ts'
 import { lengthOnlyGroups } from './length-only.ts'
 import { bpOf } from './steps.ts'
@@ -225,8 +218,7 @@ function detoursOf(
     if (pair > 0) {
       const before = run.anchors[pair - 1]!
       const inserted = anchor.bp - endBp(before)
-      const left = Math.min(lastRef(before), firstRef(anchor)) + 1
-      const right = Math.max(lastRef(before), firstRef(anchor))
+      const { left, right } = gapBetween(before, anchor)
       const deleted = refBp(left, right)
       const held = { from: endStep(before), to: anchor.at }
       const lengthOnly = walk.lengthOnly(held.from, held.to)

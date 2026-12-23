@@ -1,4 +1,4 @@
-import { firstRef, lastRef } from './chain.ts'
+import { gapBetween } from './chain.ts'
 import { alleleKey, clusterLeaders } from './cluster.ts'
 
 import type { Allele } from './cluster.ts'
@@ -114,8 +114,7 @@ export function foldedSites(
       anchors.forEach((anchor, pair) => {
         const before = anchors[pair - 1]
         if (before !== undefined) {
-          const left = Math.min(lastRef(before), firstRef(anchor)) + 1
-          const right = Math.max(lastRef(before), firstRef(anchor))
+          const { left, right } = gapBetween(before, anchor)
           if (
             !movedPairs.has(pair) &&
             (anchor.bp > endBp(before) || refBp(left, right) > 0)

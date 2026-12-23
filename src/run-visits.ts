@@ -1,4 +1,4 @@
-import { endStep, firstRef, lastRef } from './chain.ts'
+import { endStep, gapBetween } from './chain.ts'
 import { foldJunction, foldWalkEnd } from './outside-runs.ts'
 import { inRefOrder, piecesOf } from './prepare-walks.ts'
 import { bpOf } from './steps.ts'
@@ -130,8 +130,7 @@ function passedBetween(
   before: Anchor,
   anchor: Anchor,
 ) {
-  const left = Math.min(lastRef(before), firstRef(anchor)) + 1
-  const right = Math.max(lastRef(before), firstRef(anchor))
+  const { left, right } = gapBetween(before, anchor)
   const leaves = endStep(before)
   const turnedAt = new Map<number, boolean>()
   for (const { from, to, reversed, at } of dropped) {
@@ -176,8 +175,7 @@ function foldGap(
   } else {
     absorbAround(drawnAs, from, anchor.at, skipped, gapBp - groupBp)
   }
-  const left = Math.min(lastRef(before), firstRef(anchor)) + 1
-  const right = Math.max(lastRef(before), firstRef(anchor))
+  const { left, right } = gapBetween(before, anchor)
   if (!jumps.has(pair) && right > left) {
     for (const s of backbone.segmentsIn(left, right)) {
       const visit = bySegment.get(s) ?? home
