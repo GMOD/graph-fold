@@ -22,6 +22,7 @@ const nodes = nodesOf({
   f: 100,
   x: 80,
   y: 300,
+  z: 85,
 })
 
 const tracksOf = (...walks: string[]): InputTrack[] =>
@@ -107,7 +108,7 @@ describe('snap draws an allele at the breakpoints of a more carried one near it'
       'a b d e f',
       'a b d e f',
       'a b x d e f',
-      'a y d e f',
+      'a z d e f',
     )
     // of two carried alike, the first on the reference leads
     expect(places(fold(unlike, { snap: 10 }).branches)).toEqual([
@@ -118,7 +119,7 @@ describe('snap draws an allele at the breakpoints of a more carried one near it'
     const tight = tracksOf(
       'a x b c d e f',
       'a x b c d e f',
-      'a b y c d e f',
+      'a b z c d e f',
       'a x b d e f',
     )
     const result = fold(tight, { snap: 10 })
@@ -142,6 +143,25 @@ describe('snap draws an allele at the breakpoints of a more carried one near it'
       ['deletion', 100, 303, 2],
       ['deletion', 103, 303, 2],
     ])
+  })
+
+  test('and an insertion only at one whose length is within `snap` bp or a tenth of its own, so none is drawn through another 1 bp away and far longer', () => {
+    const insertions = (own: number, snap: number) => {
+      const { result } = spelled(
+        'r5000 s1 t5000',
+        ['r X12200 s t', 'r X s t', `r s Y${own} t`],
+        { threshold: 1000, snap },
+      )
+      return result.branches.map(b => [b.insertedBp, b.haplotypes])
+    }
+    const apart = (own: number) => [
+      [12_200, 2],
+      [own, 1],
+    ]
+    expect(insertions(1600, 50)).toEqual(apart(1600))
+    expect(insertions(10_979, 50)).toEqual(apart(10_979))
+    expect(insertions(10_980, 50)).toEqual([[12_200, 3]])
+    expect(insertions(10_979, 1221)).toEqual([[12_200, 3]])
   })
 
   test('for foldRuns as for foldGraph', () => {
@@ -212,7 +232,7 @@ describe('snap draws an allele at the breakpoints of a more carried one near it'
       ).length
       fewer += Number(result.branches.length < exact.branches.length)
     }
-    expect(snapped).toBeGreaterThan(300)
+    expect(snapped).toBeGreaterThan(200)
     expect(fewer).toBeGreaterThan(150)
   }, 300_000)
 

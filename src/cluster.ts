@@ -8,6 +8,12 @@ export interface Allele {
   join?: string
 }
 
+// two sizes are near within `within` bp or a tenth of the larger. Breakpoints
+// alone do not say it: two insertions at one base can be 51 bp and 1.8 kb
+export function nearSize(a: number, b: number, within: number) {
+  return Math.abs(a - b) <= Math.max(within, Math.max(a, b) / 10)
+}
+
 export function alleleKey({ left, right, inserted, beyond, join }: Allele) {
   const past = beyond ?? join
   return past === undefined

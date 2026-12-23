@@ -1,4 +1,4 @@
-import { alleleKey } from './cluster.ts'
+import { alleleKey, nearSize } from './cluster.ts'
 import { inRefOrder } from './prepare-walks.ts'
 
 import type { Allele } from './cluster.ts'
@@ -9,8 +9,10 @@ import type { ReferenceFrame } from './reference.ts'
 // breakpoints it is drawn at: each of the two within `snap` bp and together
 // moved by less than the threshold, so that what a walk is drawn off its own
 // route there is a difference the fold hides anywhere. Alleles join only their
-// like, one that inserts, one that deletes or one that does both, and an open
-// one is drawn at its own breakpoints
+// like, one that inserts, one that deletes or one that does both, of near
+// lengths where they insert, so that a walk is not drawn through sequence of
+// another size than its own that lies beside it. An open one is drawn at its
+// own breakpoints
 export function snapLeaders(
   walks: PreparedWalk[],
   leaderOf: Map<string, Allele>,
@@ -42,6 +44,7 @@ export function snapLeaders(
       right <= snap &&
       left + right < threshold &&
       leader.inserted > 0 === allele.inserted > 0 &&
+      nearSize(leader.inserted, allele.inserted, snap) &&
       leader.right > leader.left === allele.right > allele.left
     )
   }

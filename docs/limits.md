@@ -39,8 +39,9 @@
   window ends inside the 800. In a short repeat the walks break at different
   places, so joined changes there are many branches of few haplotypes:
   chr14:34,543,000-34,562,000 at 50 bp has 233, or 74 clustered, where joining
-  none gave 143 and 46. `snap: 50` draws the 74 as 44, and
-  [`branchGroups`](result.md#fewer-labels) labels them as 25 either way
+  none gave 143 and 46. `snap: 50` draws the 74 as 50.
+  [`branchGroups`](result.md#fewer-labels) puts the 74 under 25 labels and the
+  50 under 24
 - **A branch counts the haplotypes of its exact breakpoints.** The alleles of
   one repeat can leave the reference a few bp apart, each a branch with its own
   count, clustered or not, so a count is the least that carry such a change and

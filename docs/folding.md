@@ -340,7 +340,10 @@ breakpoints of a more carried one near it:
   together move by less than the threshold, so a walk is never drawn further off
   its route than a difference the fold hides anywhere
 - An insertion joins only insertions, a deletion only deletions and a
-  replacement only replacements
+  replacement only replacements, and those that insert only where the two
+  lengths are within `snap` bp or a tenth of the longer, so a 1.6 kb insertion
+  is not drawn as a 12.2 kb one 1 bp away. Of a site's alleles, drawn as one at
+  any length, the most carried one's is compared
 - The branch is at the most carried allele's breakpoints, and its `alleles` list
   each at its own, with its haplotypes: the count of a snapped branch is of all
   of them, and says no haplotype has that allele alone
@@ -360,7 +363,7 @@ breakpoints of a more carried one near it:
 - `result.snap` states it, which `foldProblems` reads to hold each allele to it
 
 At 50 bp, clustered, chr14:34,543,000-34,562,000 goes from 74 branches and 116
-nodes to 44 branches and 77 nodes. Where it draws no fewer, as on
+nodes to 50 branches and 88 nodes. Where it draws no fewer, as on
 chr1:72,298,000-72,349,000, nothing is lost by leaving it out. To keep the
 drawing exact and only have fewer labels, use
 [`branchGroups`](result.md#fewer-labels).

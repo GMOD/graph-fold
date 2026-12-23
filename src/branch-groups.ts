@@ -1,3 +1,4 @@
+import { nearSize } from './cluster.ts'
 import {
   besideReferenceCounter,
   crossingWalks,
@@ -26,11 +27,6 @@ const least = (values: number[]) =>
   values.reduce((a, b) => Math.min(a, b), Infinity)
 const most = (values: number[]) =>
   values.reduce((a, b) => Math.max(a, b), -Infinity)
-
-// two sizes are near within `within` bp or a tenth of the larger. Breakpoints
-// alone do not say it: two insertions at one base can be 51 bp and 1.8 kb
-const nearSize = (a: number, b: number, within: number) =>
-  Math.abs(a - b) <= Math.max(within, Math.max(a, b) / 10)
 
 function near(leader: Branch, branch: Branch, within: number) {
   const nearPlace = (a: number, b: number) => Math.abs(a - b) <= within
