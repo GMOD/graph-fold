@@ -127,3 +127,19 @@ test('a departure beside a zero-length edge node is no branch at the merged site
   const fold = foldGraph(nodes, tracks, { threshold: 100, ends })
   expect(foldProblems(nodes, tracks, fold, ends)).toEqual([])
 })
+
+test('a run that starts on the node the run before it ends on is not one stretch of reference turned', () => {
+  // `b` is a repeat, `c` an inversion, and `a`, turned beside the repeat, is
+  // under the threshold
+  const nodes = nodesOf({ a: 3, b: 60, c: 500, d: 5, e: 900 })
+  const tracks = [
+    { name: 'ref', sequence: ['a', 'b', 'c', 'd', 'e'] },
+    { name: 'hap1', sequence: ['e', '-c', '-b', '-b', '-a'] },
+  ]
+  const fold = foldGraph(nodes, tracks, { threshold: 50 })
+  expect(fold.branches.map(b => [b.form, b.nodes])).toContainEqual([
+    'inversion',
+    ['c'],
+  ])
+  expect(foldProblems(nodes, tracks, fold)).toEqual([])
+})

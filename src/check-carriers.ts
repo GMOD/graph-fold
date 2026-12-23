@@ -210,7 +210,10 @@ function turnedProblems(
   for (const [k, step] of (placed[track] ?? []).entries()) {
     if (step.index !== undefined) {
       const turned = against !== undefined && step.reversed !== against
-      const onward = last !== undefined && step.index > last !== step.reversed
+      // one stepped again is where another run starts
+      const onward =
+        last !== undefined &&
+        (step.reversed ? step.index < last : step.index > last)
       if (turned && (ended || !onward)) {
         stretches.push([])
       }
