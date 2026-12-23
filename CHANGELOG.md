@@ -1,3 +1,9 @@
+## [6.1.0](https://github.com/GMOD/graph-fold/compare/v6.0.1...v6.1.0) (2026-12-23)
+
+### Features
+
+- `joinPieces: false` folds each piece of a change the graph breaks up away, and `clusterJunctions: false` draws a branch for each length of a junction, as 5.0.0 did, for a host whose other views do not read changes as 6.0.0 does yet; both are on by default ([c1b50dd](https://github.com/GMOD/graph-fold/commit/c1b50dd9db5cf4228e7feb854b2e424bd938d96e))
+
 ## [6.0.1](https://github.com/GMOD/graph-fold/compare/v6.0.0...v6.0.1) (2026-12-23)
 
 ### Bug Fixes
