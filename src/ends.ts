@@ -7,10 +7,13 @@ export function endKind(table: EndTable, row: number) {
   return typeof kind === 'number' ? END_KINDS[kind] : kind
 }
 
+// `unread` is the row no walk is folded by, the reference's among foldGraph's
+// tracks, which may hold anything
 export function whyEndsUnreadable(
   ends: WalkEnds | undefined,
   walks: number,
   nameOf: (row: number) => string,
+  unread?: number,
 ) {
   const problems = (['before', 'after'] as const).flatMap(side => {
     const table = ends?.[side]
@@ -28,7 +31,7 @@ export function whyEndsUnreadable(
     const rows = Array.from(
       { length: table === undefined || short !== undefined ? 0 : walks },
       (_, row) => row,
-    )
+    ).filter(row => row !== unread)
     const unknown = rows.find(
       row =>
         table !== undefined &&

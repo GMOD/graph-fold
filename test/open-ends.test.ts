@@ -692,6 +692,36 @@ describe('what the fold reads past an end keeps its counts true', () => {
       ),
     ).toBeUndefined()
   })
+
+  test("the reference's own entry is unread, whatever it holds and wherever its track is", () => {
+    const hap = { name: 'hap1', sequence: ['c', 'd'] }
+    const entries = [
+      { kind: 9, pos: 0 },
+      { kind: END_KINDS.indexOf('beyond'), pos: Number.NaN },
+    ]
+    const nowhere = END_KINDS.indexOf('nowhere')
+    const fold = (kind: number, pos: number, at: 0 | 1) => {
+      const row = <T>(own: T, other: T) =>
+        at === 0 ? [own, other] : [other, own]
+      const side: EndTable = {
+        kinds: row(kind, nowhere),
+        pos: row(pos, 0),
+        reversed: [0, 0],
+        ownBp: row(Number.NaN, 0),
+        missingBp: row(Number.NaN, 0),
+      }
+      const tracks = row<InputTrack>(reference, hap)
+      const ends = { before: side, after: side }
+      const result = foldGraph(nodes, tracks, { reference: at, ends })
+      return [result.folded, foldProblems(nodes, tracks, result, ends)]
+    }
+    for (const { kind, pos } of entries) {
+      expect([fold(kind, pos, 0), fold(kind, pos, 1)]).toEqual([
+        [true, []],
+        [true, []],
+      ])
+    }
+  })
 })
 
 // Departures past the window's edge at three HPRC v2.1 windows on GRCh38, at

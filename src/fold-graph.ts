@@ -126,8 +126,11 @@ export function foldGraph<N extends InputNode, T extends InputTrack>(
     window.refNames.length === 0
       ? `there is no reference walk at track ${reference}`
       : (missing ??
-        whyEndsUnreadable(ends, tracks.length, row =>
-          trackName(tracks[row]!, row),
+        whyEndsUnreadable(
+          ends,
+          tracks.length,
+          row => trackName(tracks[row]!, row),
+          reference,
         ) ??
         whyRefused(
           threshold,
