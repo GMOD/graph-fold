@@ -325,7 +325,8 @@ export function prepareWalks(
       ...walk,
       backward,
       runs,
-      mostlyReversed: mostlyReversedOf(runs, backward, refBp),
+      // of all the reference the walk reads, that inside a joined change too
+      mostlyReversed: mostlyReversedOf(read, backward, refBp),
       lead: endState(ends?.before, walk.row, {
         shortRun:
           !whole[0] &&

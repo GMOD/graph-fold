@@ -240,3 +240,17 @@ test.each([
   },
   300_000,
 )
+
+test('the reference read between the pieces counts in which way a walk runs', () => {
+  const nodes = nodesOf({ a: 500, p: 700, m: 40, q: 700, b: 500, c: 1020 })
+  const tracks = [
+    { name: 'ref', sequence: ['a', 'p', 'm', 'q', 'b', 'c'] },
+    // 1,040 bp forward, 40 of them `m`, and 1,020 reversed
+    { name: 'h1', sequence: ['a', 'm', 'b', '-c'] },
+  ]
+  const { branches } = folded(nodes, tracks, { threshold: 1000 })
+  expect(branches.map(b => [b.form, b.refStart, b.refEnd])).toEqual([
+    ['detour', 500, 1940],
+    ['inversion', 2440, 3460],
+  ])
+})
