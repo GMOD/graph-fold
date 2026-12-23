@@ -254,3 +254,17 @@ test('the reference read between the pieces counts in which way a walk runs', ()
     ['inversion', 2440, 3460],
   ])
 })
+
+test('joinPieces: false folds each piece away, from steps as from runs', () => {
+  const { nodes, reference, walk } = pieces('d700 m2 d700')
+  const tracks = [{ name: 'ref', sequence: reference }, { sequence: walk }]
+  const options = { threshold: 1000, joinPieces: false }
+  const fold = folded(nodes, tracks, options)
+  expect(detours(fold)).toEqual([])
+  expect(fold.mergedSites).toHaveLength(2)
+  const runs = foldRuns(stepsToRuns(nodes, tracks, 0).input, options)
+  expect(runs.branches).toEqual([])
+  expect(detours(folded(nodes, tracks, { threshold: 1000 }))).toEqual([
+    'deletion +0 -1402 at 5000',
+  ])
+})

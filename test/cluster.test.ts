@@ -191,6 +191,17 @@ describe('sequence between two runs of a walk', () => {
     return fold.branches.filter(branch => branch.form === 'junction')
   }
 
+  test('unless clusterJunctions is false, which draws a branch for each length, with no cluster', () => {
+    const apart = junctions({ cluster: true, clusterJunctions: false })
+    expect(apart.map(b => b.cluster)).toEqual(apart.map(() => undefined))
+    expect(apart.map(b => b.insertedBp).filter(bp => bp < 1000)).toEqual(
+      expect.arrayContaining([300, 900]),
+    )
+    expect(apart).toEqual(
+      junctions({ cluster: false, clusterJunctions: false }),
+    )
+  })
+
   test('joins at any length where it leaves and enters the reference by the same nodes, each walk keeping its own bp', () => {
     const fold = foldGraph(nodes, tracks, { threshold: 100, cluster: true })
     const [joined, apart] = junctions({ cluster: true })

@@ -91,7 +91,7 @@ export interface FoldOptions {
   // whatever its length; those of a site in `openSites`, or of every site
   // where it is 'all', join only where their lengths differ by less than the
   // threshold. Sequence between two runs of a walk joins as a site's alleles
-  // do, and only 'all' opens it
+  // do unless `clusterJunctions` is false, and only 'all' opens it
   cluster?: boolean
   openSites?: SiteRef[] | 'all'
   // with `cluster`, how far apart in bp the breakpoints of two alleles may lie
@@ -99,6 +99,12 @@ export interface FoldOptions {
   // at most, and together moved by less than the threshold. 0, no walk is drawn
   // leaving or rejoining the reference but where it does
   snap?: number
+  // whether a change the graph breaks into pieces, each under the threshold, is
+  // one detour. false folds each piece away
+  joinPieces?: boolean
+  // whether `cluster` joins sequence between two runs of a walk. false draws a
+  // branch for each length it has
+  clusterJunctions?: boolean
   reference?: number
   referenceRevisits?: number
   inversions?: 'walk' | 'box'

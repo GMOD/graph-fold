@@ -120,6 +120,8 @@ export function foldGraph<N extends InputNode, T extends InputTrack>(
     ends,
     openSites,
     snap = 0,
+    joinPieces = true,
+    clusterJunctions = true,
   } = options
   refuseFreq(tracks)
   const { window, missing } = stepsWindow(nodes, tracks, reference)
@@ -146,6 +148,8 @@ export function foldGraph<N extends InputNode, T extends InputTrack>(
         ends,
         openSites,
         snap,
+        joinPieces,
+        clusterJunctions,
       })
     : unfolded(nodes, tracks, threshold, reason)
 }

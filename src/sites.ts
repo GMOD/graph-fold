@@ -27,8 +27,11 @@ export function siteLeaders(
   walks: PreparedWalk[],
   frame: ReferenceFrame,
   haplotypesIn: (walks: Iterable<number>) => number,
-  threshold: number,
-  cluster: boolean,
+  {
+    threshold,
+    cluster,
+    clusterJunctions,
+  }: { threshold: number; cluster: boolean; clusterJunctions: boolean },
   isOpen: (allele: Allele) => boolean,
 ) {
   const siteWalks = new Map<string, { site: Allele; walks: Set<number> }>()
@@ -40,7 +43,7 @@ export function siteLeaders(
     const { runs, index, lead, tail } = walk
     runs.slice(1).forEach((run, r) => {
       const { allele } = junctionBetween(frame, walk, runs[r]!, run, threshold)
-      if (allele !== undefined) {
+      if (clusterJunctions && allele !== undefined) {
         tallySite(allele, index)
       }
     })

@@ -25,7 +25,8 @@
   the threshold, and nowhere on the way does that figure fall 50 bp from its
   highest: two deletions of 700 bp with 300 bp read between them stay two
   changes, and fold. A detour at or over the threshold by itself, or one that
-  holds a [length-only node](#length-only-nodes), is joined to nothing
+  holds a [length-only node](#length-only-nodes), is joined to nothing.
+  `joinPieces: false` joins none, and folds each piece away
 - A run in the other direction is an inversion. It stays a block the walk takes
   reversed, `A -B C`, and is never a deletion
 - Reference a walk passes more than once is a repeat, kind `other`, with the
@@ -299,10 +300,11 @@ One site of the chr1 window has insertions of 56 lengths from 8.9 to 9.5 kb on
   still reconcile
 - Breakpoints a few bp apart, as in a short repeat, are other sites, and each is
   drawn unless `snap` is given, see [Near breakpoints](#near-breakpoints)
-- Sequence between two runs of a walk, a `junction`, joins the same way: at any
-  length, where the walks leave the reference by one end of a node and enter it
-  by one end of another. On AMY1 at 5000 bp, 55 lengths from 75 to 77.9 kb on
-  161 haplotypes, none on more than 13, are one node
+- Sequence between two runs of a walk, a `junction`, joins the same way, unless
+  `clusterJunctions` is false: at any length, where the walks leave the
+  reference by one end of a node and enter it by one end of another. On AMY1 at
+  5000 bp, 55 lengths from 75 to 77.9 kb on 161 haplotypes, none on more than
+  13, are one node
 - Inversions, repeats and overhangs are not clustered
 
 ### Sites

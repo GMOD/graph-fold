@@ -203,8 +203,16 @@ export function foldJunction(
   run: PlacedRun,
 ) {
   const { walk, visits } = scope
+  const { allele, ...held } = junctionBetween(
+    fold.frame,
+    walk,
+    before,
+    run,
+    fold.threshold,
+  )
   foldUnanchored(fold, scope, {
-    ...junctionBetween(fold.frame, walk, before, run, fold.threshold),
+    ...held,
+    allele: fold.clusterJunctions ? allele : undefined,
     hideIn: visits.at(-1),
     form: 'junction',
   })

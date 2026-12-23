@@ -26,6 +26,8 @@
 | `cluster`           | false   | Draw every allele of one site, or one junction, that carries sequence as one branch, see [Sites](folding.md#sites)                                     |
 | `openSites`         | none    | Sites `{ leaves, rejoins }`, or `'all'`, whose alleles join only where their lengths differ by less than `threshold`                                   |
 | `snap`              | 0       | With `cluster`, draw an allele at the breakpoints of a more carried one this many bp away or less, see [Near breakpoints](folding.md#near-breakpoints) |
+| `joinPieces`        | true    | Whether a change the graph breaks into pieces, each under `threshold`, is [one detour](folding.md#the-rule); false folds each piece away               |
+| `clusterJunctions`  | true    | Whether `cluster` joins a junction's lengths; false draws a branch for each, see [Clustering](folding.md#clustering)                                   |
 | `reference`         | 0       | Index of the reference track                                                                                                                           |
 | `referenceRevisits` | none    | Nodes the reference passes twice in the whole graph; above 0 it won't fold, see [the gate](folding.md#the-gate)                                        |
 | `inversions`        | 'walk'  | How an inversion is drawn, see [Inversions](folding.md#inversions)                                                                                     |

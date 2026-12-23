@@ -303,6 +303,7 @@ export function prepareWalks(
   frame: ReferenceFrame,
   threshold: number,
   ends: WalkEnds | undefined,
+  joinPieces: boolean,
 ) {
   const { offsets, endBp, refBp } = frame
   return walks.map(walk => {
@@ -311,14 +312,16 @@ export function prepareWalks(
       wholeEnd(ends?.after, walk.row),
     ] as const
     const { runs: read, backward } = chainWalk(walk, offsets, threshold, whole)
-    const chained = read.map(run =>
-      joinBrokenChanges(
-        run,
-        (from, to) => walk.lengthOnly(from, to).length > 0,
-        frame,
-        threshold,
-      ),
-    )
+    const chained = joinPieces
+      ? read.map(run =>
+          joinBrokenChanges(
+            run,
+            (from, to) => walk.lengthOnly(from, to).length > 0,
+            frame,
+            threshold,
+          ),
+        )
+      : read
     const kept = chained.map(run => detoursOf(walk, run, frame, threshold))
     const moved = movedReference(
       chained,

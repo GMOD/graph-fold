@@ -54,12 +54,15 @@ export interface FoldWindowOptions {
   ends: WalkEnds | undefined
   openSites: readonly SiteRef[] | 'all' | undefined
   snap: number
+  joinPieces: boolean
+  clusterJunctions: boolean
 }
 
 export interface Fold {
   frame: ReferenceFrame
   threshold: number
   boxed: boolean
+  clusterJunctions: boolean
   isOpen: (allele: Allele) => boolean
   leaderOf: Map<string, Allele>
   backbone: Backbone
@@ -77,18 +80,26 @@ export function foldWindow<T extends WalkFields>(
     walks: input,
     taken,
   }: FoldWindow<T>,
-  { threshold, cluster, boxed, ends, openSites = [], snap }: FoldWindowOptions,
+  {
+    threshold,
+    cluster,
+    boxed,
+    ends,
+    openSites = [],
+    snap,
+    joinPieces,
+    clusterJunctions,
+  }: FoldWindowOptions,
 ) {
   const haplotypesIn = haplotypeCounter(tracks)
   const frame = referenceFrame(refNames, refLengths, refBase)
   const isOpen = openSiteTest(openSites, frame.siteOf)
-  const walks = prepareWalks(input, frame, threshold, ends)
+  const walks = prepareWalks(input, frame, threshold, ends, joinPieces)
   const { leaderOf, openLeaderOf } = siteLeaders(
     walks,
     frame,
     haplotypesIn,
-    threshold,
-    cluster,
+    { threshold, cluster, clusterJunctions },
     isOpen,
   )
   const snapOf = snapLeaders(walks, leaderOf, isOpen, haplotypesIn, frame, {
@@ -101,6 +112,7 @@ export function foldWindow<T extends WalkFields>(
     frame,
     threshold,
     boxed,
+    clusterJunctions,
     isOpen,
     leaderOf,
     backbone,

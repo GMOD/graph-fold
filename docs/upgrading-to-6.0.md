@@ -1,5 +1,9 @@
 # From 5.x to 6.0.0
 
+From 6.1.0, `joinPieces: false` and `clusterJunctions: false` turn off the first
+and the fourth of these changes, for a host whose other views do not read
+changes so yet.
+
 - A change the graph breaks into pieces, each under the threshold, with a little
   reference the walk reads between them, is [one detour](folding.md#the-rule)
   where it folded away: a deletion of 1.4 kb whose walk keeps 2 bp in its middle
