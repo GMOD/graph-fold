@@ -1,6 +1,11 @@
 import { alleleKey } from './cluster.ts'
 
-import type { BranchRegistry, BranchTally, Passes } from './branches.ts'
+import type {
+  BranchDraft,
+  BranchRegistry,
+  BranchTally,
+  Passes,
+} from './branches.ts'
 import type { Allele } from './cluster.ts'
 import type { NodeRegistry } from './node-registry.ts'
 import type { Branch, BranchCopies, ClusterInfo, LengthGroup } from './types.ts'
@@ -17,9 +22,19 @@ function tracksOf(walks: Iterable<number>, trackOfWalk: Map<number, number>) {
   )
 }
 
-function lengthGroupsOf(tally: BranchTally, openLeaderOf: Map<string, Allele>) {
+// the nodes the branch's site draws open. An allele snapped to it from other
+// breakpoints is drawn at its own then
+function lengthGroupsOf(
+  tally: BranchTally,
+  { refStart, refEnd }: BranchDraft,
+  openLeaderOf: Map<string, Allele>,
+) {
   const groups = new Map<string, LengthGroup>()
-  for (const [key, { allele }] of tally.alleles) {
+  const here = [...tally.alleles].filter(
+    ([, { allele }]) =>
+      allele.refStart === refStart && allele.refEnd === refEnd,
+  )
+  for (const [key, { allele }] of here) {
     const leader = openLeaderOf.get(key)
     const length = leader?.inserted ?? allele.insertedBp
     const at = leader === undefined ? key : alleleKey(leader)
@@ -35,6 +50,7 @@ function lengthGroupsOf(tally: BranchTally, openLeaderOf: Map<string, Allele>) {
 
 function clusterOf(
   tally: BranchTally | undefined,
+  draft: BranchDraft,
   { haplotypesIn, openLeaderOf }: Listing,
 ) {
   const alleles = [...(tally?.alleles.values() ?? [])].map(
@@ -55,7 +71,7 @@ function clusterOf(
           haplotypes: haplotypesIn(tally.walks),
           ...(tally.open
             ? {}
-            : { groups: lengthGroupsOf(tally, openLeaderOf) }),
+            : { groups: lengthGroupsOf(tally, draft, openLeaderOf) }),
         }
       : undefined
   return info === undefined
@@ -135,7 +151,7 @@ export function listBranches(
       })),
     )
     .map(({ key, draft, walks }) => {
-      const clustered = clusterOf(tallies.get(key), listing)
+      const clustered = clusterOf(tallies.get(key), draft, listing)
       if (clustered !== undefined) {
         for (const name of draft.nodes) {
           nodes.setCluster(name, clustered.cluster)

@@ -10,3 +10,6 @@
 - `foldRuns` refuses, with a reason, `offsets` that run backwards, a column of
   `stretches` shorter than the last of them, and own bp that are negative or not
   finite, which it folded as if they were not there
+- `snap`, 0 by default, draws an allele at the breakpoints of a more carried one
+  a few bp away, see [Near breakpoints](folding.md#near-breakpoints). Without it
+  every walk is still drawn leaving and rejoining the reference where it does

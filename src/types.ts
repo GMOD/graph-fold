@@ -94,6 +94,11 @@ export interface FoldOptions {
   // do, and only 'all' opens it
   cluster?: boolean
   openSites?: SiteRef[] | 'all'
+  // with `cluster`, how far apart in bp the breakpoints of two alleles may lie
+  // for the less carried to be drawn at the other's: each of the two this far
+  // at most, and together moved by less than the threshold. 0, no walk is drawn
+  // leaving or rejoining the reference but where it does
+  snap?: number
   reference?: number
   referenceRevisits?: number
   inversions?: 'walk' | 'box'
@@ -296,6 +301,8 @@ interface FoldSummary {
 
 export interface Folded<T extends WalkFields = InputTrack> extends FoldSummary {
   folded: true
+  // where the fold was given one above 0, with `cluster`
+  snap?: number
   nodes: FoldedNode[]
   tracks: FoldedTrack<T>[]
   mergedSites: MergedSite[]

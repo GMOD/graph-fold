@@ -261,6 +261,7 @@ export function foldRuns<T extends WalkFields>(
     referenceRevisits,
     inversions = 'walk',
     openSites,
+    snap = 0,
   } = options
   refuseFreq(input.tracks)
   const index = referenceIndex(input)
@@ -273,6 +274,7 @@ export function foldRuns<T extends WalkFields>(
           boxed: inversions === 'box',
           ends: input.ends,
           openSites,
+          snap,
         })
       : unfolded(
           input.reference.nodes,

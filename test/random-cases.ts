@@ -129,6 +129,7 @@ function edgeCases(seed: number) {
 
 function siblingCases(seed: number) {
   const { nodes, tracks, options } = randomSiblings(seed)
+  const shifted = randomSiblings(seed, 0.2)
   const cases: RandomCase[] =
     seed <= siblingSeeds
       ? [
@@ -136,6 +137,19 @@ function siblingCases(seed: number) {
             name: `siblings ${seed}`,
             read: { nodes, tracks, reference: options.reference ?? 0 },
             fold: () => foldGraph(nodes, tracks, options),
+          },
+          {
+            name: `snapped ${seed}`,
+            read: {
+              nodes: shifted.nodes,
+              tracks: shifted.tracks,
+              reference: shifted.options.reference ?? 0,
+            },
+            fold: () =>
+              foldGraph(shifted.nodes, shifted.tracks, {
+                ...shifted.options,
+                snap: 20,
+              }),
           },
         ]
       : []

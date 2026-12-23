@@ -162,12 +162,19 @@ export function randomGraph(seed: number, placed = false) {
 // some of its steps off the reference on nodes of other lengths, some of them
 // stored back to front. Alleles of one place, which two random walks seldom
 // have, are then in most graphs, between the runs of a walk too
-export function randomSiblings(seed: number) {
+// `dropped` is the chance a sibling leaves out each reference step of 20 bp or
+// less, so that it breaks a few bp from its walk
+export function randomSiblings(seed: number, dropped = 0) {
   const graph = randomGraph(seed, true)
   const { options } = graph
   const random = seeded(seed * 104_723 + 5)
   const reference = options.reference ?? 0
   const onReference = new Set(graph.tracks[reference]!.sequence.map(nodeName))
+  const short = new Set(
+    graph.nodes.flatMap(({ name, sequenceLength = 0 }) =>
+      onReference.has(name) && sequenceLength <= 20 ? [name] : [],
+    ),
+  )
   const nodes = [...graph.nodes]
   const other = () => {
     const name = `s${nodes.length}`
@@ -175,7 +182,13 @@ export function randomSiblings(seed: number) {
     return name
   }
   const siblingOf = (track: InputTrack, name: string) => {
-    const sequence = track.sequence.map(step =>
+    const kept =
+      dropped > 0
+        ? track.sequence.filter(
+            step => !(short.has(nodeName(step)) && random.chance(dropped)),
+          )
+        : track.sequence
+    const sequence = kept.map(step =>
       onReference.has(nodeName(step)) || random.chance(0.4)
         ? step
         : step.startsWith('-')

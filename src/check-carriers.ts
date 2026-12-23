@@ -364,8 +364,14 @@ export function carrierProblems(
   const drawnAt = new Set(
     // a departure past the window is at no site between two reference steps,
     // though beside a zero-length edge node its positions are one's
-    result.branches.flatMap(({ site, form }) =>
-      site === undefined || form === 'departure' ? [] : [siteKey(site)],
+    result.branches.flatMap(({ site, form, alleles = [] }) =>
+      site === undefined || form === 'departure'
+        ? []
+        : [
+            siteKey(site),
+            // an allele snapped to the branch is drawn from its own site
+            ...alleles.map(({ refStart, refEnd }) => `${refStart}-${refEnd}`),
+          ],
     ),
   )
   const siteProblems = [

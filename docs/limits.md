@@ -39,7 +39,8 @@
   one repeat can leave the reference a few bp apart, each a branch with its own
   count, clustered or not, so a count is the least that carry such a change and
   not its allele frequency. `branchGroups` counts the near ones together, see
-  [Fewer labels](result.md#fewer-labels)
+  [Fewer labels](result.md#fewer-labels), and `snap` draws them as one, see
+  [Near breakpoints](folding.md#near-breakpoints)
 - **An inversion's length is the reference it spans.** A walk that turns and
   jumps most of what lies between, `a -d -b e` with `b` and `d` 1 bp and 9,998
   bp between them, has an inversion of 10 kb and a deletion of 9,998 bp
@@ -73,7 +74,7 @@
   the walk steps it, since no branch reports it reversed
 - **Close breakpoints leave short backbone nodes.** The chr1 window keeps a 1 bp
   node between a deletion's end and a replacement's end one bp apart; chr14
-  keeps one of 1 bp and C4 ones of 6 and 9 bp
+  keeps one of 1 bp and C4 ones of 6 and 9 bp. `snap` leaves fewer
 - **A walk that lies wholly inside an inversion** takes every step reversed, as
   does a walk written against the reference. The fold cannot tell them apart,
   reports no inversion for either, and draws both reversed over the merged

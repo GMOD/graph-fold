@@ -279,6 +279,8 @@ One site of the chr1 window has insertions of 56 lengths from 8.9 to 9.5 kb on
   nothing
 - A walk drawn through a cluster keeps the difference in its `steps`, so its bp
   still reconcile
+- Breakpoints a few bp apart, as in a short repeat, are other sites, and each is
+  drawn unless `snap` is given, see [Near breakpoints](#near-breakpoints)
 - Sequence between two runs of a walk, a `junction`, joins the same way: at any
   length, where the walks leave the reference by one end of a node and enter it
   by one end of another. On AMY1 at 5000 bp, 55 lengths from 75 to 77.9 kb on
@@ -307,6 +309,37 @@ One site of the chr1 window has insertions of 56 lengths from 8.9 to 9.5 kb on
 - foldProblems holds a band's count to the haplotypes of its tracks and its
   cluster, its range to its alleles' extremes, and every allele to the band's
   site
+
+### Near breakpoints
+
+By default every walk is drawn leaving and rejoining the reference where it
+does, so the alleles of a short repeat, which break a few bp apart from one
+haplotype to the next, are a branch each with a reference node of a few bp
+between them. `snap: 50`, with `cluster: true`, draws an allele at the
+breakpoints of a more carried one near it:
+
+- Each of its two breakpoints is within `snap` bp of the other's, and the two
+  together move by less than the threshold, so a walk is never drawn further off
+  its route than a difference the fold hides anywhere
+- An insertion joins only insertions, a deletion only deletions and a
+  replacement only replacements
+- The branch is at the most carried allele's breakpoints, and its `alleles` list
+  each at its own, with its haplotypes: the count of a snapped branch is of all
+  of them, and says no haplotype has that allele alone
+- The bp a walk is drawn off its route are in its `steps`, as `insertedBp` and
+  `skippedBp`. They can be all of a short reference node, and are not in
+  `largestInsertedBp` or `largestSkippedBp`
+- An allele stays at its own breakpoints where its walk would step no reference
+  between it and the detour beside it, where a length-only node lies in it, and
+  at an open site. Junctions, departures past the window and inversions are not
+  snapped
+- `result.snap` states it, which `foldProblems` reads to hold each allele to it
+
+At 50 bp, chr14:34,543,000-34,562,000 goes from 46 branches and 76 nodes to 19
+branches and 33 nodes. Where it draws no fewer, as on
+chr1:72,298,000-72,349,000, nothing is lost by leaving it out. To keep the
+drawing exact and only have fewer labels, use
+[`branchGroups`](result.md#fewer-labels).
 
 ## The gate
 

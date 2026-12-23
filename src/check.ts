@@ -269,7 +269,14 @@ function foldedProblems(
         rejoins: branch.refEnd,
       }
       for (const allele of branch.alleles ?? []) {
-        if (allele.refStart !== site.leaves || allele.refEnd !== site.rejoins) {
+        const left = Math.abs(allele.refStart - site.leaves)
+        const right = Math.abs(allele.refEnd - site.rejoins)
+        const snap = branch.form === 'detour' ? (result.snap ?? 0) : 0
+        if (
+          left > snap ||
+          right > snap ||
+          (left + right > 0 && left + right >= result.threshold)
+        ) {
           problems.push(
             `${where} holds an allele at ${allele.refStart}-${allele.refEnd}, off its site ${site.leaves}-${site.rejoins}`,
           )
@@ -342,8 +349,25 @@ function foldedProblems(
       holders.set(member, [...(holders.get(member) ?? []), name])
     }
   }
+  // with inversions boxed, the nodes a detour lists are its own sequence and the
+  // same inside the box, which stand for one another as a copy does for its node
+  const boxedAs = new Map(
+    result.branches.flatMap(({ form, nodes: [first, ...rest] }) =>
+      form === 'detour' && first !== undefined
+        ? rest.flatMap(name =>
+            lengthOnly.has(name) ? [] : [[name, first] as const],
+          )
+        : [],
+    ),
+  )
+  const unboxed = (step: string) => {
+    const name = stepNode(step)
+    return boxedAs.get(name) ?? name
+  }
   const walkedSteps = new Set<string>()
   const walkedPairs = new Set<string>()
+  // the pairs a walk steps in a box, or beside one, by the nodes they stand for
+  const boxedPairs = new Set<string>()
   result.walks.forEach((walk, i) => {
     const sequence = result.tracks[walk.track]?.sequence ?? []
     const differs = new Map(walk.steps.map(step => [step.step, step]))
@@ -363,6 +387,10 @@ function foldedProblems(
       if (s > 0 && based[s - 1] && based[s]) {
         walkedSteps.add(stepKey(sequence[s - 1]!, step))
         walkedPairs.add(pairKey(nodeName(sequence[s - 1]!), nodeName(step)))
+        const pair = [sequence[s - 1]!, step] as const
+        if (pair.some(on => unboxed(on) !== nodeName(on))) {
+          boxedPairs.add(pairKey(unboxed(pair[0]), unboxed(pair[1])))
+        }
       }
     })
   })
@@ -373,7 +401,8 @@ function foldedProblems(
       if (
         before !== undefined &&
         !walkedSteps.has(stepKey(before, step)) &&
-        !(copies !== undefined && walkedPairs.has(copies))
+        !(copies !== undefined && walkedPairs.has(copies)) &&
+        !boxedPairs.has(pairKey(unboxed(before), unboxed(step)))
       ) {
         problems.push(
           `${track.name} steps from ${before} to ${step}, and no walk has a base on both`,

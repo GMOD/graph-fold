@@ -1,14 +1,10 @@
 import { gapBetween } from './chain.ts'
 import { alleleKey, clusterLeaders } from './cluster.ts'
 import { junctionBetween } from './junctions.ts'
+import { drawnAlleles } from './snap.ts'
 
 import type { Allele } from './cluster.ts'
-import type {
-  Detour,
-  DrawnDetour,
-  DrawnRun,
-  PreparedWalk,
-} from './prepare-walks.ts'
+import type { DrawnDetour, DrawnRun, PreparedWalk } from './prepare-walks.ts'
 import type { ReferenceFrame } from './reference.ts'
 import type { MergedSite, SiteRef } from './types.ts'
 
@@ -80,22 +76,26 @@ export function siteLeaders(
 export function drawnWalks(
   walks: PreparedWalk[],
   leaderOf: Map<string, Allele>,
+  snapOf: Map<string, Allele>,
 ) {
-  const drawnDetours = (detours: Detour[]) =>
-    detours.map(
-      detour =>
-        ({
-          ...detour,
-          ...(detour.isAllele ? leaderOf.get(alleleKey(detour)) : {}),
-          original: detour,
-        }) satisfies DrawnDetour,
-    )
   return walks.map(walk => ({
     ...walk,
-    runs: walk.runs.map(
-      ({ detours, ...run }) =>
-        ({ ...run, drawn: drawnDetours(detours) }) satisfies DrawnRun,
-    ),
+    runs: walk.runs.map(({ detours, ...run }) => {
+      const alleles = drawnAlleles(run, detours, leaderOf, snapOf)
+      return {
+        ...run,
+        drawn: detours.map(detour => {
+          const { left, right, inserted } = alleles.get(detour)!
+          return {
+            ...detour,
+            left,
+            right,
+            inserted,
+            original: detour,
+          } satisfies DrawnDetour
+        }),
+      } satisfies DrawnRun
+    }),
   }))
 }
 

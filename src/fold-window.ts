@@ -7,6 +7,7 @@ import { nodeRegistry } from './node-registry.ts'
 import { prepareWalks } from './prepare-walks.ts'
 import { referenceFrame } from './reference.ts'
 import { drawnWalks, foldedSites, openSiteTest, siteLeaders } from './sites.ts'
+import { snapLeaders } from './snap.ts'
 import { foldedTracks } from './tracks.ts'
 
 import type { Backbone } from './backbone.ts'
@@ -52,6 +53,7 @@ export interface FoldWindowOptions {
   boxed: boolean
   ends: WalkEnds | undefined
   openSites: readonly SiteRef[] | 'all' | undefined
+  snap: number
 }
 
 export interface Fold {
@@ -75,7 +77,7 @@ export function foldWindow<T extends WalkFields>(
     walks: input,
     taken,
   }: FoldWindow<T>,
-  { threshold, cluster, boxed, ends, openSites = [] }: FoldWindowOptions,
+  { threshold, cluster, boxed, ends, openSites = [], snap }: FoldWindowOptions,
 ) {
   const haplotypesIn = haplotypeCounter(tracks)
   const frame = referenceFrame(refNames, refLengths, refBase)
@@ -89,7 +91,11 @@ export function foldWindow<T extends WalkFields>(
     cluster,
     isOpen,
   )
-  const drawn = drawnWalks(walks, leaderOf)
+  const snapOf = snapLeaders(walks, leaderOf, isOpen, haplotypesIn, frame, {
+    threshold,
+    snap,
+  })
+  const drawn = drawnWalks(walks, leaderOf, snapOf)
   const backbone = buildBackbone(drawn, frame, threshold, taken)
   const fold: Fold = {
     frame,
@@ -145,6 +151,7 @@ export function foldWindow<T extends WalkFields>(
   const result: Folded<T> = {
     folded: true,
     threshold,
+    ...(cluster && snap > 0 ? { snap } : {}),
     haplotypes: haplotypesOf(tracks),
     nodes: fold.nodes.nodeList(),
     tracks: [referenceTrack, ...haplotypeTracks],
