@@ -81,6 +81,51 @@ describe('foldProblems finds', () => {
     ])
   })
 
+  test('a junction its walks cross elsewhere, or hold other sequence at', () => {
+    const { result, changed, problems } = folded(
+      ['a b c d', 'a x -c', 'a y -c', 'a x -d'],
+      { x: 300, y: 310 },
+    )
+    expect(changed('junction', { refStart: 200, refEnd: 200 })).toEqual(
+      expect.arrayContaining([
+        'the junction join:a:-c:300 is at 200-200, and its walks cross it at 100',
+      ]),
+    )
+    expect(changed('junction', { insertedBp: 290 })).toEqual(
+      expect.arrayContaining([
+        'the junction join:a:-c:300 lists 290 bp on 1, and its walks hold 300 bp on 1',
+      ]),
+    )
+    const merged = (step: string) =>
+      step.replace('join:a:-d:300', 'join:a:-c:300')
+    expect(
+      problems({
+        ...result,
+        tracks: result.tracks.map(track => ({
+          ...track,
+          sequence: track.sequence.map(merged),
+        })),
+      }),
+    ).toEqual(
+      expect.arrayContaining([
+        expect.stringMatching(/^the junction join:a:-c:300 is crossed from /),
+      ]),
+    )
+    const hap2 = result.walks[2]!
+    expect(
+      problems({
+        ...result,
+        walks: result.walks.map(walk =>
+          walk === hap2 ? { ...walk, track: result.walks[1]!.track } : walk,
+        ),
+      }),
+    ).toEqual(
+      expect.arrayContaining([
+        'hap2 is drawn with 300 bp on the junction join:a:-c:300, and has 310 there',
+      ]),
+    )
+  })
+
   test('a repeat no branch lists, and copies that are not the passes the track makes', () => {
     const { result, without, changed } = folded(['a b c', 'a b b c'])
     expect(without('repeat')).toEqual([

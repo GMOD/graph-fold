@@ -27,7 +27,7 @@
 | `openSites`         | none    | Sites `{ leaves, rejoins }`, or `'all'`, whose alleles join only where their lengths differ by less than `threshold`                                   |
 | `snap`              | 0       | With `cluster`, draw an allele at the breakpoints of a more carried one this many bp away or less, see [Near breakpoints](folding.md#near-breakpoints) |
 | `joinPieces`        | true    | Whether a change the graph breaks into pieces, each under `threshold`, is [one detour](folding.md#the-rule); false folds each piece away               |
-| `clusterJunctions`  | true    | Whether `cluster` joins a junction's lengths; false draws a branch for each, see [Clustering](folding.md#clustering)                                   |
+| `clusterJunctions`  | true    | Whether `cluster` joins a junction's near lengths; false draws a branch for each, see [Clustering](folding.md#clustering)                              |
 | `reference`         | 0       | Index of the reference track                                                                                                                           |
 | `referenceRevisits` | none    | Nodes the reference passes twice in the whole graph; above 0 it won't fold, see [the gate](folding.md#the-gate)                                        |
 | `inversions`        | 'walk'  | How an inversion is drawn, see [Inversions](folding.md#inversions)                                                                                     |
@@ -337,7 +337,7 @@ that the most haplotypes take, as `{ nodes, tracks, branches, hidden, label }`.
 track carries, each with its count over the whole window.
 
 - **Print `label`.** What is hidden can be half the window:
-  `the reference and the 16 most common of 98 other walks: 359 of 489 haplotypes; 63 of 80 changes not shown`
+  `the reference and the 16 most common of 101 other walks: 358 of 489 haplotypes; 65 of 82 changes not shown`
 - `hidden` is `{ tracks, haplotypes, branches }`. A haplotype with one walk
   drawn and another not is hidden
 - It takes the whole fold's groups: put a group's label at the first of its
@@ -382,9 +382,11 @@ for (const group of branchGroups(fold, tracks)) {
   track; one whose carrier does not step its nodes between its `from` and `to`;
   one that counts other haplotypes than its tracks hold, or more than its
   `copies`; a deletion, an inversion, an overhang or a junction on a track that
-  does not take it; a detour whose node is not its `insertedBp` long; a cluster
-  whose `haplotypes` or length span is not its alleles', or an allele off its
-  site, by more than `snap` allows where it was given
+  does not take it; a junction its walks cross at another place, or whose
+  alleles are not the lengths they hold there in the input, or too far from the
+  one drawn; a detour whose node is not its `insertedBp` long; a cluster whose
+  `haplotypes` or length span is not its alleles', or an allele off its site, by
+  more than `snap` allows where it was given
 - sites: one in `mergedSites` where a branch is, or in `partlyMergedSites` where
   none is
 

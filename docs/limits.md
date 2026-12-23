@@ -63,11 +63,12 @@
   one stretch and two of the next gets two repeat branches, and walks with
   different ends get different branches, so AMY1 at 5000 bp has 26 of them. They
   are not clustered
-- **A clustered junction can range widely.** Sequence between two runs joins at
-  any length, as an insertion does: with `cluster`, AMY1's 95 `junction`
-  branches are 5, one of them 35 alleles of 72.4 to 116 kb on 39 haplotypes. Its
-  `cluster.groups` give the lengths they fall in, 72.4, 94.1 and 115.8 kb at
-  5000 bp. Without `cluster` the 95 stay apart
+- **A clustered junction joins near lengths, whatever their sequence.** Those
+  less than the threshold apart or within a tenth of the longer are one branch:
+  with `cluster`, AMY1's 95 `junction` branches are 7, one of them 55 alleles of
+  75 to 77.9 kb on 161 haplotypes. A length between two groups goes with the one
+  more haplotypes are in, so one haplotype more can move it. An insertion's
+  alleles still join at any length
 - **An inversion inside an inversion is two inversions.** `A -D C -B E` reports
   `B` and `D` inverted and `C` not, which is the route and not the nesting. No
   window with one was found: none of the 142 windows over the inversions of the

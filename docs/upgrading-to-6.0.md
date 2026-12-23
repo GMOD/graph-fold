@@ -4,6 +4,11 @@ From 6.1.0, `joinPieces: false` and `clusterJunctions: false` turn off the first
 and the fourth of these changes, for a host whose other views do not read
 changes so yet.
 
+From 6.2.0 a junction's lengths join only where they are less than the threshold
+apart or within a tenth of the longer, at the length most haplotypes are near,
+where they joined at any length: on AMY1 at 5000 bp the 95 junctions are 7 and
+the 166 tracks 102.
+
 - A change the graph breaks into pieces, each under the threshold, with a little
   reference the walk reads between them, is [one detour](folding.md#the-rule)
   where it folded away: a deletion of 1.4 kb whose walk keeps 2 bp in its middle

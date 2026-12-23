@@ -1,5 +1,5 @@
 import { gapBetween } from './chain.ts'
-import { alleleKey, clusterLeaders } from './cluster.ts'
+import { alleleKey, clusterLeaders, junctionLeaders } from './cluster.ts'
 import { junctionBetween } from './junctions.ts'
 import { drawnAlleles } from './snap.ts'
 
@@ -60,19 +60,42 @@ export function siteLeaders(
       }
     }
   }
-  const siteTally = new Map(
-    [...siteWalks].map(([key, { site, walks: carried }]) => [
-      key,
-      { allele: site, haplotypes: haplotypesIn(carried) },
-    ]),
-  )
+  if (!cluster) {
+    return {
+      leaderOf: new Map<string, Allele>(),
+      openLeaderOf: new Map<string, Allele>(),
+    }
+  }
+  const tallyOf = (junction: boolean) =>
+    new Map(
+      [...siteWalks].flatMap(([key, { site, walks: carried }]) =>
+        (site.join !== undefined) === junction
+          ? [
+              [
+                key,
+                { allele: site, haplotypes: haplotypesIn(carried) },
+              ] as const,
+            ]
+          : [],
+      ),
+    )
+  const sites = tallyOf(false)
+  const junctions = junctionLeaders(tallyOf(true), threshold)
   return {
-    leaderOf: cluster
-      ? clusterLeaders(siteTally, threshold, isOpen)
-      : new Map<string, Allele>(),
-    openLeaderOf: cluster
-      ? clusterLeaders(siteTally, threshold, () => true)
-      : new Map<string, Allele>(),
+    leaderOf: new Map([
+      ...clusterLeaders(sites, threshold, isOpen),
+      ...[...junctions.leaderOf].map(([key, leader]) => {
+        const open = junctions.openLeaderOf.get(key)
+        return [
+          key,
+          open !== undefined && isOpen(leader) ? open : leader,
+        ] as const
+      }),
+    ]),
+    openLeaderOf: new Map([
+      ...clusterLeaders(sites, threshold, () => true),
+      ...junctions.openLeaderOf,
+    ]),
   }
 }
 

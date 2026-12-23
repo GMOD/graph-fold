@@ -1,9 +1,15 @@
 import { describe, expect, test } from 'vitest'
 
-import { foldGraph, foldProblems } from '../src/index.ts'
+import {
+  foldGraph,
+  foldProblems,
+  foldRuns,
+  foldRunsProblems,
+} from '../src/index.ts'
 import { clusterProblems } from './cluster-check.ts'
 import { nodesOf, twinOf } from './helpers.ts'
 import { randomGraph, randomSiblings } from './random.ts'
+import { stepsToRuns } from './steps-to-runs.ts'
 import { readWindow, windowFiles } from './windows.ts'
 
 import type {
@@ -171,7 +177,7 @@ describe('a clustered fold draws each walk where its own fold does', () => {
 })
 
 describe('sequence between two runs of a walk', () => {
-  const nodes = nodesOf({ r0: 100, r1: 100, r2: 100, r3: 100, x: 300, y: 900 })
+  const nodes = nodesOf({ r0: 100, r1: 100, r2: 100, r3: 100, x: 300, y: 399 })
   const walks = {
     ref: 'r0 r1 r2 r3',
     h1: 'r0 r1 x -r3 -r2',
@@ -195,17 +201,17 @@ describe('sequence between two runs of a walk', () => {
     const apart = junctions({ cluster: true, clusterJunctions: false })
     expect(apart.map(b => b.cluster)).toEqual(apart.map(() => undefined))
     expect(apart.map(b => b.insertedBp).filter(bp => bp < 1000)).toEqual(
-      expect.arrayContaining([300, 900]),
+      expect.arrayContaining([300, 399]),
     )
     expect(apart).toEqual(
       junctions({ cluster: false, clusterJunctions: false }),
     )
   })
 
-  test('joins at any length where it leaves and enters the reference by the same nodes, each walk keeping its own bp', () => {
+  test('joins where it leaves and enters the reference by the same nodes and the fold hides the difference in length, each walk keeping its own bp', () => {
     const fold = foldGraph(nodes, tracks, { threshold: 100, cluster: true })
     const [joined, apart] = junctions({ cluster: true })
-    // two walks of 300 bp and two of 900: the shorter leads
+    // two walks of 300 bp and two of 399: the shorter leads
     expect(joined).toMatchObject({
       nodes: ['join:r1:-r3:300'],
       insertedBp: 300,
@@ -213,19 +219,16 @@ describe('sequence between two runs of a walk', () => {
       cluster: {
         members: 2,
         minLength: 300,
-        maxLength: 900,
+        maxLength: 399,
         haplotypes: 4,
-        groups: [
-          { length: 300, minLength: 300, maxLength: 300 },
-          { length: 900, minLength: 900, maxLength: 900 },
-        ],
+        groups: [{ length: 300, minLength: 300, maxLength: 399 }],
       },
     })
     expect(joined?.alleles?.map(a => [a.insertedBp, a.haplotypes])).toEqual([
       [300, 2],
-      [900, 2],
+      [399, 2],
     ])
-    expect(apart).toMatchObject({ nodes: ['join:r1:-r2:900'], haplotypes: 1 })
+    expect(apart).toMatchObject({ nodes: ['join:r1:-r2:399'], haplotypes: 1 })
     expect(apart).not.toHaveProperty('cluster')
     expect(
       fold.walks.map(({ name, insertedBp }) => [name, insertedBp]),
@@ -233,21 +236,81 @@ describe('sequence between two runs of a walk', () => {
       ['ref', 0],
       ['h1', 0],
       ['h2', 0],
-      ['h3', 600],
-      ['twin', 600],
+      ['h3', 99],
+      ['twin', 99],
       ['elsewhere', 0],
     ])
   })
 
-  test('is a node for each length without clustering and with every site open, which naming a site does not open', () => {
-    const lengths = (options: FoldOptions) =>
-      junctions(options).map(branch => branch.insertedBp)
+  // the lengths drawn at one place, of walks that each hold one of `lengths`
+  const drawnOf = (lengths: number[], options: FoldOptions) => {
+    const some = nodesOf({
+      r0: 100,
+      r1: 100,
+      r2: 100,
+      r3: 100,
+      ...Object.fromEntries(lengths.map((bp, i) => [`s${i}`, bp])),
+    })
+    const walked = ['r0 r1 r2 r3', ...lengths.map((_, i) => `r0 r1 s${i} -r3`)]
+      .map((walk, i) => ({ name: `w${i}`, sequence: walk.split(' ') }))
+      .map(walk => ({ ...walk, haplotype: walk.name }))
+    const fold = foldGraph(some, walked, { cluster: true, ...options })
+    expect(foldProblems(some, walked, fold)).toEqual([])
+    const { input } = stepsToRuns(some, walked, 0)
+    const runs = foldRuns(input, { cluster: true, ...options })
+    expect(foldRunsProblems(input, runs)).toEqual([])
+    const found = [fold, runs].map(({ branches }) =>
+      branches
+        .filter(b => b.form === 'junction')
+        .map(b => [b.insertedBp, b.haplotypes])
+        .sort(([a], [b]) => a! - b!),
+    )
+    expect(found[1]).toEqual(found[0])
+    return found[0]
+  }
+
+  test('of lengths the threshold or more apart joins within a tenth of the longer, and with every site open does not, which naming a site does not open', () => {
     const at = { leaves: 200, rejoins: 200 }
-    expect(lengths({})).toEqual([300, 900, 900])
-    expect(lengths({ cluster: true, openSites: 'all' })).toEqual([
-      300, 900, 900,
+    const lengths = [9000, 10_000, 415, 49_000]
+    const closed = [
+      [415, 1],
+      [9000, 2],
+      [49_000, 1],
+    ]
+    expect(drawnOf(lengths, { threshold: 100 })).toEqual(closed)
+    expect(drawnOf(lengths, { threshold: 100, openSites: [at] })).toEqual(
+      closed,
+    )
+    expect(drawnOf([8999, 10_000], { threshold: 100 })).toHaveLength(2)
+    const apart = [
+      [415, 1],
+      [9000, 1],
+      [10_000, 1],
+      [49_000, 1],
+    ]
+    expect(drawnOf(lengths, { threshold: 100, openSites: 'all' })).toEqual(
+      apart,
+    )
+    expect(drawnOf(lengths, { threshold: 100, cluster: false })).toEqual(apart)
+    expect(
+      drawnOf(lengths, { threshold: 100, clusterJunctions: false }),
+    ).toEqual(apart)
+  })
+
+  test('is drawn at the length most haplotypes are near, not at one that more share to the base', () => {
+    // AMY1's, where 72,431 led at any length for the two that share it
+    expect(
+      drawnOf([72_431, 72_431, 94_100, 94_128, 94_140, 94_151, 101_000], {
+        threshold: 50,
+      }),
+    ).toEqual([
+      [72_431, 2],
+      [94_100, 5],
     ])
-    expect(lengths({ cluster: true, openSites: [at] })).toEqual([300, 900])
+    // 8000 has all five near it, and 7400, which two share, has four
+    expect(drawnOf([7400, 7400, 8000, 8200, 8800], { threshold: 50 })).toEqual([
+      [8000, 5],
+    ])
   })
 
   test('lists as groups the nodes it is drawn as with every site open, and breaks nothing foldProblems checks, on 1,000 seeded random graphs of walks and their siblings', () => {
@@ -269,17 +332,27 @@ describe('sequence between two runs of a walk', () => {
         foldProblems(some, walks, open),
         problems(some, walks, options, closed),
       ]).toEqual([seed, [], [], []])
+      const groupsAt = new Map<string, number[]>()
       for (const branch of closed.branches) {
-        if (branch.form === 'junction' && branch.cluster !== undefined) {
-          checked += 1
-          expect([
-            seed,
-            branch.cluster.groups?.map(group => group.length),
-          ]).toEqual([seed, lengthsAt(open.branches, placeOf(branch))])
+        if (branch.form === 'junction') {
+          checked += Number(branch.cluster !== undefined)
+          const place = placeOf(branch)
+          groupsAt.set(place, [
+            ...(groupsAt.get(place) ?? []),
+            ...(branch.cluster?.groups?.map(group => group.length) ?? [
+              branch.insertedBp,
+            ]),
+          ])
         }
       }
+      for (const [place, lengths] of groupsAt) {
+        expect([seed, lengths.sort((x, y) => x - y)]).toEqual([
+          seed,
+          lengthsAt(open.branches, place),
+        ])
+      }
     }
-    expect(checked).toBeGreaterThan(300)
+    expect(checked).toBeGreaterThan(100)
   }, 300_000)
 
   test('is the same branches whatever the order of the walks and whichever way each is stored, on 500 of those graphs', () => {

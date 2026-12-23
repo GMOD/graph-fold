@@ -1,7 +1,9 @@
 import { carrierProblems } from './check-carriers.ts'
+import { junctionProblems } from './check-junctions.ts'
 import { endKind } from './ends.ts'
 import { haplotypeCounter } from './haplotypes.ts'
 
+import type { Leg } from './check-junctions.ts'
 import type {
   Branch,
   BranchForm,
@@ -108,6 +110,7 @@ function foldedProblems(
   emptySteps: (track: number) => string[],
   span: ReferenceSpan,
   stepped: (track: number) => string[],
+  legsOf: (track: number) => Leg[],
 ) {
   const problems: string[] = []
   const foldedLength = new Map(
@@ -672,7 +675,11 @@ function foldedProblems(
     )
     return before === after && ownEnds(walk) !== undefined ? before : undefined
   }
-  return [...problems, ...carrierProblems(tracks, result, contigOf)]
+  return [
+    ...problems,
+    ...carrierProblems(tracks, result, contigOf),
+    ...junctionProblems(tracks, result, legsOf),
+  ]
 }
 
 export function foldProblems<N extends InputNode, T extends InputTrack>(
@@ -710,6 +717,36 @@ export function foldProblems<N extends InputNode, T extends InputTrack>(
           hollowTail: bpOf(steps.slice(last + 1), hollowLength),
         }
   }
+  const referenceAt = new Map<string, { start: number; turned: boolean }>()
+  let placedTo = referenceStart
+  for (const step of tracks[reference]?.sequence ?? []) {
+    referenceAt.set(nodeName(step), {
+      start: placedTo,
+      turned: step.startsWith('-'),
+    })
+    placedTo += inputLength.get(nodeName(step)) ?? 0
+  }
+  const legsOf = (track: number) => {
+    let bp = 0
+    return (tracks[track]?.sequence ?? []).flatMap((step): Leg[] => {
+      const name = nodeName(step)
+      const length = inputLength.get(name) ?? 0
+      const at = referenceAt.get(name)
+      const before = bp
+      bp += length - (hollowLength.get(name) ?? 0)
+      return at === undefined
+        ? []
+        : [
+            {
+              start: at.start,
+              end: at.start + length,
+              reversed: step.startsWith('-') !== at.turned,
+              before,
+              after: bp,
+            },
+          ]
+    })
+  }
   return result.folded
     ? foldedProblems(
         tracks,
@@ -732,6 +769,7 @@ export function foldProblems<N extends InputNode, T extends InputTrack>(
           (tracks[track]?.sequence ?? []).flatMap(step =>
             (inputLength.get(nodeName(step)) ?? 0) > 0 ? [nodeName(step)] : [],
           ),
+        legsOf,
       )
     : result.nodes === nodes && result.tracks === tracks
       ? []
@@ -764,6 +802,31 @@ export function foldRunsProblems<N extends InputNode, T extends WalkFields>(
           hollowLead: 0,
           hollowTail: 0,
         }
+  const legsOf = (track: number) => {
+    let bp = 0
+    return track === 0
+      ? []
+      : Array.from(
+          { length: offsets[track]! - offsets[track - 1]! },
+          (_, i): Leg => {
+            const k = offsets[track - 1]! + i
+            const start = stretches.starts[k]!
+            const length = stretches.bp[k]!
+            const before =
+              i === 0 || stretches.lengthOnlyBefore?.[k] !== undefined
+                ? bp
+                : bp + stretches.offBefore[k]!
+            bp = before + length
+            return {
+              start,
+              end: start + length,
+              reversed: stretches.against[k] !== 0,
+              before,
+              after: bp,
+            }
+          },
+        )
+  }
   return result.folded
     ? foldedProblems(
         [reference.track, ...tracks],
@@ -780,6 +843,7 @@ export function foldRunsProblems<N extends InputNode, T extends WalkFields>(
                 node.sequenceLength > 0 ? [node.name] : [],
               )
             : [],
+        legsOf,
       )
     : []
 }

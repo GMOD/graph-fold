@@ -300,11 +300,14 @@ One site of the chr1 window has insertions of 56 lengths from 8.9 to 9.5 kb on
   still reconcile
 - Breakpoints a few bp apart, as in a short repeat, are other sites, and each is
   drawn unless `snap` is given, see [Near breakpoints](#near-breakpoints)
-- Sequence between two runs of a walk, a `junction`, joins the same way, unless
-  `clusterJunctions` is false: at any length, where the walks leave the
-  reference by one end of a node and enter it by one end of another. On AMY1 at
-  5000 bp, 55 lengths from 75 to 77.9 kb on 161 haplotypes, none on more than
-  13, are one node
+- Sequence between two runs of a walk, a `junction`, joins too, unless
+  `clusterJunctions` is false, where the walks leave the reference by one end of
+  a node and enter it by one end of another, but not at any length. The length
+  with the most haplotypes near it leads, and those near it join it: less than
+  the threshold away, or within a tenth of the longer. Of lengths with as many
+  near them the most carried leads, then the shortest. On AMY1 at 5000 bp, 55
+  lengths from 75 to 77.9 kb on 161 haplotypes, none on more than 13, are one
+  node, and 35 from 72.4 to 116 kb at another place are three, on 11, 22 and 6
 - Inversions, repeats and overhangs are not clustered
 
 ### Sites
@@ -328,7 +331,7 @@ One site of the chr1 window has insertions of 56 lengths from 8.9 to 9.5 kb on
   without `snap` changes no other node
 - foldProblems holds a band's count to the haplotypes of its tracks and its
   cluster, its range to its alleles' extremes, and every allele to the band's
-  site
+  site, or a junction's to the sequence each walk holds there in the input
 
 ### Near breakpoints
 
