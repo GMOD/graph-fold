@@ -474,7 +474,7 @@ function foldedProblems(
           ] as const)
     for (const [side, held, loaded] of heldPast) {
       const table = ends?.[side]
-      const kind = table === undefined ? undefined : endKind(table, rowOf(i))
+      const kind = endKind(table, rowOf(i))
       const stated = table?.ownBp[rowOf(i)] ?? Number.NaN
       const missing = table?.missingBp[rowOf(i)] ?? Number.NaN
       const past = `past its ${side === 'before' ? 'first' : 'last'} reference step`
@@ -669,8 +669,8 @@ function foldedProblems(
   }
   const contigOf = (walk: number) => {
     const [before, after] = [ends?.before, ends?.after].map(table =>
-      table !== undefined && endKind(table, rowOf(walk)) === 'elsewhere'
-        ? table.reversed[rowOf(walk)] !== 0
+      endKind(table, rowOf(walk)) === 'elsewhere'
+        ? table?.reversed[rowOf(walk)] !== 0
         : undefined,
     )
     return before === after && ownEnds(walk) !== undefined ? before : undefined

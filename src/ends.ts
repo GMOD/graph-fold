@@ -2,8 +2,9 @@ import type { EndTable, WalkEnds } from './types.ts'
 
 export const END_KINDS = ['beyond', 'elsewhere', 'edge', 'nowhere'] as const
 
-export function endKind(table: EndTable, row: number) {
-  const kind = table.kinds[row]
+// undefined where no ends are given
+export function endKind(table: EndTable | undefined, row: number) {
+  const kind = table?.kinds[row]
   return typeof kind === 'number' ? END_KINDS[kind] : kind
 }
 
@@ -38,7 +39,7 @@ export function whyEndsUnreadable(
         !END_KINDS.some(kind => kind === endKind(table, row)),
     )
     const departs = (row: number) => {
-      const kind = table === undefined ? undefined : endKind(table, row)
+      const kind = endKind(table, row)
       return kind === 'beyond' || kind === 'elsewhere'
     }
     const unplaced = rows.find(

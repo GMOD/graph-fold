@@ -76,7 +76,7 @@ function openEnd(
 ) {
   const pos = table?.pos[row] ?? Number.NaN
   const outside = pos <= refPos(0) || pos >= refPos(refNames.length)
-  const kind = table === undefined ? undefined : endKind(table, row)
+  const kind = endKind(table, row)
   const outsideLeft = (side === 'lead') !== run.reversed
   const boundary = outsideLeft ? run.start : run.end
   const at = refPos(boundary)
@@ -100,7 +100,7 @@ function openEnd(
 }
 
 function wholeEnd(table: EndTable | undefined, row: number) {
-  const kind = table === undefined ? undefined : endKind(table, row)
+  const kind = endKind(table, row)
   return (
     kind === 'nowhere' || (kind === 'elsewhere' && table?.missingBp[row] === 0)
   )
@@ -111,10 +111,9 @@ function endState(
   row: number,
   { shortRun, open }: { shortRun: boolean; open: OpenEnd | undefined },
 ) {
-  const kind = table === undefined ? undefined : endKind(table, row)
+  const kind = endKind(table, row)
   return {
     read: kind !== undefined,
-    endsHere: kind === undefined || kind === 'nowhere',
     nowhere: kind === 'nowhere',
     shortRun,
     open,
@@ -287,9 +286,8 @@ function mostlyReversedOf(
 function turnedBothEnds(runs: Run[], ends: WalkEnds | undefined, row: number) {
   const strand = runs[0]?.reversed
   const turned = (table: EndTable | undefined) =>
-    table !== undefined &&
     endKind(table, row) === 'elsewhere' &&
-    (table.reversed[row] !== 0) !== strand
+    (table?.reversed[row] !== 0) !== strand
   return (
     strand !== undefined &&
     runs.every(run => run.reversed === strand) &&

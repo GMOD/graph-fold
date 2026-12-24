@@ -170,22 +170,21 @@ export function foldWalkEnd(
   side: Side,
 ) {
   const { walk, leave } = scope
-  const { read, endsHere, open } = walk[side]
+  const { read, nowhere, open } = walk[side]
   const overhang = unanchoredEnd(fold, scope, run, side)
   const node = open === undefined ? undefined : reportOpen(fold, scope, open)
-  const reportsEnd = open === undefined && endsHere
   if (!read) {
-    if (reportsEnd && side === 'lead') {
+    if (side === 'lead') {
       reportWalkEnd(fold, scope, run, side)
     }
     foldUnanchored(fold, scope, { ...overhang, form: 'overhang' })
-    if (reportsEnd && side === 'tail') {
+    if (side === 'tail') {
       reportWalkEnd(fold, scope, run, side)
     }
   } else if (open !== undefined && node !== undefined) {
     openVisit(fold, scope, { open, node, reversed: run.reversed }, overhang)
   } else {
-    if (reportsEnd) {
+    if (nowhere) {
       reportWalkEnd(fold, scope, run, side)
     }
     const lengthOnlyBp =
