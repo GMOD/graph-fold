@@ -23,7 +23,7 @@
 | Option              | Default | Effect                                                                                                                                                 |
 | ------------------- | ------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | `threshold`         | 50      | Smallest difference, in bp, kept as a branch; 1 or more                                                                                                |
-| `cluster`           | false   | Draw every allele of one site, or one junction, that carries sequence as one branch, see [Sites](folding.md#sites)                                     |
+| `cluster`           | false   | Draw every allele of one site that carries sequence as one branch, and a junction's near lengths as one, see [Clustering](folding.md#clustering)       |
 | `openSites`         | none    | Sites `{ leaves, rejoins }`, or `'all'`, whose alleles join only where their lengths differ by less than `threshold`                                   |
 | `snap`              | 0       | With `cluster`, draw an allele at the breakpoints of a more carried one this many bp away or less, see [Near breakpoints](folding.md#near-breakpoints) |
 | `joinPieces`        | true    | Whether a change the graph breaks into pieces, each under `threshold`, is [one detour](folding.md#the-rule); false folds each piece away               |
