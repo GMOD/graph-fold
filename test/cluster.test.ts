@@ -388,3 +388,17 @@ describe('sequence between two runs of a walk', () => {
     }
   }, 300_000)
 })
+
+test('a length that only a walk of count 0 takes does not loop for ever', () => {
+  const nodes = [
+    { name: 'r', sequenceLength: 107 },
+    { name: 'x', sequenceLength: 1212 },
+  ]
+  const tracks = [
+    { name: 'ref', sequence: ['r'] },
+    { name: 'w', sequence: ['r', 'x', 'r'], count: 0 },
+  ]
+  const names = (cluster: boolean) =>
+    foldGraph(nodes, tracks, { threshold: 1, cluster }).nodes.map(n => n.name)
+  expect(names(true)).toEqual(names(false))
+})

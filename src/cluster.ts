@@ -88,7 +88,9 @@ function lengthGroups(
     let from = 0
     let to = 0
     let support = 0
-    let best = { support: 0, haplotypes: 0, from: 0, to: 0, at: 0 }
+    // starts below any support: a length that only walks of count 0 take still
+    // has to leave `left`, or this never ends
+    let best = { support: -Infinity, haplotypes: 0, from: 0, to: 0, at: 0 }
     left.forEach(({ allele, haplotypes }, at) => {
       const isNear = (k: number) =>
         nearLength(left[k]!.allele.inserted, allele.inserted, threshold)
