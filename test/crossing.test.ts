@@ -53,7 +53,7 @@ describe('the haplotypes that cross a site', () => {
     expect(crossing).toEqual([undefined, 2, undefined])
     expect(labels).toEqual([
       'walk end at 101, 1 haplotype',
-      'deletion 1 kb, 1 of 2 haplotypes',
+      'deletion 1 kb, 1 of 2 spanning haplotypes',
       'walk end at 1,101, 1 haplotype',
     ])
   })
@@ -68,7 +68,7 @@ describe('the haplotypes that cross a site', () => {
     ])
     expect(crossing).toEqual([3, undefined])
     expect(labels).toEqual([
-      'insertion 1 kb, 2 of 3 haplotypes',
+      'insertion 1 kb, 2 of 3 spanning haplotypes',
       'walk end at 101, 1 haplotype',
     ])
   })
@@ -81,7 +81,7 @@ describe('the haplotypes that cross a site', () => {
     expect(crossing).toEqual([undefined, 2, undefined])
     expect(labels).toEqual([
       'walk end at 101, 1 haplotype',
-      'inversion 300 bp, 1 of 2 haplotypes',
+      'inversion 300 bp, 1 of 2 spanning haplotypes',
       'walk end at 301, 1 haplotype',
     ])
   })
@@ -98,7 +98,7 @@ describe('the haplotypes that cross a site', () => {
     expect(crossing).toEqual([undefined, 5])
     expect(labels).toEqual([
       'walk end at 101, 2 haplotypes',
-      'deletion 1 kb, 4 of 5 haplotypes',
+      'deletion 1 kb, 4 of 5 spanning haplotypes',
     ])
   })
 
@@ -122,7 +122,7 @@ describe('the haplotypes that cross a site', () => {
     expect(crossing).toEqual([undefined, 3])
     expect(haplotypesBesideReference(result, tracks)).toBe(4)
     expect(result.tracks[0]!.label).toBe('ref and 2 identical haplotypes')
-    expect(labels[1]).toBe('deletion 1 kb, 1 of 3 haplotypes')
+    expect(labels[1]).toBe('deletion 1 kb, 1 of 3 spanning haplotypes')
   })
 
   test("leaves out another walk of the reference's haplotype, as a second fragment of it in the window", () => {
@@ -138,7 +138,7 @@ describe('the haplotypes that cross a site', () => {
     )
     expect(crossing).toEqual([undefined, 2])
     expect(haplotypesBesideReference(result, tracks)).toBe(3)
-    expect(labels[1]).toBe('deletion 1 kb, 1 of 2 haplotypes')
+    expect(labels[1]).toBe('deletion 1 kb, 1 of 2 spanning haplotypes')
   })
 
   test('leaves out the reference wherever among the tracks the fold takes it', () => {
@@ -208,7 +208,7 @@ describe('branchLabel', () => {
   test('names a replacement by its sizes, and counts its carriers among those that cross where given', () => {
     expect(branchLabel(branch)).toBe('15.7 kb in place of 6.3 kb, 1 haplotype')
     expect(branchLabel(branch, 420)).toBe(
-      '15.7 kb in place of 6.3 kb, 1 of 420 haplotypes',
+      '15.7 kb in place of 6.3 kb, 1 of 420 spanning haplotypes',
     )
   })
 

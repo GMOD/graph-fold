@@ -272,8 +272,9 @@ Every renderer should print the same text, so the package makes it:
   of no size its place, `walk end at 72,298,388, 46 haplotypes`. Where fewer
   haplotypes than the fold took aside from the reference's cross the site, it
   counts the carriers among those that do:
-  `deletion 45.5 kb, 263 of 406 haplotypes`. A third argument passes the counts
-  where the host has them. `branchLabel(branch, crossing)` gives one branch's
+  `deletion 45.5 kb, 263 of 406 spanning haplotypes`. A third argument passes
+  the counts where the host has them. `branchLabel(branch, crossing)` gives one
+  branch's
 - `crossingHaplotypes(result, tracks)`: for each branch, the haplotypes aside
   from the reference's with a walk across its site, as a VCF's AN counts called
   haplotypes and not the reference: those that carry it, those whose track steps
@@ -306,7 +307,7 @@ can be many branches that few carry each. On chr14:34,543,000-34,562,000 at 50
 bp, clustered, 15 `detour` branches in one short repeat leave and rejoin the
 reference a few bp apart, none on more than 7 haplotypes. `branchGroups` puts
 them under one label,
-`93 bp to 190 bp in place of 2 bp to 44 bp (34 nearby alleles), 31 of 462 haplotypes`,
+`93 bp to 190 bp in place of 2 bp to 44 bp (34 nearby alleles), 31 of 462 spanning haplotypes`,
 and the window's 74 branches under 25.
 
 - Two branches share a label where they have the same `form` and `kind`, both

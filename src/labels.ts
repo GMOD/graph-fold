@@ -89,10 +89,13 @@ function clusterRange({ minLength, maxLength }: ClusterInfo) {
     : rangeLabel(minLength, maxLength)
 }
 
+// The carriers alone, or among the haplotypes `crossing` counts, which are not
+// every haplotype a figure's legend lists: one whose contig ends inside the
+// site, or that holds each side of it on another contig, is left out
 export function carriersLabel(haplotypes: number, crossing?: number) {
   return crossing === undefined
     ? plural(haplotypes, 'haplotype')
-    : `${haplotypes.toLocaleString('en-US')} of ${plural(crossing, 'haplotype')}`
+    : `${haplotypes.toLocaleString('en-US')} of ${plural(crossing, 'spanning haplotype')}`
 }
 
 export const pastWindow = (open: boolean | undefined) =>
@@ -123,7 +126,8 @@ function sizeLabel({
 // gives them: `deletion 45.5 kb, 306 haplotypes`, `15.7 kb in place of 6.3
 // kb, 1 haplotype`, or `walk end at 72,298,388, 46 haplotypes` for one of no
 // size. Given `crossing`, the haplotypes with a walk across the site, it
-// counts the carriers among those: `deletion 45.5 kb, 306 of 420 haplotypes`
+// counts the carriers among those: `deletion 45.5 kb, 306 of 420
+// spanning haplotypes`
 export function branchLabel(branch: Branch, crossing?: number) {
   return `${[kindName(branch), sizeLabel(branch)].filter(Boolean).join(' ')}${pastWindow(branch.open)}, ${carriersLabel(branch.haplotypes, crossing)}`
 }

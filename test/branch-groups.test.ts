@@ -122,7 +122,7 @@ describe('branchGroups', () => {
 
   test('counts carriers among the haplotypes that cross any of its sites, where some do not', () => {
     expect(labels(near, [...deletions, 'a b c d e', 'a'])).toContain(
-      'deletion about 1 kb (3 nearby alleles), 4 of 5 haplotypes',
+      'deletion about 1 kb (3 nearby alleles), 4 of 5 spanning haplotypes',
     )
   })
 
