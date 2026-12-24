@@ -1,3 +1,9 @@
+## [6.2.0](https://github.com/GMOD/graph-fold/compare/v6.1.0...v6.2.0) (2026-12-24)
+
+### Features
+
+- `cluster` joins a junction's lengths only where they are less than the threshold apart or within a tenth of the longer, and draws them at the length most haplotypes are near, where it joined them at any length at the most carried: nine haplotypes with 415 bp and three with 49 kb at chr17:19,063,237 were one box of 418 bp, and AMY1's 72.4 to 116 kb on 39 haplotypes, drawn at 72.4, are three groups. foldProblems reads each junction against the input, the place its walks cross and the length each holds there, where it found none of eight kinds of planted fault ([464af52](https://github.com/GMOD/graph-fold/commit/464af528b5159092e9f7af5a8c83f53710d0758c))
+
 ## [6.1.0](https://github.com/GMOD/graph-fold/compare/v6.0.1...v6.1.0) (2026-12-23)
 
 ### Features
