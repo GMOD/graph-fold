@@ -1,3 +1,9 @@
+## [6.2.1](https://github.com/GMOD/graph-fold/compare/v6.2.0...v6.2.1) (2026-12-24)
+
+### Bug Fixes
+
+- A label that counts carriers among the haplotypes with a walk across the site says so, `deletion 45.5 kb, 263 of 406 spanning haplotypes`, where `263 of 406 haplotypes` read as a miscount of the haplotypes drawn ([3ae3df3](https://github.com/GMOD/graph-fold/commit/3ae3df32dcda0823e26b7cb01c2bbf37a9f31336))
+
 ## [6.2.0](https://github.com/GMOD/graph-fold/compare/v6.1.0...v6.2.0) (2026-12-24)
 
 ### Features
