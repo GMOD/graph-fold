@@ -265,7 +265,7 @@ export function foldRuns<T extends WalkFields>(
     joinPieces = true,
     clusterJunctions = true,
   } = options
-  refuseFreq(input.tracks)
+  refuseFreq([input.reference.track, ...input.tracks])
   const index = referenceIndex(input)
   const reason = whyRunsUnreadable(input, index, threshold, referenceRevisits)
   const result: FoldResult<ReferenceNode, T> =

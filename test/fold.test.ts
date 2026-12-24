@@ -7,6 +7,7 @@ import {
   bpLabel,
   foldGraph,
   foldProblems,
+  foldRuns,
   referenceLabel,
   trackLabel,
   variationLabel,
@@ -14,6 +15,7 @@ import {
 import { clusterProblems } from './cluster-check.ts'
 import { branchNodes, nodeName, twinOf } from './helpers.ts'
 import { randomEndsHolding, randomGraph } from './random.ts'
+import { stepsToRuns } from './steps-to-runs.ts'
 
 import type { Anchor } from '../src/chain.ts'
 import type {
@@ -3022,6 +3024,22 @@ describe('a track that states freq', () => {
     expect(() => foldGraph(nodes, stale)).toThrow(
       'Track ref states freq, which is count since 4.0: the haplotypes a track stands for',
     )
+  })
+
+  test('is refused among the runs, the reference and a walk with no name too', () => {
+    const { nodes, tracks } = graph({ a: 100, b: 100 }, ['a b', 'a b'])
+    const { input } = stepsToRuns(nodes, tracks, 0)
+    const { track, ...reference } = input.reference
+    const stale = { freq: 7 }
+    expect(() =>
+      foldRuns({
+        ...input,
+        reference: { ...reference, track: { ...track, ...stale } },
+      }),
+    ).toThrow('Track ref states freq')
+    expect(() =>
+      foldRuns({ ...input, tracks: [{ count: 1, ...stale }] }),
+    ).toThrow('Track track 1 states freq')
   })
 })
 
