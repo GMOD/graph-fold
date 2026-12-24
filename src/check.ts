@@ -2,6 +2,7 @@ import { carrierProblems } from './check-carriers.ts'
 import { junctionProblems } from './check-junctions.ts'
 import { endKind } from './ends.ts'
 import { haplotypeCounter } from './haplotypes.ts'
+import { nodeName } from './steps.ts'
 
 import type { Leg } from './check-junctions.ts'
 import type {
@@ -17,10 +18,6 @@ import type {
   WalkEnds,
   WalkFields,
 } from './types.ts'
-
-function nodeName(step: string) {
-  return step.startsWith('-') ? step.slice(1) : step
-}
 
 function bpOf(sequence: string[], lengths: Map<string, number>) {
   return sequence.reduce(

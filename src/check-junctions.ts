@@ -1,5 +1,6 @@
 import { nearLength } from './cluster.ts'
 import { haplotypeCounter } from './haplotypes.ts'
+import { nodeName } from './steps.ts'
 
 import type { Branch, Folded, FoldedNode, WalkFields } from './types.ts'
 
@@ -12,8 +13,6 @@ export interface Leg {
   before: number
   after: number
 }
-
-const bare = (step: string) => (step.startsWith('-') ? step.slice(1) : step)
 
 const pointKey = (at: number, reversed: boolean) =>
   `${at}${reversed ? '-' : '+'}`
@@ -47,7 +46,7 @@ function byPoint(legs: Leg[], at: (leg: Leg) => number, points: Set<number>) {
 function crossings(result: Folded<WalkFields>, junctions: Set<string>) {
   const nodes = new Map(result.nodes.map(node => [node.name, node]))
   const legOf = (step: string) => {
-    const node: FoldedNode | undefined = nodes.get(bare(step))
+    const node: FoldedNode | undefined = nodes.get(nodeName(step))
     const under =
       node?.invertedOf === undefined ? node : nodes.get(node.invertedOf)
     return under?.kind === 'reference' &&
@@ -63,11 +62,11 @@ function crossings(result: Folded<WalkFields>, junctions: Set<string>) {
   return result.tracks.map(({ sequence }) => {
     const legs = sequence.map(legOf)
     return sequence.flatMap((step, k) =>
-      junctions.has(bare(step))
+      junctions.has(nodeName(step))
         ? [
             {
               step: k,
-              node: bare(step),
+              node: nodeName(step),
               flipped: step.startsWith('-'),
               from: legs.slice(0, k).findLast(leg => leg !== undefined),
               to: legs.slice(k + 1).find(leg => leg !== undefined),

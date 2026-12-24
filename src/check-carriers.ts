@@ -1,8 +1,7 @@
 import { haplotypeCounter } from './haplotypes.ts'
+import { nodeName } from './steps.ts'
 
 import type { Branch, Folded, WalkFields } from './types.ts'
-
-const bare = (step: string) => (step.startsWith('-') ? step.slice(1) : step)
 
 interface Placed {
   name: string
@@ -29,11 +28,11 @@ function drawnRoutes(result: Folded<WalkFields>, contigOf: ContigOf) {
   const under = (name: string) => nodes.get(name)?.invertedOf ?? name
   const placed = result.tracks.map(({ sequence }) =>
     sequence.map((step): Placed => {
-      const name = under(bare(step))
+      const name = under(nodeName(step))
       return {
         name,
         index: indexOf.get(name),
-        reversed: step.startsWith('-') !== (name !== bare(step)),
+        reversed: step.startsWith('-') !== (name !== nodeName(step)),
       }
     }),
   )
@@ -336,7 +335,7 @@ export function carrierProblems(
     const { form, nodes, haplotypes } = branch
     const held = haplotypesIn(branch.tracks.flatMap(id => walksOn[id] ?? []))
     const stepping = result.tracks.flatMap((track, id) =>
-      track.sequence.some(step => bare(step) === nodes[0]) ? [id] : [],
+      track.sequence.some(step => nodeName(step) === nodes[0]) ? [id] : [],
     )
     return [
       ...(haplotypes === held
