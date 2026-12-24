@@ -34,6 +34,12 @@ export function siteLeaders(
   }: { threshold: number; cluster: boolean; clusterJunctions: boolean },
   isOpen: (allele: Allele) => boolean,
 ) {
+  if (!cluster) {
+    return {
+      leaderOf: new Map<string, Allele>(),
+      openLeaderOf: new Map<string, Allele>(),
+    }
+  }
   const siteWalks = new Map<string, { site: Allele; walks: Set<number> }>()
   const tallySite = (site: Allele, index: number) => {
     const seen = siteWalks.get(alleleKey(site)) ?? { site, walks: new Set() }
@@ -55,15 +61,9 @@ export function siteLeaders(
       }
     }
     for (const { open } of [lead, tail]) {
-      if (open?.site !== undefined && open.emitted) {
+      if (open?.emitted === true) {
         tallySite(open.site, index)
       }
-    }
-  }
-  if (!cluster) {
-    return {
-      leaderOf: new Map<string, Allele>(),
-      openLeaderOf: new Map<string, Allele>(),
     }
   }
   const tallyOf = (junction: boolean) =>
@@ -150,25 +150,21 @@ export function foldedSites(
           draw(siteKeyOf(siteOf({ left, right, inserted: 0 })), index)
         }
       }
-      // a jump over reference the walk reads in another run is a move, which
-      // neither draws the site nor merges it
-      const drawnPairs = new Set(
-        detours.flatMap(detour => (detour.moved === true ? [] : [detour.pair])),
-      )
-      const movedPairs = new Set(
-        detours.flatMap(detour => (detour.moved === true ? [detour.pair] : [])),
-      )
+      const detourAt = new Map(detours.map(detour => [detour.pair, detour]))
       anchors.forEach((anchor, pair) => {
         const before = anchors[pair - 1]
         if (before !== undefined) {
           const { left, right } = gapBetween(before, anchor)
+          const detour = detourAt.get(pair)
+          // a jump over reference the walk reads in another run is a move,
+          // which neither draws the site nor merges it
           if (
-            !movedPairs.has(pair) &&
+            detour?.moved !== true &&
             (anchor.bp > endBp(before) || refBp(left, right) > 0)
           ) {
             const site = siteOf({ left, right, inserted: 0 })
             const key = siteKeyOf(site)
-            if (drawnPairs.has(pair)) {
+            if (detour !== undefined) {
               draw(key, index)
             } else {
               const seen = sites.get(key) ?? { site, walks: new Set() }
