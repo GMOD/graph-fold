@@ -12,8 +12,8 @@ importers:
         specifier: ^13.4.0
         version: 13.4.0
       '@jbrowse/tubemap-core':
-        specifier: ^9.0.0
-        version: 9.0.0
+        specifier: ^10.0.0
+        version: 10.0.0
       '@types/node':
         specifier: ^26.6.11
         version: 26.6.11
@@ -66,8 +66,8 @@ packages:
   '@isaacs/nonrecursive-glob-match@1.1.0':
     resolution: {integrity: sha512-GPm/Dbvk5RLmhRnxXIa7nTpK0xtl4E0wj0MslsuNiJ1FIROU+2+9lgUC/dgF7Ey4QCWhfEsgxilMRMCdHPfDfw==}
 
-  '@jbrowse/tubemap-core@9.0.0':
-    resolution: {integrity: sha512-3meLdlLkU7iEvkz744KZOSCcmmZy7ITPd2YrHq0+yLfTRSR/ewVOMQMYWS+e04/hYxeUvGYstptkqp3wMpi77g==}
+  '@jbrowse/tubemap-core@10.0.0':
+    resolution: {integrity: sha512-Ggo6hYPv86ilPXT8qtFYDdhEalE3MdOm8pcYE46hMwxpbzXb2P5bZ52bc9usTm57P2SgYdk8fXLfSwp3mdAkJw==}
 
   '@jridgewell/resolve-uri@3.1.3':
     resolution: {integrity: sha512-lhTtjtoEArWBjismtfS761S9Hlyn+nIZqOZVYoZ1Xn82PMNMVnk+jj/NhC4fAXGTs7ydONcJiR5vyQBTMDu27g==}
@@ -1174,7 +1174,7 @@ snapshots:
 
   '@isaacs/nonrecursive-glob-match@1.1.0': {}
 
-  '@jbrowse/tubemap-core@9.0.0': {}
+  '@jbrowse/tubemap-core@10.0.0': {}
 
   '@jridgewell/resolve-uri@3.1.3': {}
 
