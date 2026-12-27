@@ -109,14 +109,15 @@ reference twice.
 
 `totals` say nothing of where in a stretch a change lies, so they give less:
 
-| What the fold says                                                             | With `totals`                                                                                                                          |
-| ------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------- |
-| Branches, and the haplotypes and sizes of each                                 | The same where the caller kept the changes below                                                                                       |
-| A walk's `originalBp`, `insertedBp` and `skippedBp`, and a track's `variation` | The same where the caller kept the changes below                                                                                       |
-| A step's `insertedBp` and `skippedBp`                                          | A stretch over several nodes counts its bp on each by the node's share of it                                                           |
-| Sequence beside reference a walk reads again                                   | The same where the caller kept the changes in that reference: the fold cuts it off a stretch and takes nothing to be folded away in it |
-| `largestInsertedBp` and `largestSkippedBp`                                     | Count the gaps between stretches alone                                                                                                 |
-| `mergedSites` and `partlyMergedSites`                                          | List the gaps between stretches alone                                                                                                  |
+| What the fold says                                                             | With `totals`                                                                                                                                                     |
+| ------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Branches, and the haplotypes and sizes of each                                 | The same where the caller kept the changes below                                                                                                                  |
+| A walk's `originalBp`, `insertedBp` and `skippedBp`, and a track's `variation` | The same where the caller kept the changes below                                                                                                                  |
+| A step's `insertedBp` and `skippedBp`                                          | A stretch over several nodes counts its bp on each by the node's share of the reference it is drawn on. Where the bp are large that puts many on another node     |
+| Whether a walk reads any of a node                                             | A walk that skips the whole of a node in a change folded away counts as reading part of it, so whoever counts the walks on each node by a step's bp counts it too |
+| Sequence beside reference a walk reads again                                   | The same where the caller kept the changes in that reference: the fold cuts it off a stretch and takes nothing to be folded away in it                            |
+| `largestInsertedBp` and `largestSkippedBp`                                     | Count the gaps between stretches alone                                                                                                                            |
+| `mergedSites` and `partlyMergedSites`                                          | List the gaps between stretches alone                                                                                                                             |
 
 So a caller that gives totals has to keep these as gaps between stretches:
 

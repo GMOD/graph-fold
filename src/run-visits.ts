@@ -276,7 +276,9 @@ function hideChange(
 }
 
 // follows a stretch whose changes folded away have no places, each segment it
-// passes counting its share of them by its bp
+// is on counting its share of them by its bp. A segment it is on no step of is
+// reference a snapped detour jumps beside the change it draws. The caller keeps
+// the changes there, so it has no share
 function followTotals(
   { frame, backbone }: Fold,
   { absorb }: WalkScope,
@@ -285,28 +287,32 @@ function followTotals(
   home: Visit,
 ) {
   const { from, to, reversed, totals } = anchor
-  const segments = backbone.segmentsIn(from, to)
-  const ofBp = frame.refBp(from, to)
+  const segments = backbone.segmentsIn(from, to).map(s => {
+    const low = Math.max(from, backbone.segments[s]!.start)
+    const high = Math.min(to, backbone.segments[s]!.end)
+    return { low, high, bp: frame.refBp(low, high), visit: bySegment.get(s) }
+  })
+  const ofBp = segments.reduce(
+    (sum, { bp, visit }) => sum + (visit === undefined ? 0 : bp),
+    0,
+  )
   let reached = home
   let passed = 0
   let counted: Totals = { addedBp: 0, skippedBp: 0 }
-  for (const s of reversed ? segments.reverse() : segments) {
-    const low = Math.max(from, backbone.segments[s]!.start)
-    const high = Math.min(to, backbone.segments[s]!.end)
-    const bp = frame.refBp(low, high)
-    passed += bp
-    const so = shareOf(totals, passed, ofBp)
-    const readBp = bp - (so.skippedBp - counted.skippedBp)
-    const visit = bySegment.get(s)
+  for (const { low, high, bp, visit } of reversed
+    ? segments.reverse()
+    : segments) {
     if (visit === undefined) {
       const at = anchor.at + (reversed ? to - high : low - from)
-      absorb(reached, at, at + high - low, readBp)
+      absorb(reached, at, at + high - low, bp)
     } else {
-      visit.walked += readBp
+      passed += bp
+      const so = shareOf(totals, passed, ofBp)
+      visit.walked += bp - (so.skippedBp - counted.skippedBp)
+      visit.absorbed += so.addedBp - counted.addedBp
       reached = visit
+      counted = so
     }
-    reached.absorbed += so.addedBp - counted.addedBp
-    counted = so
   }
   return reached
 }

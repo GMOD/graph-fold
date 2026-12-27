@@ -301,14 +301,19 @@ test('totals of what was folded away give the same branches, tracks and amounts 
     )
     folded += away.foldedAway.order.length
     const totals = totalled(away)
-    for (const threshold of [100, 300]) {
-      const got = foldRuns(totals, { ...options, threshold })
-      const name = `seed ${seed} at ${threshold}`
+    for (const more of [
+      { threshold: 100 },
+      { threshold: 300 },
+      { threshold: 100, cluster: true, snap: 40 },
+    ]) {
+      const foldOptions = { ...options, ...more }
+      const got = foldRuns(totals, foldOptions)
+      const name = `seed ${seed} at ${JSON.stringify(more)}`
       expect(
         unlike(
           name,
           withoutPlaces(got),
-          withoutPlaces(foldRuns(input, { ...options, threshold })),
+          withoutPlaces(foldRuns(input, foldOptions)),
         ),
       ).toBe(name)
       expect(unlike(name, foldRunsProblems(totals, got), [])).toBe(name)
