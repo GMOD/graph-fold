@@ -318,10 +318,7 @@ test('totals of what was folded away give the same branches, tracks and amounts 
 })
 
 test('totals stay with the part of a stretch the fold keeps where it cuts off reference read before, so sequence beside it has its own length', () => {
-  const steps = [
-    ...['r0', 'r1', 'r2', 'r3', 'r4', 'r5', 'x500'],
-    ...['r4', 'r5', 'r6', 'r7', 'x7', 'r8', 'r9'],
-  ]
+  const steps = 'r0 r1 r2 r3 r4 r5 x500 r4 r5 r6 r7 x7 r8 r9'.split(' ')
   const nodes = [
     ...Array.from({ length: 10 }, (_, i) => ({
       name: `r${i}`,

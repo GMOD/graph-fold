@@ -213,6 +213,9 @@ export function repeatSpans(
   passes: Passes[],
 ) {
   const { segments } = backbone
+  if (!passes.some(p => p.total > 1)) {
+    return []
+  }
   return segmentSpans(
     passes.map(p => (p.total > 1 ? `${p.total}:${p.against}` : undefined)),
   ).flatMap(span => {
@@ -257,6 +260,9 @@ export function reportUnwalked(fold: Fold, scope: WalkScope) {
       ...(r < runs.length - 1 ? [exitOf(run)] : []),
     ]),
   )
+  if (junctions.size === 0) {
+    return
+  }
   // the ends of the runs a walk crosses between through length-only steps
   // of the threshold or more, which it draws as a node: what the walk holds
   // there is not known, so the reference left unwalked beside them is no

@@ -63,18 +63,22 @@ function runElements(
   for (const { from, to, detour } of pieces) {
     for (const s of backbone.segmentsIn(from, to)) {
       const segment = backbone.segments[s]!
-      const visit = {
-        ...segmentVisit(
-          inBox(s) ? nodes.invertedCopy(segment.name) : segment.name,
-          segment.length,
-          inBox(s) ? walk.mostlyReversed : run.reversed,
-        ),
-        clipped:
-          segment.length -
-          frame.refBp(Math.max(from, segment.start), Math.min(to, segment.end)),
-      }
+      const boxed = inBox(s)
+      const visit = segmentVisit(
+        boxed ? nodes.invertedCopy(segment.name) : segment.name,
+        segment.length,
+        boxed ? walk.mostlyReversed : run.reversed,
+      )
+      visit.clipped =
+        segment.length -
+        frame.refBp(Math.max(from, segment.start), Math.min(to, segment.end))
       bySegment.set(s, visit)
-      scope.onSegment.set(s, [...(scope.onSegment.get(s) ?? []), visit])
+      const there = scope.onSegment.get(s)
+      if (there === undefined) {
+        scope.onSegment.set(s, [visit])
+      } else {
+        there.push(visit)
+      }
       elements.push(visit)
     }
     if (detour !== undefined) {

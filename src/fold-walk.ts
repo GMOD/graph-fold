@@ -52,27 +52,24 @@ function creditReads(
   { walk, onSegment }: WalkScope,
 ) {
   const { segments, segmentsIn } = backbone
+  // what the walk reads of each segment it is on none of the steps of
   const reads = new Map<
     number,
     { along: [number, number][]; against: [number, number][] }
   >()
   for (const anchor of walk.anchors) {
     for (const s of segmentsIn(anchor.from, anchor.to)) {
-      const from = Math.max(anchor.from, segments[s]!.start)
-      const to = Math.min(anchor.to, segments[s]!.end)
-      // a segment the walk is on needs no more than one entry
-      const pieces: [number, number][] = []
-      if (anchor.folded === undefined || onSegment.get(s)?.some(onNode)) {
-        pieces.push([from, to])
-      } else {
-        eachRead(anchor, from, to, (first, end) => pieces.push([first, end]))
-      }
-      for (const [first, end] of pieces) {
-        if (frame.refBp(first, end) > 0 || segments[s]!.length === 0) {
-          const read = reads.get(s) ?? { along: [], against: [] }
-          ;(anchor.reversed ? read.against : read.along).push([first, end])
-          reads.set(s, read)
-        }
+      const { start, end, length } = segments[s]!
+      if (length === 0 || onSegment.get(s)?.some(onNode) !== true) {
+        const from = Math.max(anchor.from, start)
+        const to = Math.min(anchor.to, end)
+        eachRead(anchor, from, to, (first, past) => {
+          if (frame.refBp(first, past) > 0 || length === 0) {
+            const read = reads.get(s) ?? { along: [], against: [] }
+            ;(anchor.reversed ? read.against : read.along).push([first, past])
+            reads.set(s, read)
+          }
+        })
       }
     }
   }
@@ -83,7 +80,7 @@ function creditReads(
     const on = onSegment.get(s) ?? []
     if (length === 0) {
       passedNodes.push({ node: name, reversed: along.length === 0 })
-    } else if (!on.some(onNode)) {
+    } else {
       const againstBp = unionBp(against, frame.refBp)
       const visit = on[0]
       if (visit === undefined) {
