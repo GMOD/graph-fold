@@ -37,12 +37,13 @@
     "prove": "node scripts/prove.ts",
     "hero": "python3 scripts/hero.py docs/hero.svg",
     "test:pack": "./scripts/test-pack.sh",
-    "preversion": "pnpm lint && pnpm format:check && pnpm typecheck && pnpm test --run && pnpm build && pnpm test:pack",
+    "own-deps": "pnpm outdated -r '@gmod/*' '@jbrowse/*'",
+    "preversion": "pnpm own-deps && pnpm lint && pnpm format:check && pnpm typecheck && pnpm test --run && pnpm build && pnpm test:pack",
     "version": "git-cliff --tag v$npm_package_version --unreleased --prepend CHANGELOG.md && git add CHANGELOG.md",
     "postversion": "git push --follow-tags"
   },
   "devDependencies": {
-    "@gmod/gfa-tabix": "^13.4.0",
+    "@gmod/gfa-tabix": "^14.7.0",
     "@jbrowse/tubemap-core": "^10.0.0",
     "@types/node": "^26.6.11",
     "git-cliff": "^2.14.2",
