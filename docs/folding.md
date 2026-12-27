@@ -119,8 +119,10 @@
   track reversed and flipped, with the same branches. The fold reads a walk as
   stored back to front, and folds it as its twin:
   - where its first and last runs are both reversed
-  - where they run opposite ways, and it walks more reference bp reversed than
-    forward
+  - where they run opposite ways, and more of the reference bp it is drawn along
+    are reversed than forward. A run is drawn along what it spans, less what it
+    skips in changes of the threshold or more: a smaller skip is folded away, so
+    it does not count against the run's direction
   - where it walks as many bp each way, and the twin puts its reference steps,
     with their places in the walk, first in order
 - A walk whose runs all lie on one strand, with both [ends](runs.md#open-ends)

@@ -1,4 +1,5 @@
 export type * from './types.ts'
+export { APART_BP } from './broken-changes.ts'
 export { END_KINDS } from './ends.ts'
 export { foldGraph } from './fold-graph.ts'
 export { foldProblems, foldRunsProblems } from './check.ts'

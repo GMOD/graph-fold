@@ -4,8 +4,9 @@ import type { Run } from './chain.ts'
 import type { ReferenceFrame } from './reference.ts'
 
 // the most a joined change's score may fall inside it: as many bp of reference
-// read, less what changes among them, part two changes, whatever the threshold
-const APART_BP = 50
+// read, less what changes among them, part two changes, whatever the threshold.
+// Exported for a reader of walks another tool simplified by the same distance
+export const APART_BP = 50
 
 // what lies between two consecutive reference steps of a run, in reference
 // order

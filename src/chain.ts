@@ -325,12 +325,29 @@ function twinAnchors(
   })
 }
 
-function strandBp(anchors: Anchor[], offsets: number[]) {
+// the reference a run is drawn along: what it spans, less what it skips in a
+// change of the threshold or more. The bp it reads would not do, as the small
+// skips the fold hides would then pick the strand of a walk near a tie
+export function alongBp(run: Run, offsets: number[], threshold: number) {
+  return run.anchors.slice(1).reduce(
+    (bp, anchor, k) => {
+      const before = run.anchors[k]!
+      const { left, right } = gapBetween(before, anchor)
+      const skipped = offsets[right]! - offsets[left]!
+      const inserted =
+        anchor.bp - before.bp - (offsets[before.to]! - offsets[before.from]!)
+      return skipped >= threshold || inserted >= threshold ? bp - skipped : bp
+    },
+    runBp(run, offsets),
+  )
+}
+
+function strandBp(anchors: Anchor[], offsets: number[], threshold: number) {
   let forward = 0
   let reversed = 0
-  for (const anchor of anchors) {
-    const bp = offsets[anchor.to]! - offsets[anchor.from]!
-    if (anchor.reversed) {
+  for (const run of runsOf(anchors)) {
+    const bp = alongBp(run, offsets, threshold)
+    if (run.reversed) {
       reversed += bp
     } else {
       forward += bp
@@ -339,28 +356,30 @@ function strandBp(anchors: Anchor[], offsets: number[]) {
   return { forward, reversed }
 }
 
+// by runs, each its bounds, its strand and the bp the walk enters it at
 function sortsBefore(anchors: Anchor[], others: Anchor[]) {
   const key = (list: Anchor[]) =>
-    list.flatMap(({ from, to, reversed, at, bp }) => [
-      from,
-      to,
-      Number(reversed),
-      at,
-      bp,
-    ])
+    runsOf(list).flatMap(run => {
+      const { start, end } = runBounds(run)
+      return [start, end, Number(run.reversed), run.anchors[0]!.bp]
+    })
   const own = key(anchors)
   const other = key(others)
   const k = own.findIndex((value, n) => value !== other[n])
   return k >= 0 && own[k]! < other[k]!
 }
 
-export function storedBackward(walk: StoredWalk, offsets: number[]) {
+export function storedBackward(
+  walk: StoredWalk,
+  offsets: number[],
+  threshold: number,
+) {
   const { anchors } = walk
   const first = anchors[0]
   const strands =
     first?.reversed === anchors.at(-1)?.reversed
       ? undefined
-      : strandBp(anchors, offsets)
+      : strandBp(anchors, offsets, threshold)
   return strands === undefined
     ? first?.reversed === true
     : strands.forward !== strands.reversed
@@ -374,7 +393,7 @@ export function chainWalk(
   threshold: number,
   read: readonly [boolean, boolean],
 ) {
-  const backward = storedBackward(walk, offsets)
+  const backward = storedBackward(walk, offsets, threshold)
   const runs = backward
     ? chain(twinAnchors(walk, walk.anchors, offsets), offsets, threshold, [
         read[1],

@@ -1,5 +1,12 @@
 import { joinBrokenChanges } from './broken-changes.ts'
-import { chainWalk, endStep, gapBetween, runBounds, runBp } from './chain.ts'
+import {
+  alongBp,
+  chainWalk,
+  endStep,
+  gapBetween,
+  runBounds,
+  runBp,
+} from './chain.ts'
 import { endKind } from './ends.ts'
 import { lengthOnlyGroups } from './length-only.ts'
 import { bpOf } from './steps.ts'
@@ -260,14 +267,12 @@ function detoursOf(
 function mostlyReversedOf(
   runs: Run[],
   backward: boolean,
-  refBp: ReferenceFrame['refBp'],
+  offsets: number[],
+  threshold: number,
 ) {
   const strandBp = [0, 0]
   for (const run of runs) {
-    strandBp[Number(run.reversed)]! += run.anchors.reduce(
-      (bp, a) => bp + refBp(a.from, a.to),
-      0,
-    )
+    strandBp[Number(run.reversed)]! += alongBp(run, offsets, threshold)
   }
   const flanksAgree = runs[0]?.reversed === runs.at(-1)?.reversed
   return flanksAgree
@@ -351,7 +356,7 @@ export function prepareWalks(
       // of all the reference the walk reads, that inside a joined change too
       mostlyReversed: turned
         ? firstRun?.reversed !== true
-        : mostlyReversedOf(read, backward, refBp),
+        : mostlyReversedOf(read, backward, offsets, threshold),
       lead: endState(ends?.before, walk.row, {
         shortRun:
           !whole[0] &&
