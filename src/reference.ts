@@ -1,3 +1,4 @@
+import { bpPast } from './chain.ts'
 import { offsetsOf } from './steps.ts'
 
 import type { Anchor } from './chain.ts'
@@ -25,7 +26,7 @@ export function referenceFrame(
     refBp,
     siteOf,
     refNameAt: (ref: number) => refNames[ref]!,
-    endBp: (anchor: Anchor) => anchor.bp + refBp(anchor.from, anchor.to),
+    endBp: (anchor: Anchor) => bpPast(anchor, offsets),
     unwalkedPast: (boundary: number, leftward: boolean) =>
       leftward ? refBp(0, boundary) : refBp(boundary, refNames.length),
   }

@@ -1,4 +1,5 @@
 import { endStep, gapBetween } from './chain.ts'
+import { changeAt, changesIn, eachRead, shareOf } from './folded-away.ts'
 import { foldJunction, foldWalkEnd } from './outside-runs.ts'
 import { inRefOrder, piecesOf } from './prepare-walks.ts'
 import { bpOf } from './steps.ts'
@@ -16,6 +17,7 @@ import {
 
 import type { Anchor, WalkedStretch } from './chain.ts'
 import type { Fold } from './fold-window.ts'
+import type { Totals } from './folded-away.ts'
 import type { DrawnDetour, DrawnRun } from './prepare-walks.ts'
 import type { LengthOnlyVisit, Visit, WalkScope } from './visits.ts'
 import type { InvertedSpan } from './walk-branches.ts'
@@ -134,12 +136,20 @@ function passedBetween(
   const { left, right } = gapBetween(before, anchor)
   const leaves = endStep(before)
   const turnedAt = new Map<number, boolean>()
-  for (const { from, to, reversed, at } of dropped) {
+  for (const stretch of dropped) {
+    const { from, to, reversed, at } = stretch
     if (at >= leaves && at < anchor.at) {
       const turned = reversed !== run.reversed
-      for (let ref = Math.max(left, from); ref < Math.min(right, to); ref++) {
-        turnedAt.set(ref, turned && turnedAt.get(ref) !== false)
-      }
+      eachRead(
+        stretch,
+        Math.max(left, from),
+        Math.min(right, to),
+        (first, end) => {
+          for (let ref = first; ref < end; ref++) {
+            turnedAt.set(ref, turned && turnedAt.get(ref) !== false)
+          }
+        },
+      )
     }
   }
   return turnedAt
@@ -200,11 +210,12 @@ function foldGap(
   }
 }
 
-function followAnchor(
+// follows a stretch the walk reads whole. Returns the last visit it is on
+function followStretch(
   { frame, backbone }: Fold,
   { absorb }: WalkScope,
   { bySegment }: RunElements,
-  anchor: Anchor,
+  anchor: WalkedStretch,
   home: Visit,
 ) {
   const { segments, segmentOf } = backbone
@@ -226,6 +237,118 @@ function followAnchor(
       reached = visit
     }
   }
+  return reached
+}
+
+// counts what a run hides of a change folded away inside a stretch: its own bp
+// where the walk leaves the reference, and the reference it skips where that is
+function hideChange(
+  { frame, backbone }: Fold,
+  { bySegment }: RunElements,
+  { left, right, own }: { left: number; right: number; own: number },
+  home: Visit,
+) {
+  home.absorbed += own
+  home.largestHidden = Math.max(home.largestHidden, own)
+  if (right > left) {
+    const bp = frame.refBp(left, right)
+    const last = backbone.segmentOf[right - 1]!
+    for (let s = backbone.segmentOf[left]!; s <= last; s++) {
+      const visit = bySegment.get(s)
+      if (visit !== undefined) {
+        visit.largestSkipped = Math.max(visit.largestSkipped, bp)
+      }
+    }
+  }
+}
+
+// follows a stretch whose changes folded away have no places, each segment it
+// passes counting its share of them by its bp
+function followTotals(
+  { frame, backbone }: Fold,
+  { absorb }: WalkScope,
+  { bySegment }: RunElements,
+  anchor: Anchor & { totals: Totals },
+  home: Visit,
+) {
+  const { from, to, reversed, totals } = anchor
+  const segments = backbone.segmentsIn(from, to)
+  const ofBp = frame.refBp(from, to)
+  let reached = home
+  let passed = 0
+  let counted: Totals = { addedBp: 0, skippedBp: 0 }
+  for (const s of reversed ? segments.reverse() : segments) {
+    const low = Math.max(from, backbone.segments[s]!.start)
+    const high = Math.min(to, backbone.segments[s]!.end)
+    const bp = frame.refBp(low, high)
+    passed += bp
+    const so = shareOf(totals, passed, ofBp)
+    const readBp = bp - (so.skippedBp - counted.skippedBp)
+    const visit = bySegment.get(s)
+    if (visit === undefined) {
+      const at = anchor.at + (reversed ? to - high : low - from)
+      absorb(reached, at, at + high - low, readBp)
+    } else {
+      visit.walked += readBp
+      reached = visit
+    }
+    reached.absorbed += so.addedBp - counted.addedBp
+    counted = so
+  }
+  return reached
+}
+
+function followAnchor(
+  fold: Fold,
+  scope: WalkScope,
+  elements: RunElements,
+  anchor: Anchor,
+  home: Visit,
+) {
+  const { folded, totals, from, to, reversed } = anchor
+  if (totals !== undefined) {
+    return followTotals(fold, scope, elements, { ...anchor, totals }, home)
+  }
+  if (folded === undefined) {
+    return followStretch(fold, scope, elements, anchor, home)
+  }
+  const { left, right, own } = folded.table
+  const { segmentOf } = fold.backbone
+  const n = changesIn(anchor)
+  const only =
+    segmentOf[from] === segmentOf[to - 1]
+      ? elements.bySegment.get(segmentOf[from]!)
+      : undefined
+  let reached = only ?? home
+  // where the stretch before the next change starts, in the walk's order
+  let start = reversed ? to : from
+  const follow = (end: number) => {
+    const [low, high] = reversed ? [end, start] : [start, end]
+    if (only === undefined) {
+      reached = followStretch(
+        fold,
+        scope,
+        elements,
+        {
+          from: low,
+          to: high,
+          reversed,
+          at: anchor.at + (reversed ? to - high : low - from),
+        },
+        reached,
+      )
+    } else {
+      only.walked += fold.frame.refBp(low, high)
+    }
+  }
+  for (let k = 0; k < n; k++) {
+    const c = changeAt(folded, reversed ? n - 1 - k : k)
+    const change = { left: left[c]!, right: right[c]!, own: own[c]! }
+    follow(reversed ? change.right : change.left)
+    hideChange(fold, elements, change, reached)
+    start = reversed ? change.left : change.right
+  }
+  follow(reversed ? from : to)
   return reached
 }
 

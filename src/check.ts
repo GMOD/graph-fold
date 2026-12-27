@@ -1,6 +1,7 @@
 import { carrierProblems } from './check-carriers.ts'
 import { junctionProblems } from './check-junctions.ts'
 import { endKind } from './ends.ts'
+import { withFoldedOpened } from './fold-runs.ts'
 import { haplotypeCounter } from './haplotypes.ts'
 import { nodeName } from './steps.ts'
 
@@ -777,12 +778,18 @@ export function foldRunsProblems<N extends InputNode, T extends WalkFields>(
   input: RunsInput<T>,
   result: FoldResult<N, T>,
 ) {
-  const { reference, tracks, offsets, stretches, leadBp, tailBp } = input
+  const { foldedAway, ...opened } = withFoldedOpened(input)
+  const { reference, tracks, offsets, stretches, leadBp, tailBp } = opened
+  const walkedBp = (k: number) =>
+    stretches.bp[k]! +
+    (foldedAway?.kind === 'totals'
+      ? foldedAway.addedBp[k]! - foldedAway.skippedBp[k]!
+      : 0)
   const referenceStart = reference.starts[0] ?? 0
   const walkBp = (t: number) => {
     let bp = leadBp[t]! + tailBp[t]!
     for (let k = offsets[t]!; k < offsets[t + 1]!; k++) {
-      bp += stretches.bp[k]! + (k > offsets[t]! ? stretches.offBefore[k]! : 0)
+      bp += walkedBp(k) + (k > offsets[t]! ? stretches.offBefore[k]! : 0)
     }
     return bp
   }
@@ -813,7 +820,7 @@ export function foldRunsProblems<N extends InputNode, T extends WalkFields>(
               i === 0 || stretches.lengthOnlyBefore?.[k] !== undefined
                 ? bp
                 : bp + stretches.offBefore[k]!
-            bp = before + length
+            bp = before + walkedBp(k)
             return {
               start,
               end: start + length,

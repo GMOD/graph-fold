@@ -1,4 +1,8 @@
-import { joinBrokenChanges } from './broken-changes.ts'
+import {
+  joinBrokenChanges,
+  openedAnchors,
+  withChangesOpened,
+} from './broken-changes.ts'
 import {
   alongBp,
   chainWalk,
@@ -8,6 +12,12 @@ import {
   runBp,
 } from './chain.ts'
 import { endKind } from './ends.ts'
+import {
+  changeAt,
+  changesIn,
+  holdsChanges,
+  withLargeOpened,
+} from './folded-away.ts'
 import { lengthOnlyGroups } from './length-only.ts'
 import { bpOf } from './steps.ts'
 
@@ -131,7 +141,7 @@ export type EndState = ReturnType<typeof endState>
 
 const meets =
   (left: number, right: number) =>
-  ({ from, to }: Stretch) =>
+  ({ from, to }: Pick<Stretch, 'from' | 'to'>) =>
     from < right && left < to
 
 // the bp of reference where stretches of `a` and `b` meet, each in
@@ -211,6 +221,44 @@ function movedReference(
         : [],
     ),
   )
+}
+
+// `runs` with the changes folded away in the reference two of them pass the same
+// way opened, for movedReference and detoursOf to read each stretch and each
+// skip there
+function withSharedOpened(runs: Run[], { offsets }: ReferenceFrame): Run[] {
+  const bounds = runs.map(runBounds)
+  return runs.map((run, k) => {
+    const shared = run.anchors.some(holdsChanges)
+      ? bounds.flatMap((other, j) => {
+          const start = Math.max(other.start, bounds[k]!.start)
+          const end = Math.min(other.end, bounds[k]!.end)
+          return j !== k && runs[j]!.reversed === run.reversed && start < end
+            ? [{ from: start, to: end }]
+            : []
+        })
+      : []
+    if (shared.length === 0) {
+      return run
+    }
+    const alongRef = run.reversed ? [...run.anchors].reverse() : run.anchors
+    const opened = alongRef.map(({ folded, from, to }) => {
+      const here = shared.filter(meets(from, to))
+      if (folded === undefined || here.length === 0) {
+        return undefined
+      }
+      const { left, right } = folded.table
+      const held = new Set<number>()
+      for (let i = 0; i < changesIn({ folded }); i++) {
+        const c = changeAt(folded, i)
+        if (left[c]! < right[c]! && here.some(meets(left[c]!, right[c]!))) {
+          held.add(i)
+        }
+      }
+      return held
+    })
+    return { ...run, anchors: openedAnchors(run, opened, offsets) }
+  })
 }
 
 function detoursOf(
@@ -309,14 +357,21 @@ export function prepareWalks(
   joinPieces: boolean,
 ) {
   const { offsets, endBp, refBp } = frame
-  return walks.map(walk => {
+  return walks.map(input => {
+    const walk = {
+      ...input,
+      anchors: withLargeOpened(input.anchors, offsets, threshold),
+    }
     const whole = [
       wholeEnd(ends?.before, walk.row),
       wholeEnd(ends?.after, walk.row),
     ] as const
     const { runs: read, backward } = chainWalk(walk, offsets, threshold, whole)
+    const opened = withSharedOpened(read, frame).map(run =>
+      withChangesOpened(run, frame, threshold, joinPieces),
+    )
     const chained = joinPieces
-      ? read.map(run =>
+      ? opened.map(run =>
           joinBrokenChanges(
             run,
             (from, to) => walk.lengthOnly(from, to).length > 0,
@@ -324,7 +379,7 @@ export function prepareWalks(
             threshold,
           ),
         )
-      : read
+      : opened
     const kept = chained.map(run => detoursOf(walk, run, frame, threshold))
     const moved = movedReference(
       chained,

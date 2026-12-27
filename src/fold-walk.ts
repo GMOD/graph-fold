@@ -1,3 +1,4 @@
+import { eachRead } from './folded-away.ts'
 import { lengthOnlyGroups } from './length-only.ts'
 import { foldRun } from './run-visits.ts'
 import { bpOf, stepText } from './steps.ts'
@@ -59,10 +60,19 @@ function creditReads(
     for (const s of segmentsIn(anchor.from, anchor.to)) {
       const from = Math.max(anchor.from, segments[s]!.start)
       const to = Math.min(anchor.to, segments[s]!.end)
-      if (frame.refBp(from, to) > 0 || segments[s]!.length === 0) {
-        const read = reads.get(s) ?? { along: [], against: [] }
-        ;(anchor.reversed ? read.against : read.along).push([from, to])
-        reads.set(s, read)
+      // a segment the walk is on needs no more than one entry
+      const pieces: [number, number][] = []
+      if (anchor.folded === undefined || onSegment.get(s)?.some(onNode)) {
+        pieces.push([from, to])
+      } else {
+        eachRead(anchor, from, to, (first, end) => pieces.push([first, end]))
+      }
+      for (const [first, end] of pieces) {
+        if (frame.refBp(first, end) > 0 || segments[s]!.length === 0) {
+          const read = reads.get(s) ?? { along: [], against: [] }
+          ;(anchor.reversed ? read.against : read.along).push([first, end])
+          reads.set(s, read)
+        }
       }
     }
   }

@@ -3,6 +3,7 @@ import { alleleKey, clusterLeaders, junctionLeaders } from './cluster.ts'
 import { junctionBetween } from './junctions.ts'
 import { drawnAlleles } from './snap.ts'
 
+import type { Anchor } from './chain.ts'
 import type { Allele } from './cluster.ts'
 import type { DrawnDetour, DrawnRun, PreparedWalk } from './prepare-walks.ts'
 import type { ReferenceFrame } from './reference.ts'
@@ -143,6 +144,38 @@ export function foldedSites(
   const draw = (key: string, walk: number) => {
     drawn.set(key, (drawn.get(key) ?? new Set()).add(haplotypeOf(walk)))
   }
+  // the sites of the changes the caller folded away, by number, and the last
+  // walk each was counted for
+  const foldedAt: { walks: Set<number>; last: number }[] = []
+  const merge = (left: number, right: number, index: number) => {
+    const site = siteOf({ left, right, inserted: 0 })
+    const key = siteKeyOf(site)
+    const seen = sites.get(key) ?? { site, walks: new Set<number>() }
+    sites.set(key, { site, walks: seen.walks.add(index) })
+    return seen.walks
+  }
+  const mergeFolded = (anchor: Anchor, index: number) => {
+    const { folded } = anchor
+    if (folded === undefined) {
+      return
+    }
+    const { left, right, own, list } = folded.table
+    for (let k = folded.lo; k < folded.hi; k++) {
+      const c = list[k]!
+      const seen = foldedAt[c]
+      if (seen !== undefined) {
+        if (seen.last !== index) {
+          seen.last = index
+          seen.walks.add(index)
+        }
+      } else if (own[c]! > 0 || refBp(left[c]!, right[c]!) > 0) {
+        foldedAt[c] = {
+          walks: merge(left[c]!, right[c]!, index),
+          last: index,
+        }
+      }
+    }
+  }
   for (const { runs, index } of walks) {
     for (const { anchors, drawn: detours } of runs) {
       for (const { isAllele, left, right } of detours) {
@@ -152,6 +185,7 @@ export function foldedSites(
       }
       const detourAt = new Map(detours.map(detour => [detour.pair, detour]))
       anchors.forEach((anchor, pair) => {
+        mergeFolded(anchor, index)
         const before = anchors[pair - 1]
         if (before !== undefined) {
           const { left, right } = gapBetween(before, anchor)
@@ -162,13 +196,10 @@ export function foldedSites(
             detour?.moved !== true &&
             (anchor.bp > endBp(before) || refBp(left, right) > 0)
           ) {
-            const site = siteOf({ left, right, inserted: 0 })
-            const key = siteKeyOf(site)
             if (detour !== undefined) {
-              draw(key, index)
+              draw(siteKeyOf(siteOf({ left, right, inserted: 0 })), index)
             } else {
-              const seen = sites.get(key) ?? { site, walks: new Set() }
-              sites.set(key, { site, walks: seen.walks.add(index) })
+              merge(left, right, index)
             }
           }
         }

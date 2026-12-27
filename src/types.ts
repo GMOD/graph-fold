@@ -64,11 +64,38 @@ export interface RunsStretches {
   >
 }
 
+// What a caller left out of the stretches because the fold would hide it. A
+// stretch spans the reference skipped in it, so its bp hold that, and do not
+// hold the bp added in it
+export type RunsFoldedAway = FoldedChanges | FoldedTotals
+
+// Each change by itself, with its place. Change `c` leaves the reference at
+// `starts[c]`, skips `skippedBp[c]` of it and adds `addedBp[c]`. `order` holds
+// the numbers of the changes inside stretch `k`, in the walk's order, at
+// `from[k]` up to `to[k]`
+export interface FoldedChanges {
+  kind: 'changes'
+  from: ArrayLike<number>
+  to: ArrayLike<number>
+  order: ArrayLike<number>
+  starts: ArrayLike<number>
+  skippedBp: ArrayLike<number>
+  addedBp: ArrayLike<number>
+}
+
+// The bp added and skipped inside each stretch, in all, with no places
+export interface FoldedTotals {
+  kind: 'totals'
+  addedBp: ArrayLike<number>
+  skippedBp: ArrayLike<number>
+}
+
 export interface RunsInput<T extends WalkFields = WalkFields> {
   reference: RunsReference<T>
   tracks: T[]
   offsets: ArrayLike<number>
   stretches: RunsStretches
+  foldedAway?: RunsFoldedAway
   leadBp: ArrayLike<number>
   tailBp: ArrayLike<number>
   ends?: WalkEnds

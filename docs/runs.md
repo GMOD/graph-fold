@@ -41,6 +41,8 @@ const fold = foldRuns(
   more, whose `bp` sum to `offBefore[k]`. The walk steps each forward, and the
   fold judges them as it judges the same nodes stepped one after another by
   `foldGraph`. Leave it undefined elsewhere
+- `foldedAway`, optional, is what the caller left out of the stretches because
+  the fold would hide it, see [Changes folded away](#changes-folded-away)
 - `leadBp[t]` and `tailBp[t]` are the bp the walk has of its own before its
   first stretch and after its last
 - The options are `foldGraph`'s, without `reference`
@@ -67,6 +69,70 @@ const fold = foldRuns(
   reference steps they cover, so a window of many walks over the same reference
   folds without a node for each of their steps. `foldGraph` reads every step
   once and then works the same way
+
+## Changes folded away
+
+Over megabases nearly every stretch ends at a change of a few bp that the fold
+then hides. A reader that knows the threshold can leave those out: a stretch
+goes on over them, and `foldedAway` says what they were. Its `bp` is then the
+reference from its first base to its last, with what the walk skips inside it
+and without what the walk adds there. The fold needs `foldedAway` to know how
+long each walk is, how much of it was folded away, and what a change drawn
+joins.
+
+`foldedAway` takes one of two forms:
+
+```ts
+const foldedAway =
+  // each change, with its place
+  { kind: 'changes', from, to, order, starts, skippedBp, addedBp }
+// or the bp of each stretch in all
+const totals = { kind: 'totals', addedBp, skippedBp }
+```
+
+- In `changes`, change `c` leaves the reference at `starts[c]`, skips
+  `skippedBp[c]` of it and adds `addedBp[c]`. It starts and ends on the
+  reference's nodes, inside the stretch. Many walks can take one change, which
+  is listed once
+- `order` holds the numbers of those inside stretch `k`, in the walk's order, at
+  `from[k]` up to `to[k]`
+- In `totals`, stretch `k` adds `addedBp[k]` and skips `skippedBp[k]` in all
+- The arrays by stretch, `from` and `to` or those of `totals`, have the entries
+  that the `stretches` arrays have. A host that takes some of the stretches
+  picks theirs from each
+
+The fold of `changes` is the one of the same walks with every change a gap
+between two stretches, field for field, at any threshold and whichever changes
+the caller left out. A change the fold needs is opened again: one of the
+threshold or more, one that joins another, and one where a walk reads the
+reference twice.
+
+`totals` say nothing of where in a stretch a change lies, so they give less:
+
+| What the fold says                                                             | With `totals`                                                                                        |
+| ------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------- |
+| Branches, and the haplotypes and sizes of each                                 | The same where the caller kept the changes below                                                     |
+| A walk's `originalBp`, `insertedBp` and `skippedBp`, and a track's `variation` | The same where the fold trims none of its stretches                                                  |
+| A step's `insertedBp` and `skippedBp`                                          | A stretch over several nodes counts its bp on each by the node's share of it                         |
+| A walk trimmed where it reads the reference again                              | The part trimmed away takes its share of the stretch's bp, so sequence beside it can be a few bp off |
+| `largestInsertedBp` and `largestSkippedBp`                                     | Count the gaps between stretches alone                                                               |
+| `mergedSites` and `partlyMergedSites`                                          | List the gaps between stretches alone                                                                |
+
+So a caller that gives totals has to keep these as gaps between stretches:
+
+- Changes of the threshold or more, and those that together reach it, less than
+  `APART_BP` apart
+- Changes less than `APART_BP` from one it keeps, from a turn or a jump, or from
+  where a walk ends
+- Changes in reference that the walk reads twice
+
+And where it cuts a stretch, at a window's edge for one, it has to say how much
+of the stretch's bp lies in the part it gives.
+
+A graph-fold before X.Y.Z ignores `foldedAway`: it draws a walk's sequence at
+other lengths than it has, so it lists branches that no haplotype has and misses
+others, and says that nothing was folded away. With an older version, give the
+runs whole: do not ask a reader for runs folded at a threshold.
 
 ## Open ends
 

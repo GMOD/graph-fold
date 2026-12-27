@@ -1,3 +1,16 @@
+import {
+  holdsChanges,
+  netBpOf,
+  readFrom,
+  readsAny,
+  readUpTo,
+  shareOf,
+  wholeFrom,
+  wholeUpTo,
+} from './folded-away.ts'
+
+import type { FoldedAway, Totals } from './folded-away.ts'
+
 export interface Stretch {
   from: number
   to: number
@@ -7,11 +20,17 @@ export interface Stretch {
 export interface Anchor extends Stretch {
   at: number
   bp: number
+  // the changes the caller folded away inside it. The anchor then stands for
+  // the stretches between them, and reads as they would one after another
+  folded?: FoldedAway
+  // or what they add and skip in all, where the caller gives no places
+  totals?: Totals
 }
 
 // a stretch of reference the walk steps from its step `at` on
 export interface WalkedStretch extends Stretch {
   at: number
+  folded?: FoldedAway
 }
 
 export interface Run {
@@ -38,6 +57,12 @@ export function gapBetween(before: Anchor, after: Anchor) {
 
 export function endStep({ from, to, at }: Anchor) {
   return at + to - from
+}
+
+// the bp of the walk up to the end of a stretch
+export function bpPast(anchor: Anchor, offsets: number[]) {
+  const { from, to, bp } = anchor
+  return bp + offsets[to]! - offsets[from]! + netBpOf(anchor)
 }
 
 export function runsOf(anchors: Anchor[]) {
@@ -72,15 +97,20 @@ export function droppedFrom(anchors: readonly Anchor[], runs: readonly Run[]) {
     let at = anchor.at
     const drop = (upTo: number) => {
       if (upTo > at) {
-        const { from, to, reversed } = anchor
+        const { from, to, reversed, folded } = anchor
         const first = at - anchor.at
         const last = upTo - anchor.at
-        dropped.push({
+        const stretch = {
           from: reversed ? to - last : from + first,
           to: reversed ? to - first : from + last,
           reversed,
           at,
-        })
+        }
+        if (folded === undefined) {
+          dropped.push(stretch)
+        } else if (readsAny(folded, stretch.from, stretch.to)) {
+          dropped.push({ ...stretch, folded })
+        }
       }
     }
     while (k < kept.length && kept[k]!.at < end) {
@@ -107,23 +137,41 @@ function trimmedPast(
   reached: number,
   offsets: number[],
 ): Anchor[] {
-  const { from, to, reversed, at, bp } = anchor
+  if (holdsChanges(anchor)) {
+    return anchor.reversed
+      ? readUpTo(anchor, reached, offsets)
+      : readFrom(anchor, reached + 1, offsets)
+  }
+  const { from, to, reversed, at, bp, totals } = anchor
   const cut = reversed ? Math.min(to, reached) : Math.max(from, reached + 1)
   const dropped = reversed ? to - cut : cut - from
   const droppedBp = reversed
     ? offsets[to]! - offsets[cut]!
     : offsets[cut]! - offsets[from]!
-  return (reversed ? cut <= from : cut >= to)
-    ? []
-    : [
-        {
-          from: reversed ? from : cut,
-          to: reversed ? cut : to,
-          reversed,
-          at: at + dropped,
-          bp: bp + droppedBp,
-        },
-      ]
+  if (reversed ? cut <= from : cut >= to) {
+    return []
+  }
+  const gone =
+    totals === undefined
+      ? undefined
+      : shareOf(totals, droppedBp, offsets[to]! - offsets[from]!)
+  return [
+    {
+      from: reversed ? from : cut,
+      to: reversed ? cut : to,
+      reversed,
+      at: at + dropped,
+      bp: bp + droppedBp + netBpOf(gone === undefined ? {} : { totals: gone }),
+      ...(totals === undefined || gone === undefined
+        ? {}
+        : {
+            totals: {
+              addedBp: totals.addedBp - gone.addedBp,
+              skippedBp: totals.skippedBp - gone.skippedBp,
+            },
+          }),
+    },
+  ]
 }
 
 function walksAgain(run: Run, before: Run) {
@@ -174,8 +222,7 @@ export const runBp = (run: Run, offsets: number[]) => {
 }
 
 function ownBpBetween(before: Run, after: Run, offsets: number[]) {
-  const { from, to, bp } = before.anchors.at(-1)!
-  return after.anchors[0]!.bp - bp - (offsets[to]! - offsets[from]!)
+  return after.anchors[0]!.bp - bpPast(before.anchors.at(-1)!, offsets)
 }
 
 function withoutShortRun(
@@ -204,6 +251,34 @@ function withoutShortRun(
   return shortest >= 0 ? runs.filter((_, r) => r !== shortest) : undefined
 }
 
+// the stretches of `anchors` the walk has read by its step `at`, or steps from
+// it on
+function readBefore(anchors: Anchor[], at: number, offsets: number[]) {
+  return anchors.flatMap(anchor => {
+    const steps = at - anchor.at
+    return endStep(anchor) <= at
+      ? [anchor]
+      : steps <= 0 || !holdsChanges(anchor)
+        ? []
+        : anchor.reversed
+          ? wholeFrom(anchor, anchor.to - steps, offsets)
+          : wholeUpTo(anchor, anchor.from + steps, offsets)
+  })
+}
+
+function readAfter(anchors: Anchor[], at: number, offsets: number[]) {
+  return anchors.flatMap(anchor => {
+    const steps = at - anchor.at
+    return steps <= 0
+      ? [anchor]
+      : endStep(anchor) <= at || !holdsChanges(anchor)
+        ? []
+        : anchor.reversed
+          ? wholeUpTo(anchor, anchor.to - steps, offsets)
+          : wholeFrom(anchor, anchor.from + steps, offsets)
+  })
+}
+
 // `runs` with the outermost run dropped or trimmed away past an end the walk
 // is read to that the end rule now keeps: the threshold or more of the walk's
 // own sequence lies between it and the nearest run kept, where it did not
@@ -219,11 +294,11 @@ function withEndRuns(
   const last = runs.at(-1)
   const lead =
     read[0] && first !== undefined
-      ? runsOf(anchors.filter(a => endStep(a) <= first.anchors[0]!.at))
+      ? runsOf(readBefore(anchors, first.anchors[0]!.at, offsets))
       : []
   const tail =
     read[1] && last !== undefined
-      ? runsOf(anchors.filter(a => a.at >= endStep(last.anchors.at(-1)!)))
+      ? runsOf(readAfter(anchors, endStep(last.anchors.at(-1)!), offsets))
       : []
   // the outermost run: the walk's sequence between a run and the runs kept
   // only grows outward, so it is the one with the threshold or more if any is
@@ -313,13 +388,15 @@ function twinAnchors(
   offsets: number[],
 ) {
   return [...anchors].reverse().map(anchor => {
-    const { from, to, reversed, at } = anchor
+    const { from, to, reversed, at, folded, totals } = anchor
     const twin: Anchor = {
+      ...(folded === undefined ? {} : { folded }),
+      ...(totals === undefined ? {} : { totals }),
       from,
       to,
       reversed: !reversed,
       at: steps - at - (to - from),
-      bp: bp - anchor.bp - (offsets[to]! - offsets[from]!),
+      bp: bp - bpPast(anchor, offsets),
     }
     return twin
   })
@@ -334,8 +411,7 @@ export function alongBp(run: Run, offsets: number[], threshold: number) {
       const before = run.anchors[k]!
       const { left, right } = gapBetween(before, anchor)
       const skipped = offsets[right]! - offsets[left]!
-      const inserted =
-        anchor.bp - before.bp - (offsets[before.to]! - offsets[before.from]!)
+      const inserted = anchor.bp - bpPast(before, offsets)
       return skipped >= threshold || inserted >= threshold ? bp - skipped : bp
     },
     runBp(run, offsets),
