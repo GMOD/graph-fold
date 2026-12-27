@@ -4,17 +4,33 @@ export function haplotypeKey(tracks: WalkFields[], index: number) {
   return tracks[index]?.haplotype ?? index
 }
 
+// counts the haplotypes of walks given by index, each by the most any of its
+// walks among them stands for
 export function haplotypeCounter(tracks: WalkFields[]) {
+  const numbers = new Map<string | number, number>()
+  const numberOf = tracks.map((_, index) => {
+    const key = haplotypeKey(tracks, index)
+    const number = numbers.get(key) ?? numbers.size
+    numbers.set(key, number)
+    return number
+  })
+  const countOf = tracks.map(track => track.count ?? 1)
+  // the call each haplotype was last counted in, and what it counted
+  const countedIn = new Float64Array(numbers.size)
+  const counted = new Float64Array(numbers.size)
+  let call = 0
   return (indices: Iterable<number>) => {
-    const weights = new Map<string | number, number>()
+    call += 1
+    let sum = 0
     for (const index of indices) {
-      const key = haplotypeKey(tracks, index)
-      weights.set(
-        key,
-        Math.max(weights.get(key) ?? 0, tracks[index]?.count ?? 1),
-      )
+      const number = numberOf[index]!
+      const before = countedIn[number] === call ? counted[number]! : 0
+      const count = Math.max(before, countOf[index]!)
+      sum += count - before
+      countedIn[number] = call
+      counted[number] = count
     }
-    return [...weights.values()].reduce((sum, weight) => sum + weight, 0)
+    return sum
   }
 }
 

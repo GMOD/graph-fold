@@ -139,40 +139,46 @@ export function foldedSites(
   haplotypesIn: (walks: Iterable<number>) => number,
   haplotypeOf: (walk: number) => string | number,
 ) {
-  const sites = new Map<string, { site: SiteRef; walks: Set<number> }>()
+  // each site with the walks merged there, which come in their order
+  const sites: { key: string; site: SiteRef; walks: number[] }[] = []
+  const numbers = new Map<string, number>()
   const drawn = new Map<string, Set<string | number>>()
   const draw = (key: string, walk: number) => {
     drawn.set(key, (drawn.get(key) ?? new Set()).add(haplotypeOf(walk)))
   }
-  // the sites of the changes the caller folded away, by number, and the last
-  // walk each was counted for
-  const foldedAt: { walks: Set<number>; last: number }[] = []
-  const merge = (left: number, right: number, index: number) => {
+  const siteNumber = (left: number, right: number) => {
     const site = siteOf({ left, right, inserted: 0 })
     const key = siteKeyOf(site)
-    const seen = sites.get(key) ?? { site, walks: new Set<number>() }
-    sites.set(key, { site, walks: seen.walks.add(index) })
-    return seen.walks
+    const number = numbers.get(key) ?? sites.length
+    if (number === sites.length) {
+      numbers.set(key, number)
+      sites.push({ key, site, walks: [] })
+    }
+    return number
   }
-  const mergeFolded = (anchor: Anchor, index: number) => {
-    const { folded } = anchor
+  const merge = (number: number, index: number) => {
+    const { walks: carried } = sites[number]!
+    if (carried[carried.length - 1] !== index) {
+      carried.push(index)
+    }
+  }
+  // the site of each change the caller folded away, by the change's number: one
+  // that neither adds nor skips has none
+  let siteOfChange: number[] | undefined
+  const mergeFolded = ({ folded }: Anchor, index: number) => {
     if (folded === undefined) {
       return
     }
     const { left, right, own, list } = folded.table
+    siteOfChange ??= Array.from({ length: left.length }, (_, c) =>
+      own[c]! > 0 || refBp(left[c]!, right[c]!) > 0
+        ? siteNumber(left[c]!, right[c]!)
+        : -1,
+    )
     for (let k = folded.lo; k < folded.hi; k++) {
-      const c = list[k]!
-      const seen = foldedAt[c]
-      if (seen !== undefined) {
-        if (seen.last !== index) {
-          seen.last = index
-          seen.walks.add(index)
-        }
-      } else if (own[c]! > 0 || refBp(left[c]!, right[c]!) > 0) {
-        foldedAt[c] = {
-          walks: merge(left[c]!, right[c]!, index),
-          last: index,
-        }
+      const number = siteOfChange[list[k]!]!
+      if (number >= 0) {
+        merge(number, index)
       }
     }
   }
@@ -199,18 +205,19 @@ export function foldedSites(
             if (detour !== undefined) {
               draw(siteKeyOf(siteOf({ left, right, inserted: 0 })), index)
             } else {
-              merge(left, right, index)
+              merge(siteNumber(left, right), index)
             }
           }
         }
       })
     }
   }
-  const listed = [...sites].map(([key, { site, walks: carried }]) => {
+  const listed = sites.map(({ key, site, walks: carried }) => {
     const drawing = drawn.get(key)
-    const folding = [...carried].filter(
-      walk => drawing?.has(haplotypeOf(walk)) !== true,
-    )
+    const folding =
+      drawing === undefined
+        ? carried
+        : carried.filter(walk => !drawing.has(haplotypeOf(walk)))
     return {
       partly: drawing !== undefined,
       folding,
