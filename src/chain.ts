@@ -4,7 +4,6 @@ import {
   readFrom,
   readsAny,
   readUpTo,
-  shareOf,
   wholeFrom,
   wholeUpTo,
 } from './folded-away.ts'
@@ -151,25 +150,24 @@ function trimmedPast(
   if (reversed ? cut <= from : cut >= to) {
     return []
   }
-  const gone =
+  // what was folded away stays with the part kept: a caller keeps the changes in
+  // reference a walk reads twice, so there are none in the part cut off, which
+  // the walk has read before. A part too short to skip that much is given what
+  // it can skip
+  const keptBp = offsets[to]! - offsets[from]! - droppedBp
+  const kept =
     totals === undefined
       ? undefined
-      : shareOf(totals, droppedBp, offsets[to]! - offsets[from]!)
+      : { ...totals, skippedBp: Math.min(totals.skippedBp, keptBp - 1) }
+  const skippedBefore = (totals?.skippedBp ?? 0) - (kept?.skippedBp ?? 0)
   return [
     {
       from: reversed ? from : cut,
       to: reversed ? cut : to,
       reversed,
       at: at + dropped,
-      bp: bp + droppedBp + netBpOf(gone === undefined ? {} : { totals: gone }),
-      ...(totals === undefined || gone === undefined
-        ? {}
-        : {
-            totals: {
-              addedBp: totals.addedBp - gone.addedBp,
-              skippedBp: totals.skippedBp - gone.skippedBp,
-            },
-          }),
+      bp: bp + droppedBp - skippedBefore,
+      ...(kept === undefined ? {} : { totals: kept }),
     },
   ]
 }

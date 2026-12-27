@@ -317,7 +317,39 @@ test('totals of what was folded away give the same branches, tracks and amounts 
   expect(folded).toBeGreaterThan(seeds)
 })
 
-test('totals size a turned stretch the fold drops, and share themselves by bp where a repeat is trimmed or a branch cuts the stretch', () => {
+test('totals stay with the part of a stretch the fold keeps where it cuts off reference read before, so sequence beside it has its own length', () => {
+  const steps = [
+    ...['r0', 'r1', 'r2', 'r3', 'r4', 'r5', 'x500'],
+    ...['r4', 'r5', 'r6', 'r7', 'x7', 'r8', 'r9'],
+  ]
+  const nodes = [
+    ...Array.from({ length: 10 }, (_, i) => ({
+      name: `r${i}`,
+      sequenceLength: 100,
+    })),
+    { name: 'x500', sequenceLength: 500 },
+    { name: 'x7', sequenceLength: 7 },
+  ]
+  for (const sequence of [steps, twinOf(steps)]) {
+    const { input } = stepsToRuns(
+      nodes,
+      [
+        { name: 'ref', sequence: nodes.slice(0, 10).map(node => node.name) },
+        { name: 'hap', sequence },
+      ],
+      0,
+    )
+    const totals = totalled(foldAway(input, gap => gap.addedBp < 300))
+    const fold = foldRuns(totals, { threshold: 300 })
+    expect(fold.branches.map(b => [b.refStart, b.insertedBp])).toEqual([
+      [600, 700],
+    ])
+    expect(fold.branches).toEqual(foldRuns(input, { threshold: 300 }).branches)
+    expect(foldRunsProblems(totals, fold)).toEqual([])
+  }
+})
+
+test('totals size a turned stretch the fold drops, and keep a walk its length where the caller folded away changes in reference read twice', () => {
   let folded = 0
   for (let seed = 1; seed <= seeds / 3; seed++) {
     const { nodes, tracks, options } = busyWindow(seed)

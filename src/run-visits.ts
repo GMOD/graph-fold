@@ -136,21 +136,30 @@ function passedBetween(
   const { left, right } = gapBetween(before, anchor)
   const leaves = endStep(before)
   const turnedAt = new Map<number, boolean>()
-  for (const stretch of dropped) {
-    const { from, to, reversed, at } = stretch
-    if (at >= leaves && at < anchor.at) {
-      const turned = reversed !== run.reversed
-      eachRead(
-        stretch,
-        Math.max(left, from),
-        Math.min(right, to),
-        (first, end) => {
-          for (let ref = first; ref < end; ref++) {
-            turnedAt.set(ref, turned && turnedAt.get(ref) !== false)
-          }
-        },
-      )
+  // they are in the walk's order, so those between the two are found at once
+  let first = 0
+  let past = dropped.length
+  while (first < past) {
+    const mid = (first + past) >>> 1
+    if (dropped[mid]!.at < leaves) {
+      first = mid + 1
+    } else {
+      past = mid
     }
+  }
+  for (let d = first; d < dropped.length && dropped[d]!.at < anchor.at; d++) {
+    const stretch = dropped[d]!
+    const turned = stretch.reversed !== run.reversed
+    eachRead(
+      stretch,
+      Math.max(left, stretch.from),
+      Math.min(right, stretch.to),
+      (from, to) => {
+        for (let ref = from; ref < to; ref++) {
+          turnedAt.set(ref, turned && turnedAt.get(ref) !== false)
+        }
+      },
+    )
   }
   return turnedAt
 }
