@@ -1,3 +1,4 @@
+import { APART_BP } from './broken-changes.ts'
 import { bpPast } from './chain.ts'
 import { whyEndsUnreadable } from './ends.ts'
 import { foldWindow } from './fold-window.ts'
@@ -13,6 +14,7 @@ import type { ChangeTable, FoldedAway } from './folded-away.ts'
 import type { LengthOnlyStep } from './length-only.ts'
 import type {
   FoldResult,
+  FoldedBy,
   LengthOnlyStretch,
   ReferenceNode,
   RunsFoldOptions,
@@ -70,7 +72,6 @@ function changeTable(
   const n = starts.length
   const left = new Int32Array(n)
   const right = new Int32Array(n)
-  let largestBp = 0
   if (skippedBp.length !== n || addedBp.length !== n) {
     return {
       reason: `foldedAway has ${n} starts, ${skippedBp.length} skippedBp and ${addedBp.length} addedBp`,
@@ -83,11 +84,15 @@ function changeTable(
         reason: `foldedAway lists a change at ${starts[c]} that skips ${skippedBp[c]} bp and adds ${addedBp[c]} bp, where a change starts and ends on the reference's nodes`,
       }
     }
+    if (Math.max(skippedBp[c]!, addedBp[c]!) >= foldedAway.threshold) {
+      return {
+        reason: `foldedAway lists a change at ${starts[c]} that skips ${skippedBp[c]} bp and adds ${addedBp[c]} bp, where each is under its threshold of ${foldedAway.threshold}`,
+      }
+    }
     left[c] = at.left
     right[c] = at.right
-    largestBp = Math.max(largestBp, addedBp[c]!, skippedBp[c]!)
   }
-  return { table: { left, right, own: addedBp, list: order, largestBp } }
+  return { table: { left, right, own: addedBp, list: order } }
 }
 
 // What the input folded away inside stretch `k`, over reference steps `from` to
@@ -120,7 +125,8 @@ function foldedIn(
     return `the changes ${lo} to ${hi} of ${list.length} folded away`
   }
   const descending = stretches.against[k] !== 0
-  let netBp = 0
+  let addedBp = 0
+  let skippedBp = 0
   let reached = from
   for (let i = lo; i < hi; i++) {
     const c = list[descending ? hi - 1 - (i - lo) : i]!
@@ -129,9 +135,10 @@ function foldedIn(
       return `a change folded away at ${foldedAway.starts[c]} that does not lie inside it, past the one before`
     }
     reached = right[c]!
-    netBp += own[c]! - foldedAway.skippedBp[c]!
+    addedBp += own[c]!
+    skippedBp += foldedAway.skippedBp[c]!
   }
-  return { folded: { table, lo, hi, descending, netBp } }
+  return { folded: { table, lo, hi, descending, addedBp, skippedBp } }
 }
 
 // the length-only nodes a stretch's own bp before it are, in walk order: the
@@ -145,6 +152,19 @@ function lengthOnlyNodes(
     : typeof named === 'string'
       ? [{ name: named, bp: offBefore }]
       : named
+}
+
+// why a fold at `threshold` can't read what the caller folded away
+function whyFoldedApart({ foldedAway }: RunsInput, threshold: number) {
+  // a caller without types can leave either out
+  const by: Partial<FoldedBy> | undefined = foldedAway
+  return by === undefined
+    ? undefined
+    : by.threshold === undefined || !(by.threshold <= threshold)
+      ? `the runs were folded away at ${by.threshold} bp, and this fold at ${threshold} draws changes they left out`
+      : by.apart !== APART_BP
+        ? `the runs were folded away with changes joined under ${by.apart} bp apart, where the fold joins them under ${APART_BP}`
+        : undefined
 }
 
 function whyRunsUnreadable(
@@ -251,7 +271,8 @@ function whyRunsUnreadable(
                 ? `the input has ${stretches[short].length} stretches.${short} for ${held} stretches`
                 : uncounted < held
                   ? `the input has foldedAway of ${uncounted} stretches for ${held}`
-                  : (unmeasured ??
+                  : (whyFoldedApart(input, threshold) ??
+                    unmeasured ??
                     reason ??
                     stretchProblem() ??
                     whyEndsUnreadable(input.ends, tracks.length, trackName) ??

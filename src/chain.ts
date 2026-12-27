@@ -4,6 +4,7 @@ import {
   readFrom,
   readsAny,
   readUpTo,
+  skippedIn,
   wholeFrom,
   wholeUpTo,
 } from './folded-away.ts'
@@ -150,10 +151,10 @@ function trimmedPast(
   if (reversed ? cut <= from : cut >= to) {
     return []
   }
-  // what was folded away stays with the part kept: a caller keeps the changes in
-  // reference a walk reads twice, so there are none in the part cut off, which
-  // the walk has read before. A part too short to skip that much is given what
-  // it can skip
+  // the part kept takes all that was folded away in the stretch, since totals
+  // don't say where in it each change lies. So a caller lets nothing folded away
+  // lie between the cut and the last gap before it: docs/runs.md says where a
+  // cut can be. A part too short to skip that much is given what it can skip
   const keptBp = offsets[to]! - offsets[from]! - droppedBp
   const kept =
     totals === undefined
@@ -400,34 +401,28 @@ function twinAnchors(
   })
 }
 
-// the reference a run is drawn along: what it spans, less what it skips in a
-// change of the threshold or more. The bp it reads would not do, as the small
-// skips the fold hides would then pick the strand of a walk near a tie
-export function alongBp(run: Run, offsets: number[], threshold: number) {
-  return run.anchors.slice(1).reduce(
-    (bp, anchor, k) => {
-      const before = run.anchors[k]!
-      const { left, right } = gapBetween(before, anchor)
-      const skipped = offsets[right]! - offsets[left]!
-      const inserted = anchor.bp - bpPast(before, offsets)
-      return skipped >= threshold || inserted >= threshold ? bp - skipped : bp
-    },
-    runBp(run, offsets),
+// the reference a walk reads on `anchors`: what they span less what it skips
+// inside them, so that which side of a walk is called inverted does not depend
+// on what a caller folded away, nor on the threshold
+export function readBp(anchors: readonly Anchor[], offsets: number[]) {
+  return anchors.reduce(
+    (bp, anchor) =>
+      bp + offsets[anchor.to]! - offsets[anchor.from]! - skippedIn(anchor),
+    0,
   )
 }
 
-function strandBp(anchors: Anchor[], offsets: number[], threshold: number) {
-  let forward = 0
-  let reversed = 0
-  for (const run of runsOf(anchors)) {
-    const bp = alongBp(run, offsets, threshold)
-    if (run.reversed) {
-      reversed += bp
-    } else {
-      forward += bp
-    }
+function strandBp(anchors: Anchor[], offsets: number[]) {
+  return {
+    forward: readBp(
+      anchors.filter(anchor => !anchor.reversed),
+      offsets,
+    ),
+    reversed: readBp(
+      anchors.filter(anchor => anchor.reversed),
+      offsets,
+    ),
   }
-  return { forward, reversed }
 }
 
 // by runs, each its bounds, its strand and the bp the walk enters it at
@@ -443,17 +438,13 @@ function sortsBefore(anchors: Anchor[], others: Anchor[]) {
   return k >= 0 && own[k]! < other[k]!
 }
 
-export function storedBackward(
-  walk: StoredWalk,
-  offsets: number[],
-  threshold: number,
-) {
+export function storedBackward(walk: StoredWalk, offsets: number[]) {
   const { anchors } = walk
   const first = anchors[0]
   const strands =
     first?.reversed === anchors.at(-1)?.reversed
       ? undefined
-      : strandBp(anchors, offsets, threshold)
+      : strandBp(anchors, offsets)
   return strands === undefined
     ? first?.reversed === true
     : strands.forward !== strands.reversed
@@ -467,7 +458,7 @@ export function chainWalk(
   threshold: number,
   read: readonly [boolean, boolean],
 ) {
-  const backward = storedBackward(walk, offsets, threshold)
+  const backward = storedBackward(walk, offsets)
   const runs = backward
     ? chain(twinAnchors(walk, walk.anchors, offsets), offsets, threshold, [
         read[1],

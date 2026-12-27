@@ -83,12 +83,18 @@ joins.
 `foldedAway` takes one of two forms:
 
 ```ts
+const by = { threshold: 1000, apart: APART_BP }
 const foldedAway =
   // each change, with its place
-  { kind: 'changes', from, to, order, starts, skippedBp, addedBp }
+  { ...by, kind: 'changes', from, to, order, starts, skippedBp, addedBp }
 // or the bp of each stretch in all
-const totals = { kind: 'totals', addedBp, skippedBp }
+const totals = { ...by, kind: 'totals', addedBp, skippedBp }
 ```
+
+- `threshold` is the one the caller folded at, and `apart` how many bp of
+  reference read part two changes for it. A fold under that threshold, or one
+  that joins changes by another distance than `APART_BP`, comes back unfolded
+  with the reason, since changes it draws can be among those left out
 
 - In `changes`, change `c` leaves the reference at `starts[c]`, skips
   `skippedBp[c]` of it and adds `addedBp[c]`. It starts and ends on the
@@ -102,10 +108,9 @@ const totals = { kind: 'totals', addedBp, skippedBp }
   picks theirs from each
 
 The fold of `changes` is the one of the same walks with every change a gap
-between two stretches, field for field, at any threshold and whichever changes
-the caller left out. A change the fold needs is opened again: one of the
-threshold or more, one that joins another, and one where a walk reads the
-reference twice.
+between two stretches, field for field, whichever changes the caller left out. A
+change the fold needs is opened again: one of the threshold or more, one that
+joins another, and one where a walk reads the reference twice.
 
 `totals` say nothing of where in a stretch a change lies, so they give less:
 
@@ -125,10 +130,20 @@ So a caller that gives totals has to keep these as gaps between stretches:
   `APART_BP` apart
 - Changes less than `APART_BP` from one it keeps, from a turn or a jump, or from
   where a walk ends
-- Changes in reference that the walk reads twice. Of a stretch that reads some
-  again the fold cuts that part off, and what is folded away stays with the
-  rest. A change folded away in the part cut off would change the length of the
-  sequence drawn beside it, by as much as the change adds or skips
+- Changes in reference that the walk passes twice the same way
+- The change beside each place where the fold can cut a stretch. Where a walk
+  passes reference twice the same way, the fold draws the later pass from where
+  the earlier one ends, or, read from its other end, the earlier pass from where
+  the later one starts. What lies between is drawn as sequence added there, and
+  its length is exact only where no change folded away lies between the cut and
+  the last gap before it: `totals` don't say on which side of the cut a change
+  is, and the fold leaves them all with the part it keeps. So the caller keeps
+  the last change that the later pass reaches before the place where the earlier
+  ends, and the first that the earlier pass reaches after the place where the
+  later starts. A stretch that ends where the next begins, with no change
+  between, does as well. The later pass can start before the earlier did: a walk
+  that reads 4,000 to 4,400 and then 1,000 on is drawn from 4,400 on, with what
+  it read from 1,000 to 4,400 added there
 
 And where it cuts a stretch, at a window's edge for one, it has to say how much
 of the stretch's bp lies in the part it gives.

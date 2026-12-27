@@ -69,11 +69,18 @@ export interface RunsStretches {
 // hold the bp added in it
 export type RunsFoldedAway = FoldedChanges | FoldedTotals
 
+// The rule the caller folded by. A fold is refused under `threshold`, and where
+// `apart`, the bp of reference read that part two changes, is not `APART_BP`
+export interface FoldedBy {
+  threshold: number
+  apart: number
+}
+
 // Each change by itself, with its place. Change `c` leaves the reference at
 // `starts[c]`, skips `skippedBp[c]` of it and adds `addedBp[c]`. `order` holds
 // the numbers of the changes inside stretch `k`, in the walk's order, at
 // `from[k]` up to `to[k]`
-export interface FoldedChanges {
+export interface FoldedChanges extends FoldedBy {
   kind: 'changes'
   from: ArrayLike<number>
   to: ArrayLike<number>
@@ -84,7 +91,7 @@ export interface FoldedChanges {
 }
 
 // The bp added and skipped inside each stretch, in all, with no places
-export interface FoldedTotals {
+export interface FoldedTotals extends FoldedBy {
   kind: 'totals'
   addedBp: ArrayLike<number>
   skippedBp: ArrayLike<number>

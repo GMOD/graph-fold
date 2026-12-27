@@ -276,9 +276,10 @@ function hideChange(
 }
 
 // follows a stretch whose changes folded away have no places, each segment it
-// is on counting its share of them by its bp. A segment it is on no step of is
-// reference a snapped detour jumps beside the change it draws. The caller keeps
-// the changes there, so it has no share
+// is on counting its share of them by its bp, and read for 1 bp or more where
+// the rest can take what that leaves. A segment it is on no step of is reference
+// a snapped detour jumps beside the change it draws. The caller keeps the
+// changes there, so it has no share
 function followTotals(
   { frame, backbone }: Fold,
   { absorb }: WalkScope,
@@ -292,13 +293,14 @@ function followTotals(
     const high = Math.min(to, backbone.segments[s]!.end)
     return { low, high, bp: frame.refBp(low, high), visit: bySegment.get(s) }
   })
-  const ofBp = segments.reduce(
-    (sum, { bp, visit }) => sum + (visit === undefined ? 0 : bp),
-    0,
-  )
+  const on = segments.filter(({ visit }) => visit !== undefined)
+  const ofBp = on.reduce((sum, { bp }) => sum + bp, 0)
+  // what the segments ahead can skip with 1 bp of each read
+  let ahead = ofBp - on.length
   let reached = home
   let passed = 0
-  let counted: Totals = { addedBp: 0, skippedBp: 0 }
+  let added = 0
+  let skipped = 0
   for (const { low, high, bp, visit } of reversed
     ? segments.reverse()
     : segments) {
@@ -307,11 +309,20 @@ function followTotals(
       absorb(reached, at, at + high - low, bp)
     } else {
       passed += bp
-      const so = shareOf(totals, passed, ofBp)
-      visit.walked += bp - (so.skippedBp - counted.skippedBp)
-      visit.absorbed += so.addedBp - counted.addedBp
+      ahead -= bp - 1
+      const share = shareOf(totals, passed, ofBp)
+      const skips = Math.min(
+        bp,
+        Math.max(
+          Math.min(share.skippedBp - skipped, bp - 1),
+          totals.skippedBp - skipped - ahead,
+        ),
+      )
+      visit.walked += bp - skips
+      visit.absorbed += share.addedBp - added
       reached = visit
-      counted = so
+      added = share.addedBp
+      skipped += skips
     }
   }
   return reached

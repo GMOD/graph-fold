@@ -23,12 +23,18 @@ interface Gap {
 }
 
 // `input` with each gap between two stretches that go on the same way folded
-// away where `isFolded` says so
-function foldAway(input: RunsInput, isFolded: (gap: Gap) => boolean) {
+// away where it adds and skips less than `threshold` and `isFolded` says so
+function foldAway(
+  input: RunsInput,
+  threshold: number,
+  isFolded: (gap: Gap) => boolean = () => true,
+) {
   const { stretches, offsets } = input
   const numbers = new Map<string, number>()
   const away = {
     kind: 'changes' as const,
+    threshold,
+    apart: APART_BP,
     from: [] as number[],
     to: [] as number[],
     order: [] as number[],
@@ -58,6 +64,7 @@ function foldAway(input: RunsInput, isFolded: (gap: Gap) => boolean) {
         k > offsets[t]! &&
         out.against[last] === against &&
         right >= left &&
+        Math.max(own, right - left) < threshold &&
         isFolded({
           addedBp: own,
           skippedBp: right - left,
@@ -102,7 +109,8 @@ function foldAway(input: RunsInput, isFolded: (gap: Gap) => boolean) {
 
 // `input` with what each stretch folds away as its totals
 function totalled(input: ReturnType<typeof foldAway>): RunsInput {
-  const { from, to, order, addedBp, skippedBp } = input.foldedAway
+  const { threshold, apart, from, to, order, addedBp, skippedBp } =
+    input.foldedAway
   const total = (bp: number[]) =>
     from.map((first, k) =>
       order.slice(first, to[k]).reduce((sum, c) => sum + bp[c]!, 0),
@@ -111,6 +119,8 @@ function totalled(input: ReturnType<typeof foldAway>): RunsInput {
     ...input,
     foldedAway: {
       kind: 'totals',
+      threshold,
+      apart,
       addedBp: total(addedBp),
       skippedBp: total(skippedBp),
     },
@@ -217,12 +227,18 @@ function sameFolds(
     input.tailBp,
   )
   const share = random.pick([1, 1, 0.8, 0.5])
-  const away = foldAway(input, () => random.chance(share))
-  const { offsets, stretches } = withFoldedOpened(away)
-  expect(
-    unlike(name, [offsets, stretches], [input.offsets, input.stretches]),
-  ).toBe(name)
+  let folded = 0
   for (const threshold of [1, 20, 50, 100, 300, 1000]) {
+    const away = foldAway(
+      input,
+      random.pick([threshold, Math.ceil(threshold / 3)]),
+      () => random.chance(share),
+    )
+    folded += away.foldedAway.order.length
+    const { offsets, stretches } = withFoldedOpened(away)
+    expect(
+      unlike(name, [offsets, stretches], [input.offsets, input.stretches]),
+    ).toBe(name)
     const foldOptions: RunsFoldOptions = {
       ...options,
       threshold,
@@ -246,10 +262,10 @@ function sameFolds(
       }
     }
   }
-  return away.foldedAway.order.length
+  return folded
 }
 
-test(`${seeds} random windows fold the same with their changes folded away by the caller, all of them or some, at every threshold`, () => {
+test(`${seeds} random windows fold the same with their changes folded away by the caller, all of them or some, at the threshold they were folded at or a larger one`, () => {
   let folded = 0
   for (let seed = 1; seed <= seeds; seed++) {
     const { nodes, tracks, options } = randomGraph(seed, true)
@@ -293,11 +309,8 @@ test('totals of what was folded away give the same branches, tracks and amounts 
     const { input } = stepsToRuns(nodes, tracks, 0)
     const away = foldAway(
       input,
-      gap =>
-        gap.addedBp < 100 &&
-        gap.skippedBp < 100 &&
-        gap.readBefore >= APART_BP &&
-        gap.readAfter >= APART_BP,
+      100,
+      gap => gap.readBefore >= APART_BP && gap.readAfter >= APART_BP,
     )
     folded += away.foldedAway.order.length
     const totals = totalled(away)
@@ -341,7 +354,7 @@ test('totals stay with the part of a stretch the fold keeps where it cuts off re
       ],
       0,
     )
-    const totals = totalled(foldAway(input, gap => gap.addedBp < 300))
+    const totals = totalled(foldAway(input, 300))
     const fold = foldRuns(totals, { threshold: 300 })
     expect(fold.branches.map(b => [b.refStart, b.insertedBp])).toEqual([
       [600, 700],
@@ -356,7 +369,7 @@ test('totals size a turned stretch the fold drops, and keep a walk its length wh
   for (let seed = 1; seed <= seeds / 3; seed++) {
     const { nodes, tracks, options } = busyWindow(seed)
     const { input } = stepsToRuns(nodes, tracks, 0)
-    const away = foldAway(input, () => true)
+    const away = foldAway(input, 100)
     folded += away.foldedAway.order.length
     const totals = totalled(away)
     for (const threshold of [100, 1000]) {
@@ -378,10 +391,10 @@ test('totals size a turned stretch the fold drops, and keep a walk its length wh
 
 test('changes folded away that no stretch can hold leave the runs unfolded, with the reason', () => {
   const { nodes, tracks } = busyWindow(1, false)
-  const away = foldAway(stepsToRuns(nodes, tracks, 0).input, () => true)
+  const away = foldAway(stepsToRuns(nodes, tracks, 0).input, 50)
   const { foldedAway } = away
   const reasonOf = (changed: RunsFoldedAway) => {
-    const fold = foldRuns({ ...away, foldedAway: changed })
+    const fold = foldRuns({ ...away, foldedAway: changed }, { threshold: 100 })
     return fold.folded ? undefined : fold.reason
   }
   expect(reasonOf(foldedAway)).toBe(undefined)
@@ -397,10 +410,39 @@ test('changes folded away that no stretch can hold leave the runs unfolded, with
   expect(
     reasonOf({
       kind: 'totals',
+      threshold: 50,
+      apart: APART_BP,
       addedBp: away.stretches.bp,
       skippedBp: away.stretches.bp,
     }),
   ).toMatch(/bp skipped in its \d+$/)
+  expect(
+    reasonOf({ ...foldedAway, addedBp: foldedAway.addedBp.map(() => 50) }),
+  ).toMatch(/where each is under its threshold of 50$/)
+})
+
+test('a fold under the threshold its runs were folded away at, or by another distance between changes, is refused', () => {
+  const { nodes, tracks } = busyWindow(1, false)
+  const changes = foldAway(stepsToRuns(nodes, tracks, 0).input, 300)
+  for (const away of [changes, totalled(changes)]) {
+    const reasonOf = (by: object, threshold: number) => {
+      const foldedAway = { ...away.foldedAway!, ...by }
+      const fold = foldRuns({ ...away, foldedAway }, { threshold })
+      return fold.folded ? undefined : fold.reason
+    }
+    expect(reasonOf({}, 300)).toBe(undefined)
+    expect(reasonOf({}, 299)).toBe(
+      'the runs were folded away at 300 bp, and this fold at 299 draws changes they left out',
+    )
+    expect(reasonOf({ threshold: undefined }, 300)).toMatch(
+      /^the runs were folded away at undefined bp/,
+    )
+    for (const apart of [undefined, 100]) {
+      expect(reasonOf({ apart }, 300)).toBe(
+        `the runs were folded away with changes joined under ${apart} bp apart, where the fold joins them under 50`,
+      )
+    }
+  }
 })
 
 test(`${seeds / 3} random windows of long walks do too`, () => {

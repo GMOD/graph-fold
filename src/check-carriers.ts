@@ -58,13 +58,10 @@ function drawnRoutes(result: Folded<WalkFields>, contigOf: ContigOf) {
   const againstOf = (w: number) => {
     const steps = placed[result.walks[w]!.track] ?? []
     const on = steps.filter(step => step.index !== undefined)
-    const clippedAt = new Map(
-      result.walks[w]!.steps.map(step => [step.step, step.clippedBp]),
+    const net = readsOf(w).reduce(
+      (sum, bp, k) => sum + (steps[k]!.reversed ? bp : -bp),
+      0,
     )
-    const net = steps.reduce((sum, { name, index, reversed }, k) => {
-      const bp = index === undefined ? 0 : bpOf(name) - (clippedAt.get(k) ?? 0)
-      return sum + (reversed ? bp : -bp)
-    }, 0)
     const { insertedBp, passedNodes = [] } = result.walks[w]!
     const undrawn = passedNodes.reduce(
       (sum, { node }) => sum + bpOf(node),

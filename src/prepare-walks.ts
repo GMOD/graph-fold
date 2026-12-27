@@ -4,20 +4,15 @@ import {
   withChangesOpened,
 } from './broken-changes.ts'
 import {
-  alongBp,
   chainWalk,
   endStep,
   gapBetween,
+  readBp,
   runBounds,
   runBp,
 } from './chain.ts'
 import { endKind } from './ends.ts'
-import {
-  changeAt,
-  changesIn,
-  holdsChanges,
-  withLargeOpened,
-} from './folded-away.ts'
+import { changeAt, changesIn, holdsChanges } from './folded-away.ts'
 import { lengthOnlyGroups } from './length-only.ts'
 import { bpOf } from './steps.ts'
 
@@ -312,15 +307,10 @@ function detoursOf(
   return detours
 }
 
-function mostlyReversedOf(
-  runs: Run[],
-  backward: boolean,
-  offsets: number[],
-  threshold: number,
-) {
+function mostlyReversedOf(runs: Run[], backward: boolean, offsets: number[]) {
   const strandBp = [0, 0]
   for (const run of runs) {
-    strandBp[Number(run.reversed)]! += alongBp(run, offsets, threshold)
+    strandBp[Number(run.reversed)]! += readBp(run.anchors, offsets)
   }
   const flanksAgree = runs[0]?.reversed === runs.at(-1)?.reversed
   return flanksAgree
@@ -357,11 +347,7 @@ export function prepareWalks(
   joinPieces: boolean,
 ) {
   const { offsets, endBp, refBp } = frame
-  return walks.map(input => {
-    const walk = {
-      ...input,
-      anchors: withLargeOpened(input.anchors, offsets, threshold),
-    }
+  return walks.map(walk => {
     const whole = [
       wholeEnd(ends?.before, walk.row),
       wholeEnd(ends?.after, walk.row),
@@ -411,7 +397,7 @@ export function prepareWalks(
       // of all the reference the walk reads, that inside a joined change too
       mostlyReversed: turned
         ? firstRun?.reversed !== true
-        : mostlyReversedOf(read, backward, offsets, threshold),
+        : mostlyReversedOf(read, backward, offsets),
       lead: endState(ends?.before, walk.row, {
         shortRun:
           !whole[0] &&

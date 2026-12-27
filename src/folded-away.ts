@@ -9,20 +9,19 @@ export interface ChangeTable {
   right: ArrayLike<number>
   own: ArrayLike<number>
   list: ArrayLike<number>
-  // the most bp any of them adds or skips
-  largestBp: number
 }
 
 // The changes inside one stretch of reference: entries `lo` to `hi` of the
-// table's list, which run down the reference where `descending`. `netBp` is
-// what they add to the walk, less the reference they skip. A stretch with
+// table's list, which run down the reference where `descending`. `addedBp`
+// and `skippedBp` are what they add and skip in all. A stretch with
 // some spans the reference they skip too, and its steps count that reference
 export interface FoldedAway {
   table: ChangeTable
   lo: number
   hi: number
   descending: boolean
-  netBp: number
+  addedBp: number
+  skippedBp: number
 }
 
 export type HoldingAnchor = Anchor & { folded: FoldedAway }
@@ -36,18 +35,15 @@ export interface Totals {
 export const changesIn = ({ folded }: { folded?: FoldedAway }) =>
   folded === undefined ? 0 : folded.hi - folded.lo
 
-export const netBpOf = ({
-  folded,
-  totals,
-}: {
-  folded?: FoldedAway
-  totals?: Totals
-}) =>
-  folded !== undefined
-    ? folded.netBp
-    : totals !== undefined
-      ? totals.addedBp - totals.skippedBp
-      : 0
+type HoldsFolded = Pick<Anchor, 'folded' | 'totals'>
+
+// what was folded away inside a stretch adds and skips in all
+const inAll = ({ folded, totals }: HoldsFolded) => folded ?? totals
+
+export const skippedIn = (anchor: HoldsFolded) => inAll(anchor)?.skippedBp ?? 0
+
+export const netBpOf = (anchor: HoldsFolded) =>
+  (inAll(anchor)?.addedBp ?? 0) - skippedIn(anchor)
 
 // the part of `totals` that `bp` of the `ofBp` they lie in hold, taking them to
 // lie evenly over it
@@ -82,19 +78,21 @@ function countWhile(folded: FoldedAway, test: (change: number) => boolean) {
   return low
 }
 
-function netBetween(
+function totalsBetween(
   folded: FoldedAway,
   i: number,
   j: number,
   offsets: number[],
-) {
+): Totals {
   const { left, right, own } = folded.table
-  let bp = 0
+  let addedBp = 0
+  let skippedBp = 0
   for (let k = i; k < j; k++) {
     const c = changeAt(folded, k)
-    bp += own[c]! - (offsets[right[c]!]! - offsets[left[c]!]!)
+    addedBp += own[c]!
+    skippedBp += offsets[right[c]!]! - offsets[left[c]!]!
   }
-  return bp
+  return { addedBp, skippedBp }
 }
 
 // `anchor` over reference steps `from` to `to` of it, with its changes `i` to
@@ -108,11 +106,13 @@ function cutTo(
   const { lo, hi, descending } = folded
   const n = hi - lo
   const { folded: _, ...bare } = anchor
+  const netBetween = (first: number, past: number) =>
+    netBpOf({ totals: totalsBetween(folded, first, past, offsets) })
   const kept = {
     ...folded,
     lo: descending ? hi - j : lo + i,
     hi: descending ? hi - i : lo + j,
-    netBp: netBetween(folded, i, j, offsets),
+    ...totalsBetween(folded, i, j, offsets),
   }
   return {
     ...bare,
@@ -122,10 +122,8 @@ function cutTo(
     bp:
       anchor.bp +
       (anchor.reversed
-        ? offsets[anchor.to]! - offsets[to]! + netBetween(folded, j, n, offsets)
-        : offsets[from]! -
-          offsets[anchor.from]! +
-          netBetween(folded, 0, i, offsets)),
+        ? offsets[anchor.to]! - offsets[to]! + netBetween(j, n)
+        : offsets[from]! - offsets[anchor.from]! + netBetween(0, i)),
     ...(j > i ? { folded: kept } : {}),
   }
 }
@@ -235,12 +233,13 @@ export function openChanges(
   const parts: Anchor[] = []
   let start = from
   let i = 0
-  // the net bp of the changes before the part, and of those in it
+  // the net bp of the changes before the part, and what those in it add and skip
   let before = 0
-  let inside = 0
+  let inside: Totals = { addedBp: 0, skippedBp: 0 }
+  const insideBp = () => netBpOf({ totals: inside })
   const close = (end: number, j: number) => {
     const { lo, hi, descending } = folded
-    const above = folded.netBp - before - inside
+    const above = netBpOf(anchor) - before - insideBp()
     parts.push({
       ...bare,
       from: start,
@@ -257,7 +256,7 @@ export function openChanges(
               ...folded,
               lo: descending ? hi - j : lo + i,
               hi: descending ? hi - i : lo + j,
-              netBp: inside,
+              ...inside,
             },
           }
         : {}),
@@ -265,15 +264,16 @@ export function openChanges(
   }
   for (let k = 0; k < n; k++) {
     const c = changeAt(folded, k)
-    const net = own[c]! - (offsets[right[c]!]! - offsets[left[c]!]!)
+    const skippedBp = offsets[right[c]!]! - offsets[left[c]!]!
     if (isOpen(k)) {
       close(left[c]!, k)
-      before += inside + net
-      inside = 0
+      before += insideBp() + own[c]! - skippedBp
+      inside = { addedBp: 0, skippedBp: 0 }
       start = right[c]!
       i = k + 1
     } else {
-      inside += net
+      inside.addedBp += own[c]!
+      inside.skippedBp += skippedBp
     }
   }
   if (parts.length === 0) {
@@ -322,33 +322,4 @@ export function readsAny(folded: FoldedAway, from: number, to: number) {
     read = true
   })
   return read
-}
-
-// `anchors` with each change of `threshold` bp or more opened, since the fold
-// reads those as changes of the walk from the start
-export function withLargeOpened(
-  anchors: Anchor[],
-  offsets: number[],
-  threshold: number,
-): Anchor[] {
-  return anchors.some(a => (a.folded?.table.largestBp ?? 0) >= threshold)
-    ? anchors.flatMap(anchor => {
-        if (!holdsChanges(anchor)) {
-          return [anchor]
-        }
-        const { folded } = anchor
-        const { left, right, own } = folded.table
-        return openChanges(
-          anchor,
-          i => {
-            const c = changeAt(folded, i)
-            return (
-              own[c]! >= threshold ||
-              offsets[right[c]!]! - offsets[left[c]!]! >= threshold
-            )
-          },
-          offsets,
-        )
-      })
-    : anchors
 }
