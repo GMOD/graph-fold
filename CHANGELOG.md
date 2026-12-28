@@ -1,3 +1,39 @@
+## [6.3.0](https://github.com/GMOD/graph-fold/compare/v6.2.1...v6.3.0) (2026-12-28)
+
+### Bug Fixes
+
+- FoldRuns refuses a reference track that states `freq`, as foldGraph does, where it counted a reference of `freq: 7` as 1 haplotype, and names a walk without a name by its place in the result, as its other reasons do ([9266783](https://github.com/GMOD/graph-fold/commit/9266783af06265515ab304eb4e5ec14daa1f7ff3))
+- FoldGraph with `cluster` never returned where only a walk of count 0 takes a length ([ccd0930](https://github.com/GMOD/graph-fold/commit/ccd0930b5b708a0768a7d44b6134b5eccead3ed6))
+- A small skip no longer picks which side of a walk is called inverted ([87d9bf6](https://github.com/GMOD/graph-fold/commit/87d9bf6e0e91bd2993775f119543e42a67b84023))
+- Totals folded away stay with the part of a stretch the fold keeps ([e4cdb60](https://github.com/GMOD/graph-fold/commit/e4cdb601ed6d0c15cd380e1fa48b033b26443ad3))
+- Totals folded away stay on the track where a branch is drawn beside its own place ([a065bb9](https://github.com/GMOD/graph-fold/commit/a065bb946a3a5f31f8c0b49e95280b4442d99248))
+- FoldRuns refuses runs folded away by another rule, and picks a walk's strand as 6.2.1 does ([bc482e2](https://github.com/GMOD/graph-fold/commit/bc482e25f393cda9cc85f0b927cc9aef06ffe1dc))
+- A number a fold can't know from totals folded away is absent ([937a618](https://github.com/GMOD/graph-fold/commit/937a6189b7186c6c8fdeb0d493f5b28a33ca6c94))
+- Only a fold of totals has fields that can be absent ([820b0fb](https://github.com/GMOD/graph-fold/commit/820b0fbafc33f0c2619829c069da652350d68c58))
+- A fold of totals with a `snap` over APART_BP is refused ([c52eb9e](https://github.com/GMOD/graph-fold/commit/c52eb9e3dfd6636fc381e18f9dc535c1aebaad5e))
+
+### Chores
+
+- Test and draw with @jbrowse/tubemap-core 10.0.0, whose drawings of every window are 9.0.0's ([5c30a08](https://github.com/GMOD/graph-fold/commit/5c30a08cf51b358aee26c3732e3a5c80faa23062))
+- Preversion starts with own-deps, and tests read walk files with @gmod/gfa-tabix 14.7.0 ([1f0b331](https://github.com/GMOD/graph-fold/commit/1f0b3311776e65073054a1418335904d70f66be5))
+
+### Documentation
+
+- The `cluster` option joins a junction's near lengths, as it has since 6.2.0, and not every one ([ff58093](https://github.com/GMOD/graph-fold/commit/ff58093694e6d7e5ae88f846684bf535f89276cc))
+- FoldRuns takes what a reader folded away from 6.3.0 on ([c402f4e](https://github.com/GMOD/graph-fold/commit/c402f4e849c4f0848c3c60f719aa3f4b03a1260c))
+
+### Features
+
+- FoldRuns takes what a reader folded away already ([49c273f](https://github.com/GMOD/graph-fold/commit/49c273f1fe549d1c65702c1922dbb21a343924a4))
+
+### Refactoring
+
+- EndKind takes the table of ends where none is given, and foldWalkEnd asks an end's state once: an end with no table has no open branch, and of those with one only `nowhere` is a walk's end ([cb54034](https://github.com/GMOD/graph-fold/commit/cb54034ee880f21cba646a2182b82cbb08529cb1))
+- A fold without `cluster` tallies no alleles it then drops, and foldedSites looks a step's detour up once ([2a207d8](https://github.com/GMOD/graph-fold/commit/2a207d894013b44f3b6c383fed702f5207281ca3))
+- The checks read a step's node name with steps.ts, where each of the three had its own ([de93244](https://github.com/GMOD/graph-fold/commit/de932441db3dd035c764fd7632533b9f644faba1))
+- Haplotypes are counted by number and a merged site keeps its walks in a list ([847aae4](https://github.com/GMOD/graph-fold/commit/847aae4800af863cdeea731a127597bafb15c110))
+- A fold of many walks over many branches takes half the time ([32528b6](https://github.com/GMOD/graph-fold/commit/32528b6b058ddf14fe672a31fa1e9c19cea03087))
+
 ## [6.2.1](https://github.com/GMOD/graph-fold/compare/v6.2.0...v6.2.1) (2026-12-24)
 
 ### Bug Fixes
