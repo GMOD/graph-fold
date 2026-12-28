@@ -296,8 +296,8 @@ function hideChange(
 // follows a stretch whose changes folded away have no places, each segment it
 // is on counting its share of them by its bp, and read for 1 bp or more where
 // the rest can take what that leaves. A segment it is on no step of is reference
-// a snapped detour jumps beside the change it draws. The caller keeps the
-// changes there, so it has no share
+// a snapped detour jumps beside the change it draws. A snap jumps `APART_BP` at
+// most here, and the caller keeps the changes there, so it has no share
 function followTotals(
   { frame, backbone }: Fold,
   { absorb }: WalkScope,

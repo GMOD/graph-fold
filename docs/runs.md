@@ -109,19 +109,20 @@ const totals = { ...by, kind: 'totals', addedBp, skippedBp }
 
 The fold of `changes` is the one of the same walks with every change a gap
 between two stretches, field for field, whichever changes the caller left out. A
-change the fold needs is opened again: one of the threshold or more, one that
-joins another, and one where a walk reads the reference twice.
+change the fold needs is opened again: one that joins another, and one where a
+walk reads the reference twice.
 
 `totals` say nothing of where in a stretch a change lies. Where the caller keeps
 the changes below, what the fold gives is what it gives for the whole runs, or
 it is absent:
 
-| What the fold gives                                 | With `totals`                                                                                           |
-| --------------------------------------------------- | ------------------------------------------------------------------------------------------------------- |
-| `mergedSites` and `partlyMergedSites`               | Absent                                                                                                  |
-| A step's `insertedBp` and `skippedBp`               | Absent where a stretch that adds or skips some bp covers other nodes too. The walk's own sums are there |
-| A step's `skippedBp`, `passedBp` and `turnedBp`     | Absent where the walk passes the node in a run that the fold dropped and that skips some bp             |
-| A step's `largestInsertedBp` and `largestSkippedBp` | Absent where bp were added or skipped inside a stretch there                                            |
+| What the fold gives                                 | With `totals`                                                                                                   |
+| --------------------------------------------------- | --------------------------------------------------------------------------------------------------------------- |
+| `mergedSites` and `partlyMergedSites`               | Absent                                                                                                          |
+| A step's `insertedBp` and `skippedBp`               | Absent where a stretch that adds or skips some bp covers other nodes too. The walk's own sums are there         |
+| A step's `skippedBp`, `passedBp` and `turnedBp`     | Absent where the walk passes the node in a run that the fold dropped and that skips some bp                     |
+| A step's `largestInsertedBp` and `largestSkippedBp` | Absent where bp were added or skipped inside a stretch there                                                    |
+| `members`                                           | Can also list reference nodes that no walk reads there: a stretch says which nodes it spans, not which it skips |
 
 A node in `passedNodes` lacks `reversed` where the walk reads it both ways and
 skips some bp there.
@@ -129,7 +130,12 @@ skips some bp there.
 In TypeScript `foldRuns` gives a `TotalsFoldResult` for an input whose
 `foldedAway` is, or can be, `FoldedTotals`. In it these fields are optional. Any
 other input gives a `FoldResult`, where they are always there. A program that
-holds either form types its input `RunsInput<T, RunsFoldedAway>`.
+holds either form types its input `RunsInput<T, RunsFoldedAway>`. An input of
+type `any`, as runs that a worker sends often are, gives a `FoldResult` whatever
+it holds, so give those runs their type first.
+
+A fold of totals with a `snap` over `APART_BP` comes back unfolded with the
+reason: it could jump changes that the caller did not keep.
 
 ### Which walks are on a node, with totals
 

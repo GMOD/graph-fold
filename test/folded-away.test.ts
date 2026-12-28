@@ -438,6 +438,74 @@ test('totals in a run the fold drops leave out how many bp of a node the walk re
   }
 })
 
+test('totals give a walk its own sums where a snap moves its breakpoints by APART_BP, and a snap further than that is refused', () => {
+  const names = Array.from({ length: 300 }, (_, i) => `r${i}`)
+  const nodes: InputNode[] = [
+    ...names.map(name => ({ name, sequenceLength: 10 })),
+    { name: 'x7', sequenceLength: 7 },
+    { name: 'x90', sequenceLength: 90 },
+  ]
+  let snapped = 0
+  for (let seed = 1; seed <= 60; seed++) {
+    const random = seeded(seed * 77 + 5)
+    // skips r100 to r139, or from and to up to 50 bp beside them with small
+    // changes all along
+    const walk = (isLeader: boolean) => {
+      const beside = () => (isLeader ? 0 : random.below(11) - 5)
+      const from = 100 + beside()
+      const to = 140 + beside()
+      const steps = names.flatMap((name, i) => {
+        const roll = isLeader ? 1 : random.next()
+        return i >= from && i < to
+          ? []
+          : roll < 0.06
+            ? []
+            : roll < 0.12
+              ? [random.pick(['x7', 'x7', 'x90']), name]
+              : [name]
+      })
+      return random.chance(0.3) ? twinOf(steps) : steps
+    }
+    const { input } = stepsToRuns(
+      nodes,
+      [
+        { name: 'ref', sequence: names },
+        ...[true, true, true, false, false].map((isLeader, w) => ({
+          name: `hap${w}`,
+          sequence: walk(isLeader),
+        })),
+      ],
+      0,
+    )
+    const totals = totalled(
+      foldAway(
+        input,
+        200,
+        gap => gap.readBefore >= APART_BP && gap.readAfter >= APART_BP,
+      ),
+    )
+    const options = { threshold: 200, cluster: true, snap: APART_BP }
+    const got = foldRuns(totals, options)
+    const full = foldRuns(input, options)
+    const sums = ({ walks }: RunsFold) =>
+      walks.map(walk => [walk.originalBp, walk.insertedBp, walk.skippedBp])
+    expect([seed, sums(got)]).toEqual([seed, sums(full)])
+    snapped +=
+      firstDifference(
+        plain(full.tracks),
+        plain(foldRuns(input, { ...options, snap: 0 }).tracks),
+      ) === ''
+        ? 0
+        : 1
+    const further = foldRuns(totals, { ...options, snap: APART_BP + 1 })
+    expect(further.folded ? undefined : further.reason).toMatch(
+      /^the runs were folded away to totals, and a snap of 51 bp, over 50,/,
+    )
+    expect(foldRuns(input, { ...options, snap: 51 }).folded).toBe(true)
+  }
+  expect(snapped).toBeGreaterThan(40)
+})
+
 test('totals stay with the part of a stretch the fold keeps where it cuts off reference read before, so sequence beside it has its own length', () => {
   const steps = 'r0 r1 r2 r3 r4 r5 x500 r4 r5 r6 r7 x7 r8 r9'.split(' ')
   const nodes = [

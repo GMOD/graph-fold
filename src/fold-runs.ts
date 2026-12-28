@@ -159,8 +159,11 @@ function lengthOnlyNodes(
       : named
 }
 
-// why a fold at `threshold` can't read what the caller folded away
-function whyFoldedApart({ foldedAway }: AnyRuns, threshold: number) {
+// why a fold at `threshold` with `snap` can't read what the caller folded away
+function whyFoldedApart(
+  { foldedAway }: AnyRuns,
+  { threshold, snap }: { threshold: number; snap: number },
+) {
   // a caller without types can leave either out
   const by: Partial<FoldedBy> | undefined = foldedAway
   return by === undefined
@@ -169,14 +172,16 @@ function whyFoldedApart({ foldedAway }: AnyRuns, threshold: number) {
       ? `the runs were folded away at ${by.threshold} bp, and this fold at ${threshold} draws changes they left out`
       : by.apart !== APART_BP
         ? `the runs were folded away with changes joined under ${by.apart} bp apart, where the fold joins them under ${APART_BP}`
-        : undefined
+        : foldedAway?.kind === 'totals' && snap > APART_BP
+          ? `the runs were folded away to totals, and a snap of ${snap} bp, over ${APART_BP}, can jump changes whose places they don't give`
+          : undefined
 }
 
 function whyRunsUnreadable(
   input: AnyRuns,
   { span }: ReferenceIndex,
   { table, reason }: ReturnType<typeof changeTable>,
-  threshold: number,
+  { threshold, snap }: { threshold: number; snap: number },
   referenceRevisits: number | undefined,
 ) {
   const { reference, tracks, offsets, stretches, leadBp, tailBp } = input
@@ -276,7 +281,7 @@ function whyRunsUnreadable(
                 ? `the input has ${stretches[short].length} stretches.${short} for ${held} stretches`
                 : uncounted < held
                   ? `the input has foldedAway of ${uncounted} stretches for ${held}`
-                  : (whyFoldedApart(input, threshold) ??
+                  : (whyFoldedApart(input, { threshold, snap }) ??
                     unmeasured ??
                     reason ??
                     stretchProblem() ??
@@ -509,7 +514,7 @@ export function foldRuns<T extends WalkFields>(
     input,
     index,
     changes,
-    threshold,
+    { threshold, snap },
     referenceRevisits,
   )
   const result: TotalsFoldResult<ReferenceNode, T> =
