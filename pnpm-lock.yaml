@@ -9,8 +9,8 @@ importers:
   .:
     devDependencies:
       '@gmod/gfa-tabix':
-        specifier: ^14.7.0
-        version: 14.7.0
+        specifier: ^14.8.0
+        version: 14.8.0
       '@jbrowse/tubemap-core':
         specifier: ^10.0.0
         version: 10.0.0
@@ -53,11 +53,11 @@ packages:
   '@emnapi/wasi-threads@2.2.0':
     resolution: {integrity: sha512-JP7OYH38Q7+pyTAe14raZHLQIK7BDKbdwji+Xi3pcd/6QkJYQH3SX4wu6EplGrGJWRepoNzedfm0G3B9Z4e9Rw==}
 
-  '@gmod/bgzf-filehandle@6.8.6':
-    resolution: {integrity: sha512-/J1+ScgMOaPr3U/pYiS0Z5o48hvaIMJLnojT3AOBQNxkOj2IILece4n3wuRxqB7CmuX2AT2pBCCROKC8KuLHQQ==}
+  '@gmod/bgzf-filehandle@6.8.7':
+    resolution: {integrity: sha512-qcBRHr/YYBD/5YTIef80dxI98e8S9V7OrnRHcLxUrB0owPoL7nUakNmUsOhMXm+TmPg3WcTmjP1+D2qTCM9kbQ==}
 
-  '@gmod/gfa-tabix@14.7.0':
-    resolution: {integrity: sha512-4apakDME/7q5SwKD8CHb7SFzzfqXuinCPOWBd4OKFHd6JZx4jWtbLK5X4xGu9+ecVy97SNSaXx8uQ7zVKsQ+zw==}
+  '@gmod/gfa-tabix@14.8.0':
+    resolution: {integrity: sha512-21BkYGAItA8oKsNKzbJoYq9w68p8BVMM8BOhPxzgeye/n0YzruD4hMNNBNJzKQ4rpWGBp9B/4qQ6D5QDizlstQ==}
     engines: {node: '>=20'}
 
   '@gmod/shared-read-cache@2.1.1':
@@ -1159,14 +1159,14 @@ snapshots:
       tslib: 2.9.1
     optional: true
 
-  '@gmod/bgzf-filehandle@6.8.6':
+  '@gmod/bgzf-filehandle@6.8.7':
     dependencies:
       generic-filehandle2: 2.7.4
       pako-esm2: 2.0.2
 
-  '@gmod/gfa-tabix@14.7.0':
+  '@gmod/gfa-tabix@14.8.0':
     dependencies:
-      '@gmod/bgzf-filehandle': 6.8.6
+      '@gmod/bgzf-filehandle': 6.8.7
       '@gmod/shared-read-cache': 2.1.1
       generic-filehandle2: 2.7.4
 
