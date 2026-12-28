@@ -1361,7 +1361,7 @@ describe('what a branch is', () => {
   })
 
   test('a jump over reference the walk reads in another run leaves from the step before it, and the jump across two runs is one move each', () => {
-    const lengths = { a: 100, b: 100, c: 30, d: 30, e: 30, f: 100, x: 200 }
+    const lengths = { a: 100, b: 20, c: 30, d: 30, e: 30, f: 100, x: 200 }
     const result = fold(
       lengths,
       ['a b c d e f', 'a b e b f', 'a b c x d e f'],
@@ -1377,6 +1377,105 @@ describe('what a branch is', () => {
       ['b', 'c'],
       ['d', 'e'],
     ])
+  })
+
+  // 20 nodes of 100 bp a walk passes twice, each time without some single bases
+  // that it reads the other time
+  const copies = (snps: number) => {
+    const names = Array.from({ length: 20 }, (_, i) => `n${i}`)
+    const lengths = Object.fromEntries([
+      ['a', 1000],
+      ...names.flatMap((name, i) => [
+        [name, 100],
+        ...(i < snps ? [[`s${i}`, 1]] : []),
+      ]),
+      ['z', 1000],
+    ])
+    const pass = (reads: (i: number) => boolean) =>
+      names
+        .flatMap((name, i) => [
+          name,
+          ...(i < snps && reads(i) ? [`s${i}`] : []),
+        ])
+        .join(' ')
+    return {
+      lengths,
+      walks: [
+        `a ${pass(() => true)} z`,
+        `a ${pass(i => i % 2 === 0)} ${pass(i => i % 2 === 1)} z`,
+      ],
+    }
+  }
+
+  test('two passes of the same reference that differ at single bases are a repeat, wherever the threshold lies between what both read and what both pass', () => {
+    const { lengths, walks } = copies(18)
+    for (const threshold of [1000, 2000, 2001, 2010, 2018]) {
+      const result = fold(lengths, walks, { threshold })
+      expect([threshold, ...forms(result)]).toEqual([threshold, 'repeat other'])
+      expect(result.branches[0]).toMatchObject({ refStart: 1000, refEnd: 3018 })
+      expect(result.walks[1]).toMatchObject({ skippedBp: 18 })
+    }
+  })
+
+  test('single bases two passes differ at are no moves beside a piece that is one', () => {
+    const lengths = { a: 500, b: 300, s: 1, m: 90, t: 1, n: 90, c: 260, d: 500 }
+    const walks = ['a b s m t n c d', 'a s m n c b m t n d']
+    const result = fold(lengths, walks, { threshold: 400 })
+    expect(forms(result)).toEqual(['out-of-order other', 'out-of-order other'])
+    expect(result.branches.map(({ nodes }) => nodes)).toEqual([['b'], ['c']])
+    const twin = fold(
+      lengths,
+      [walks[0]!, twinOf(walks[1]!.split(' ')).join(' ')],
+      { threshold: 400 },
+    )
+    expect(twin.branches).toEqual(result.branches)
+  })
+
+  test('small pieces a walk reads in turns, each in one of two passes, are no repeat, however small each is', () => {
+    const names = Array.from({ length: 30 }, (_, i) => `n${i}`)
+    const lengths = Object.fromEntries([
+      ['a', 1000],
+      ...names.map((name, i) => [name, 30 + (i % 5)]),
+      ['z', 1000],
+    ])
+    const half = (side: number) =>
+      names.filter((_, i) => i % 2 === side).join(' ')
+    const walks = [`a ${names.join(' ')} z`, `a ${half(0)} ${half(1)} z`]
+    for (const threshold of [40, 100, 400, 800]) {
+      expect(new Set(forms(fold(lengths, walks, { threshold })))).toEqual(
+        new Set(['out-of-order other']),
+      )
+    }
+  })
+
+  test('of the pieces read in one of two passes the largest are moves, those of one size together, until no more is read once than twice', () => {
+    // in the second, one of the two pieces of 200 bp would do
+    for (const [m, n] of [
+      [60, 60],
+      [145, 140],
+    ] as const) {
+      const result = fold(
+        { a: 500, b: 200, m, c: 200, n, e: 90, k: 10, d: 500 },
+        ['a b m c n e k d', 'a m c n k b m n e k d'],
+        { threshold: 300 },
+      )
+      expect(result.branches.map(({ form, nodes }) => [form, nodes])).toEqual([
+        ['out-of-order', ['b']],
+        ['out-of-order', ['c']],
+      ])
+      expect(result.walks[1]).toMatchObject({ skippedBp: 90 })
+    }
+  })
+
+  test('reference two passes both skip, or all but a base of it, says nothing of whether they are a repeat', () => {
+    for (const s of [0, 1]) {
+      const result = fold(
+        { a: 500, b: 100, x: 200, s, c: 100, d: 500 },
+        ['a b x s c d', 'a b c b s c d'],
+        { threshold: 300 },
+      )
+      expect(forms(result)).toEqual(['repeat other'])
+    }
   })
 
   test('a step between two reference nodes the walk reads elsewhere is no move', () => {

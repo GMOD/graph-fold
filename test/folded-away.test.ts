@@ -639,3 +639,80 @@ test(`${seeds / 3} random windows of long walks do too`, () => {
   }
   expect(folded).toBeGreaterThan(10 * seeds)
 }, 300_000)
+
+// a walk that passes a middle part of the reference twice, each time without
+// some single bases and, in some, without larger pieces the other pass has
+function doubledWindow(seed: number) {
+  const random = seeded(seed * 9973 + 1)
+  const reference = Array.from({ length: 160 }, (_, i) => `r${i}`)
+  const nodes: InputNode[] = reference.map((name, i) => ({
+    name,
+    sequenceLength: i % 2 === 0 ? 60 + random.below(60) : 1 + random.below(2),
+  }))
+  const large = random.pick([0, 0, 0.1, 0.4])
+  const pass = (from: number, to: number) =>
+    reference
+      .slice(from, to)
+      .filter((_, i) =>
+        (from + i) % 2 === 0
+          ? i === 0 || from + i > to - 3 || !random.chance(large)
+          : random.chance(0.6),
+      )
+  const start = 40 + 2 * random.below(10)
+  const end = 100 + 2 * random.below(10)
+  const steps = [...pass(0, end), ...pass(start, 160)]
+  const tracks: InputTrack[] = [
+    { name: 'ref', sequence: reference },
+    { name: 'hap', sequence: random.chance(0.3) ? twinOf(steps) : steps },
+  ]
+  const places = [0]
+  for (const { sequenceLength = 0 } of nodes) {
+    places.push(places.at(-1)! + sequenceLength)
+  }
+  const startsAt = places[start]!
+  const endsAt = places[end]!
+  return {
+    nodes,
+    tracks,
+    bothBp: endsAt - startsAt,
+    // a caller that gives totals keeps what lies in reference passed twice, and
+    // here near it
+    isApart: ({ start, skippedBp }: Gap) =>
+      start + skippedBp < startsAt - 500 || start > endsAt + 500,
+  }
+}
+
+test(`${seeds / 3} random walks that pass reference twice fold the same from whole runs, changes folded away and totals of them, as repeats and as moves`, () => {
+  const seen = { repeat: 0, 'out-of-order': 0 }
+  let folded = 0
+  for (let seed = 1; seed <= seeds / 3; seed++) {
+    const { nodes, tracks, bothBp, isApart } = doubledWindow(seed)
+    const { input } = stepsToRuns(nodes, tracks, 0)
+    for (const share of [0.3, 0.7, 0.9, 1]) {
+      const threshold = Math.round(share * bothBp)
+      const name = `seed ${seed} at ${threshold}`
+      const full = foldRuns(input, { threshold })
+      expect(unlike(name, foldRunsProblems(input, full), [])).toBe(name)
+      const changes = foldRuns(foldAway(input, threshold), { threshold })
+      expect(unlike(name, changes, full)).toBe(name)
+      const away = foldAway(input, threshold, isApart)
+      const totals = foldRuns(totalled(away), { threshold })
+      if (!full.folded || !totals.folded) {
+        throw new Error('unfolded')
+      }
+      expect(unlike(name, totals.branches, full.branches)).toBe(name)
+      expect(unlike(name, totals.tracks, full.tracks)).toBe(name)
+      folded += away.foldedAway.order.length
+      for (const { form, refStart, refEnd } of full.branches) {
+        if (form === 'repeat' || form === 'out-of-order') {
+          seen[form] += 1
+          // a single base one of the two passes lacks is no event
+          expect([name, refEnd - refStart > 2]).toEqual([name, true])
+        }
+      }
+    }
+  }
+  expect(seen.repeat).toBeGreaterThan(seeds / 3)
+  expect(seen['out-of-order']).toBeGreaterThan(seeds / 3)
+  expect(folded).toBeGreaterThan(seeds)
+})

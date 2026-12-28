@@ -40,15 +40,28 @@
   `C D A B`, takes the reference out of order however short the step back: each
   run is judged as any run is, and where the backbone is cut between them the
   branch is form `out-of-order`
-- A run passes the reference it skips under the threshold, but not a skip over
-  reference the walk reads in another run, where the two runs pass the threshold
-  or more of the same reference and read less than that of it in common: the
-  walk jumps that skip whole. Of `a c b d e`, every node 100 bp, at 101 bp, the
-  walk is drawn `a c b d~e`, taking `b` out of order, and not as passing `b c`
-  twice, a repeat of reference it reads once. Where the out-of-order branches
-  between its runs do not hold such a jump, an `out-of-order` branch of its own
-  reports it, listing what it jumps, reference under the threshold the walk
-  reads nowhere included, which no deletion reports
+- A run passes the reference it skips under the threshold, but it can jump a
+  skip that the walk reads in another run. Of `a c b d e`, every node 100 bp, at
+  101 bp, the walk is drawn `a c b d~e`, taking `b` out of order, and not as
+  passing `b c` twice, a repeat of reference it reads once. Two runs on one
+  strand are judged so:
+  - They jump nothing unless both pass the threshold or more of the same
+    reference and read less than that of it in common. Where they read the
+    threshold or more in common, it is a repeat, whatever one alone reads
+  - Of the reference both pass, the bp both read are set against the bp in skips
+    of one that the other reads. Where the first are as many or more, the two
+    are copies of one stretch that differ, however many the skips are: nothing
+    is jumped, and the stretch is a repeat. At chr14:19.23-19.96 Mb HG002#1
+    passes 730 kb twice, and its copies differ at thousands of single bases
+  - Where the first are fewer, the largest skips are jumped, by the bp the other
+    run reads in each and those of one size together, until they are not. So a
+    single base that differs beside a moved piece folds away, and small pieces
+    read in turns are jumped where they add up to more than is read twice
+  - Reference both skip counts on neither side
+- Where the out-of-order branches between a walk's runs do not hold such a jump,
+  an `out-of-order` branch of its own reports it, listing what it jumps,
+  reference under the threshold the walk reads nowhere included, which no
+  deletion reports
 - Reference a walk leaves unwalked between two of its runs, as beside an
   inversion in `A -C -B E`, is a deletion when it reaches the threshold
 - A run that spans less reference than the threshold is dropped where both its

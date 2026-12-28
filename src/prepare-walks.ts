@@ -139,24 +139,22 @@ const meets =
   ({ from, to }: Pick<Stretch, 'from' | 'to'>) =>
     from < right && left < to
 
-// the bp of reference where stretches of `a` and `b` meet, each in
-// reference order and apart, counted up to `cap`
-function meetBp(
-  a: readonly Stretch[],
+// calls `visit` with each piece of reference where stretches of `a` and `b`
+// meet, each list in reference order and apart, until it returns false
+function eachMeeting<T extends Stretch>(
+  a: readonly T[],
   b: readonly Stretch[],
-  refBp: ReferenceFrame['refBp'],
-  cap: number,
+  visit: (from: number, to: number, ofA: T) => boolean,
 ) {
-  let bp = 0
   let i = 0
   let j = 0
-  while (i < a.length && j < b.length && bp < cap) {
+  while (i < a.length && j < b.length) {
     const x = a[i]!
     const y = b[j]!
     const from = Math.max(x.from, y.from)
     const to = Math.min(x.to, y.to)
-    if (from < to) {
-      bp += refBp(from, to)
+    if (from < to && !visit(from, to, x)) {
+      return
     }
     if (x.to < y.to) {
       i += 1
@@ -164,6 +162,20 @@ function meetBp(
       j += 1
     }
   }
+}
+
+// the bp of reference where they meet, counted up to `cap`
+function meetBp(
+  a: readonly Stretch[],
+  b: readonly Stretch[],
+  refBp: ReferenceFrame['refBp'],
+  cap: number,
+) {
+  let bp = 0
+  eachMeeting(a, b, (from, to) => {
+    bp += refBp(from, to)
+    return bp < cap
+  })
   return bp
 }
 
@@ -189,37 +201,111 @@ function passedBy(run: Run, detours: Detour[]) {
   return passed
 }
 
-// the reference a run's skips under the threshold leave that the walk reads
-// in another run the same way, where the two runs are drawn passing the
-// threshold or more of the same reference but read less than that of it in
-// common, as `r0 r2 r1 r3` does: merged, such a skip would draw the walk
-// passing that reference twice, a repeat of reference it reads once
-function movedReference(
+interface Skip extends Stretch {
+  pair: number
+}
+
+// the reference a run skips and is drawn passing, in reference order: between
+// anchor `pair` and the one before, where no detour is kept
+function skipsOf(run: Run, kept: Detour[]) {
+  const detours = new Set(kept.map(detour => detour.pair))
+  const skips = run.anchors.flatMap((anchor, pair): Skip[] => {
+    const before = run.anchors[pair - 1]
+    if (before === undefined || detours.has(pair)) {
+      return []
+    }
+    const { left, right } = gapBetween(before, anchor)
+    return left < right
+      ? [{ from: left, to: right, reversed: run.reversed, pair }]
+      : []
+  })
+  return run.reversed ? skips.reverse() : skips
+}
+
+// how many bp of each of `skips` lie in `read`, what another run reads, by its
+// `pair`. One it reads none of is left out
+function readInSkips(
+  skips: readonly Skip[],
+  read: readonly Stretch[],
+  refBp: ReferenceFrame['refBp'],
+) {
+  const readBp = new Map<number, number>()
+  eachMeeting(skips, read, (from, to, { pair }) => {
+    readBp.set(pair, (readBp.get(pair) ?? 0) + refBp(from, to))
+    return true
+  })
+  return readBp
+}
+
+// the size of the smallest skip two runs jump. A skip is as large as what the
+// other run reads of it, one of `readBp`, and the largest are jumped, those of
+// one size together, until the rest are no more bp than the two read in common
+function leastJumped(readBp: number[], bothBp: number) {
+  let aloneBp = readBp.reduce((sum, bp) => sum + bp, 0)
+  let least = Infinity
+  for (const bp of readBp.sort((a, b) => b - a)) {
+    if (aloneBp > bothBp) {
+      least = bp
+      aloneBp -= bp
+    }
+  }
+  return least
+}
+
+// for each run, the skips under the threshold it jumps, by their `pair`,
+// because the walk reads that reference in another run the same way, as in
+// `r0 r2 r1 r3`: merged, they would draw the walk passing `r1 r2` twice, a
+// repeat of reference it reads once. Two runs are judged where they pass the
+// threshold or more of the same reference and read less than that of it in
+// common. Where that is still as much as they read of each other's skips, or
+// more, it is a repeat whose copies differ, and they jump none of it
+function movedSkips(
   runs: Run[],
-  passed: Stretch[][],
+  kept: Detour[][],
   refBp: ReferenceFrame['refBp'],
   threshold: number,
 ) {
   const bounds = runs.map(runBounds)
+  const passed = runs.map((run, k) => passedBy(run, kept[k]!))
   const read = runs.map(run =>
     run.reversed ? [...run.anchors].reverse() : run.anchors,
   )
-  return runs.map((run, k) =>
-    runs.flatMap((other, j) =>
-      j !== k &&
-      other.reversed === run.reversed &&
-      bounds[j]!.start < bounds[k]!.end &&
-      bounds[k]!.start < bounds[j]!.end &&
-      meetBp(passed[k]!, passed[j]!, refBp, threshold) >= threshold &&
-      meetBp(read[k]!, read[j]!, refBp, threshold) < threshold
-        ? other.anchors
-        : [],
-    ),
-  )
+  const skips = runs.map((run, k) => skipsOf(run, kept[k]!))
+  const moved = runs.map(() => new Set<number>())
+  runs.forEach((run, k) => {
+    for (let j = 0; j < k; j++) {
+      if (
+        runs[j]!.reversed === run.reversed &&
+        bounds[j]!.start < bounds[k]!.end &&
+        bounds[k]!.start < bounds[j]!.end &&
+        meetBp(passed[j]!, passed[k]!, refBp, threshold) >= threshold
+      ) {
+        const bothBp = meetBp(read[j]!, read[k]!, refBp, threshold)
+        if (bothBp < threshold) {
+          const alone = [
+            { by: j, readBp: readInSkips(skips[j]!, read[k]!, refBp) },
+            { by: k, readBp: readInSkips(skips[k]!, read[j]!, refBp) },
+          ]
+          const least = leastJumped(
+            alone.flatMap(({ readBp }) => [...readBp.values()]),
+            bothBp,
+          )
+          for (const { by, readBp } of alone) {
+            for (const [pair, bp] of readBp) {
+              if (bp >= least) {
+                moved[by]!.add(pair)
+              }
+            }
+          }
+        }
+      }
+    }
+  })
+  return moved
 }
 
 // `runs` with the changes folded away in the reference two of them pass the same
-// way opened, for movedReference and detoursOf to read each stretch and each
+// way opened, for movedSkips and detoursOf to read each stretch and each
 // skip there
 function withSharedOpened(runs: Run[], { offsets }: ReferenceFrame): Run[] {
   const bounds = runs.map(runBounds)
@@ -261,7 +347,7 @@ function detoursOf(
   run: Run,
   { refBp, endBp }: ReferenceFrame,
   threshold: number,
-  moved: Stretch[] = [],
+  moved: ReadonlySet<number> = new Set(),
 ) {
   const detours: Detour[] = []
   run.anchors.forEach((anchor, pair) => {
@@ -288,7 +374,7 @@ function detoursOf(
           lengthOnly: groups,
           isAllele,
         })
-      } else if (left < right && moved.some(meets(left, right))) {
+      } else if (moved.has(pair)) {
         // the walk jumps the reference it reads elsewhere, and does not pass
         // it twice
         detours.push({
@@ -367,19 +453,14 @@ export function prepareWalks(
         )
       : opened
     const kept = chained.map(run => detoursOf(walk, run, frame, threshold))
-    const moved = movedReference(
-      chained,
-      chained.map((run, k) => passedBy(run, kept[k]!)),
-      refBp,
-      threshold,
-    )
+    const moved = movedSkips(chained, kept, refBp, threshold)
     const runs = chained.map(
       (run, k) =>
         ({
           ...run,
           ...runBounds(run),
           detours:
-            moved[k]!.length === 0
+            moved[k]!.size === 0
               ? kept[k]!
               : detoursOf(walk, run, frame, threshold, moved[k]),
         }) satisfies ChainedRun,
