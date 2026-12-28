@@ -4,7 +4,7 @@ import type {
   Branch,
   BranchForm,
   ClusterInfo,
-  FoldResult,
+  TotalsFoldResult,
   FoldedTrackFields,
   WalkFields,
 } from './types.ts'
@@ -137,7 +137,7 @@ export function branchLabel(branch: Branch, crossing?: number) {
 // haplotype the fold took aside from the reference's do: `tracks` is as crossingHaplotypes takes them,
 // and `crossing` what it gave, where the host has it already
 export function branchLabels<T extends WalkFields>(
-  fold: FoldResult<never, T> | FoldResult,
+  fold: TotalsFoldResult<never, T> | TotalsFoldResult,
   tracks: readonly WalkFields[],
   crossing = crossingHaplotypes(fold, tracks),
 ) {

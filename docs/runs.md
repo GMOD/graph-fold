@@ -126,19 +126,21 @@ it is absent:
 A node in `passedNodes` lacks `reversed` where the walk reads it both ways and
 skips some bp there.
 
+In TypeScript `foldRuns` gives a `TotalsFoldResult` for an input whose
+`foldedAway` is, or can be, `FoldedTotals`. In it these fields are optional. Any
+other input gives a `FoldResult`, where they are always there. A program that
+holds either form types its input `RunsInput<T, RunsFoldedAway>`.
+
 ### Which walks are on a node, with totals
 
-A step in `steps` without `skippedBp` says that how many bp of the node the walk
-reads is not known. Don't take the missing number for 0:
+Do not count or name the walks on a reference node in a fold of `totals`. A
+stretch goes on over what was folded away in it, so a walk can skip the whole of
+a node that its track steps, or that its `passedNodes` list. Two signs tell a
+program that it has such a fold:
 
-- On a reference node of `foldedAway.threshold` bp or more, the walk reads some
-  of the node, so count it
-- On a shorter one, the walk may skip the whole node, so it can't be counted. A
-  walk with a shorter node in its `passedNodes` can't be counted there either.
-  Leave out the number and the names of the haplotypes on such a node
-
-A caller that keeps the changes that skip a whole piece, below, seldom has such
-a walk, but can have one.
+- The fold has no `mergedSites`. Nor can it say how many variants it hides
+- A step lacks `skippedBp`: how many bp of the node the walk reads is not known.
+  Do not take the missing number for 0
 
 So a caller that gives totals has to keep these as gaps between stretches:
 
@@ -147,8 +149,8 @@ So a caller that gives totals has to keep these as gaps between stretches:
 - Changes less than `APART_BP` from one it keeps, from a turn or a jump, or from
   where a walk ends
 - Changes that skip the whole of a piece of reference between two places where a
-  stretch of any walk starts or ends. Without them the fold is right in all but
-  which walks read nodes shorter than the threshold
+  stretch of any walk starts or ends. Without them more walks skip a node that
+  their track steps
 - Changes in reference that the walk passes twice the same way
 - The change beside each place where the fold can cut a stretch. Where a walk
   passes reference twice the same way, the fold draws the later pass from where

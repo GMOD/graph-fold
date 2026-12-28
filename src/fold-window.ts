@@ -20,6 +20,8 @@ import type { ReferenceFrame } from './reference.ts'
 import type {
   Folded,
   FoldedWalk,
+  TotalsFolded,
+  TotalsWalk,
   SiteRef,
   WalkEnds,
   WalkFields,
@@ -73,6 +75,14 @@ export interface Fold {
 }
 
 export function foldWindow<T extends WalkFields>(
+  window: FoldWindow<T> & { hasTotals?: false },
+  options: FoldWindowOptions,
+): Folded<T>
+export function foldWindow<T extends WalkFields>(
+  window: FoldWindow<T>,
+  options: FoldWindowOptions,
+): TotalsFolded<T>
+export function foldWindow<T extends WalkFields>(
   {
     tracks,
     reference,
@@ -93,7 +103,7 @@ export function foldWindow<T extends WalkFields>(
     joinPieces,
     clusterJunctions,
   }: FoldWindowOptions,
-) {
+): TotalsFolded<T> {
   const haplotypesIn = haplotypeCounter(tracks)
   const frame = referenceFrame(refNames, refLengths, refBase)
   const isOpen = openSiteTest(openSites, frame.siteOf)
@@ -155,7 +165,7 @@ export function foldWindow<T extends WalkFields>(
         count: walk.count,
         track: trackOfWalk.get(walk.index) ?? 0,
         ...amounts,
-      } satisfies FoldedWalk,
+      } satisfies TotalsWalk,
     ]),
   )
   const branches = listBranches(fold.branches, fold.nodes, {
@@ -163,7 +173,7 @@ export function foldWindow<T extends WalkFields>(
     openLeaderOf,
     trackOfWalk,
   })
-  const result: Folded<T> = {
+  const result: TotalsFolded<T> = {
     folded: true,
     threshold,
     ...(cluster && snap > 0 ? { snap } : {}),

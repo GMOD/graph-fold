@@ -2,7 +2,7 @@ import { besideReferenceCounter, REFERENCE_TRACK } from './crossing.ts'
 import { plural } from './labels.ts'
 import { nodeName } from './steps.ts'
 
-import type { CommonTracks, Folded, WalkFields } from './types.ts'
+import type { CommonTracks, TotalsFolded, WalkFields } from './types.ts'
 
 const defaultMost = 16
 
@@ -14,7 +14,7 @@ const defaultMost = 16
 // part is not counted as drawn; the reference is not counted, nor is another
 // walk of its haplotype. `tracks` is as crossingHaplotypes takes them
 export function mostCommonTracks<T extends WalkFields>(
-  fold: Folded<T>,
+  fold: TotalsFolded<T>,
   tracks: readonly WalkFields[],
   most = defaultMost,
 ): CommonTracks<T> {

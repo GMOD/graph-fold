@@ -2,7 +2,7 @@ import { nearLength } from './cluster.ts'
 import { haplotypeCounter } from './haplotypes.ts'
 import { nodeName } from './steps.ts'
 
-import type { Branch, Folded, FoldedNode, WalkFields } from './types.ts'
+import type { Branch, TotalsFolded, FoldedNode, WalkFields } from './types.ts'
 
 // reference a walk reads one way: where it is, and the walk's own loaded bp
 // before it and up to its end
@@ -43,7 +43,7 @@ function byPoint(legs: Leg[], at: (leg: Leg) => number, points: Set<number>) {
   return found
 }
 
-function crossings(result: Folded<WalkFields>, junctions: Set<string>) {
+function crossings(result: TotalsFolded<WalkFields>, junctions: Set<string>) {
   const nodes = new Map(result.nodes.map(node => [node.name, node]))
   const legOf = (step: string) => {
     const node: FoldedNode | undefined = nodes.get(nodeName(step))
@@ -133,7 +133,7 @@ function allelesProblems(
 // alleles are those lengths. Out of its reach: a junction no branch lists
 export function junctionProblems(
   tracks: WalkFields[],
-  result: Folded<WalkFields>,
+  result: TotalsFolded<WalkFields>,
   legsOf: (walk: number) => Leg[],
 ) {
   const branches = result.branches.filter(b => b.form === 'junction')

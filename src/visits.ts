@@ -8,7 +8,7 @@ import type { Fold } from './fold-window.ts'
 import type { LengthOnlyGroup, LengthOnlyStep } from './length-only.ts'
 import type { PlacedRun } from './prepare-walks.ts'
 import type { DrawnWalk } from './sites.ts'
-import type { FoldedStep } from './types.ts'
+import type { TotalsStep } from './types.ts'
 import type { InvertedSpan } from './walk-branches.ts'
 
 export interface Visit {
@@ -237,7 +237,7 @@ export function foldedSteps(visits: Visit[]) {
             ...(passed > 0 && !passesTotals
               ? { passedBp: passed, turnedBp: turned }
               : {}),
-          } satisfies FoldedStep,
+          } satisfies TotalsStep,
         ]
       : []
   })

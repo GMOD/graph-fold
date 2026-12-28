@@ -11,10 +11,12 @@ import type {
   BranchForm,
   BpSpread,
   FoldResult,
-  Folded,
   InputNode,
   InputTrack,
+  RunsFoldedAway,
   RunsInput,
+  TotalsFolded,
+  TotalsFoldResult,
   TrackVariation,
   WalkEnds,
   WalkFields,
@@ -101,7 +103,7 @@ function outerBounds(
 function foldedProblems(
   tracks: WalkFields[],
   inputBp: (track: number) => number,
-  result: Folded<WalkFields>,
+  result: TotalsFolded<WalkFields>,
   ownEnds: (track: number) => OwnEnds | undefined,
   ends: WalkEnds | undefined,
   rowOf: (track: number) => number,
@@ -776,8 +778,8 @@ export function foldProblems<N extends InputNode, T extends InputTrack>(
 }
 
 export function foldRunsProblems<N extends InputNode, T extends WalkFields>(
-  input: RunsInput<T>,
-  result: FoldResult<N, T>,
+  input: RunsInput<T, RunsFoldedAway>,
+  result: TotalsFoldResult<N, T>,
 ) {
   const { foldedAway, ...opened } = withFoldedOpened(input)
   const { reference, tracks, offsets, stretches, leadBp, tailBp } = opened

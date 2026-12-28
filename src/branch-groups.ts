@@ -17,7 +17,7 @@ import type {
   Branch,
   BranchGroup,
   BranchGroupOptions,
-  FoldResult,
+  TotalsFoldResult,
   WalkFields,
 } from './types.ts'
 
@@ -97,7 +97,7 @@ function groupLabel(
 // order of their most carried branch, and `tracks` is as crossingHaplotypes
 // takes them
 export function branchGroups<T extends WalkFields>(
-  fold: FoldResult<never, T> | FoldResult,
+  fold: TotalsFoldResult<never, T> | TotalsFoldResult,
   tracks: readonly WalkFields[],
   { within = defaultWithin }: BranchGroupOptions = {},
 ): BranchGroup[] {

@@ -14,7 +14,7 @@ import { reportMoved, reportRepeats, reportUnwalked } from './walk-branches.ts'
 
 import type { Fold } from './fold-window.ts'
 import type { DrawnWalk } from './sites.ts'
-import type { PassedNode } from './types.ts'
+import type { TotalsPassedNode } from './types.ts'
 import type { Visit, WalkScope } from './visits.ts'
 
 // a walk is on the node a visit steps on where it walks or passes 1 bp or
@@ -83,7 +83,7 @@ function creditReads(
       }
     }
   }
-  const passedNodes: PassedNode[] = []
+  const passedNodes: TotalsPassedNode[] = []
   const inRefOrder = [...reads].sort((a, b) => a[0] - b[0])
   for (const [s, { along, against, isUnsure }] of inRefOrder) {
     const { name, length } = segments[s]!

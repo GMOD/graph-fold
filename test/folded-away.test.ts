@@ -7,13 +7,16 @@ import { holding, randomEnds, randomGraph, seeded } from './random.ts'
 import { stepsToRuns } from './steps-to-runs.ts'
 
 import type {
-  FoldedStep,
   FoldedTotals,
   InputNode,
   InputTrack,
+  ReferenceNode,
   RunsFoldOptions,
   RunsFoldedAway,
   RunsInput,
+  TotalsFoldResult,
+  TotalsStep,
+  WalkFields,
 } from '../src/index.ts'
 
 interface Gap {
@@ -134,7 +137,7 @@ function foldAwayKnown(input: RunsInput, threshold: number) {
 // `input` with what each stretch folds away as its totals
 function totalled(
   input: ReturnType<typeof foldAway>,
-): RunsInput & { foldedAway: FoldedTotals } {
+): RunsInput<WalkFields, FoldedTotals> & { foldedAway: FoldedTotals } {
   const { threshold, apart, from, to, order, addedBp, skippedBp } =
     input.foldedAway
   const total = (bp: number[]) =>
@@ -316,7 +319,7 @@ test(`${seeds} random windows fold the same with their changes folded away by th
 
 // what a fold of totals says and the fold of the whole runs does not: all of it
 // but the bp of a step that it leaves out has to be the same
-type RunsFold = ReturnType<typeof foldRuns>
+type RunsFold = TotalsFoldResult<ReferenceNode, WalkFields>
 
 function wrongOf(got: RunsFold, full: RunsFold) {
   if (!got.folded || !full.folded) {
@@ -339,7 +342,7 @@ function wrongOf(got: RunsFold, full: RunsFold) {
       if (
         Object.entries({ ...known, largestInsertedBp, largestSkippedBp }).some(
           ([key, value]) =>
-            value !== (exact?.[key as keyof FoldedStep] ?? 0) &&
+            value !== (exact?.[key as keyof TotalsStep] ?? 0) &&
             !['step', 'node'].includes(key) &&
             !(key === 'largestInsertedBp' && step[key] === undefined) &&
             !(key === 'largestSkippedBp' && step[key] === undefined),
@@ -419,7 +422,7 @@ test('totals in a run the fold drops leave out how many bp of a node the walk re
     0,
   )
   const totals = totalled(foldAway(input, 200))
-  const stepOf = (runs: RunsInput) => {
+  const stepOf = (runs: RunsInput<WalkFields, RunsFoldedAway>) => {
     const fold = foldRuns(runs, { threshold: 2000 })
     expect(foldRunsProblems(runs, fold)).toEqual([])
     return fold.walks.find(walk => walk.name === 'hap')!.steps

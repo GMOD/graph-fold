@@ -18,15 +18,20 @@ import type {
   LengthOnlyStretch,
   ReferenceNode,
   RunsFoldOptions,
+  RunsFoldedAway,
   RunsInput,
   RunsStretches,
+  TotalsFoldResult,
   WalkFields,
 } from './types.ts'
+
+// the runs with what was folded away in either form, or nothing
+type AnyRuns<T extends WalkFields = WalkFields> = RunsInput<T, RunsFoldedAway>
 
 const isBp = (bp: number | undefined) =>
   bp !== undefined && bp >= 0 && Number.isFinite(bp)
 
-export function referenceIndex({ reference }: RunsInput) {
+export function referenceIndex({ reference }: AnyRuns) {
   const { nodes, starts } = reference
   const offsets = offsetsOf(nodes.map(node => node.sequenceLength))
   const atStart = new Map<number, number>()
@@ -62,7 +67,7 @@ type ReferenceIndex = ReturnType<typeof referenceIndex>
 // The changes the input lists as folded away, on the reference's steps, or why
 // one can't be
 function changeTable(
-  { foldedAway }: RunsInput,
+  { foldedAway }: AnyRuns,
   { skip }: ReferenceIndex,
 ): { table?: ChangeTable; reason?: string } {
   if (foldedAway?.kind !== 'changes') {
@@ -98,7 +103,7 @@ function changeTable(
 // What the input folded away inside stretch `k`, over reference steps `from` to
 // `to`; a string says why it can't lie there
 function foldedIn(
-  { stretches, foldedAway }: RunsInput,
+  { stretches, foldedAway }: AnyRuns,
   table: ChangeTable | undefined,
   k: number,
   { from, to }: { from: number; to: number },
@@ -155,7 +160,7 @@ function lengthOnlyNodes(
 }
 
 // why a fold at `threshold` can't read what the caller folded away
-function whyFoldedApart({ foldedAway }: RunsInput, threshold: number) {
+function whyFoldedApart({ foldedAway }: AnyRuns, threshold: number) {
   // a caller without types can leave either out
   const by: Partial<FoldedBy> | undefined = foldedAway
   return by === undefined
@@ -168,7 +173,7 @@ function whyFoldedApart({ foldedAway }: RunsInput, threshold: number) {
 }
 
 function whyRunsUnreadable(
-  input: RunsInput,
+  input: AnyRuns,
   { span }: ReferenceIndex,
   { table, reason }: ReturnType<typeof changeTable>,
   threshold: number,
@@ -326,7 +331,7 @@ function namesBetween(names: string[], spans: RefSpan[]) {
 }
 
 function runsWindow<T extends WalkFields>(
-  input: RunsInput<T>,
+  input: AnyRuns<T>,
   { offsets: refOffsets, span }: ReferenceIndex,
   table: ChangeTable | undefined,
 ) {
@@ -411,8 +416,8 @@ function runsWindow<T extends WalkFields>(
 // `input` with each change folded away as the gap between two stretches it is.
 // Totals have none to open
 export function withFoldedOpened<T extends WalkFields>(
-  input: RunsInput<T>,
-): RunsInput<T> {
+  input: AnyRuns<T>,
+): AnyRuns<T> {
   const { foldedAway, stretches, offsets, ...rest } = input
   if (foldedAway?.kind !== 'changes') {
     return input
@@ -472,8 +477,21 @@ export function withFoldedOpened<T extends WalkFields>(
 
 export function foldRuns<T extends WalkFields>(
   input: RunsInput<T>,
+  options?: RunsFoldOptions,
+): FoldResult<ReferenceNode, T>
+export function foldRuns<T extends WalkFields>(
+  input: AnyRuns<T>,
+  options?: RunsFoldOptions,
+): TotalsFoldResult<ReferenceNode, T>
+// the first again, as `ReturnType<typeof foldRuns>` is that of the last
+export function foldRuns<T extends WalkFields>(
+  input: RunsInput<T>,
+  options?: RunsFoldOptions,
+): FoldResult<ReferenceNode, T>
+export function foldRuns<T extends WalkFields>(
+  input: AnyRuns<T>,
   options: RunsFoldOptions = {},
-) {
+): TotalsFoldResult<ReferenceNode, T> {
   const {
     threshold = 50,
     cluster = false,
@@ -494,7 +512,7 @@ export function foldRuns<T extends WalkFields>(
     threshold,
     referenceRevisits,
   )
-  const result: FoldResult<ReferenceNode, T> =
+  const result: TotalsFoldResult<ReferenceNode, T> =
     reason === undefined
       ? foldWindow(runsWindow(input, index, changes.table), {
           threshold,

@@ -97,12 +97,17 @@ export interface FoldedTotals extends FoldedBy {
   skippedBp: ArrayLike<number>
 }
 
-export interface RunsInput<T extends WalkFields = WalkFields> {
+// `F` is the form of `foldedAway`. `foldRuns` gives a `TotalsFoldResult` of an
+// input whose `F` can be `FoldedTotals`, and a `FoldResult` of any other
+export interface RunsInput<
+  T extends WalkFields = WalkFields,
+  F extends RunsFoldedAway = FoldedChanges,
+> {
   reference: RunsReference<T>
   tracks: T[]
   offsets: ArrayLike<number>
   stretches: RunsStretches
-  foldedAway?: RunsFoldedAway
+  foldedAway?: F
   leadBp: ArrayLike<number>
   tailBp: ArrayLike<number>
   ends?: WalkEnds
@@ -284,20 +289,14 @@ export interface CommonTracks<T extends WalkFields = InputTrack> {
   label: string
 }
 
-// Where `foldedAway` gave totals, the bp of a step that can't be known from
-// them are absent: `insertedBp` and `skippedBp` where a stretch that adds or
-// skips some covers other nodes too, the largest where any were added or skipped
-// in one, and `skippedBp`, `passedBp` and `turnedBp` where the walk passes the
-// node in a dropped run that skips some. So without `skippedBp` how many bp of
-// the node the walk reads is not known (docs/runs.md)
 export interface FoldedStep {
   step: number
   node: string
-  insertedBp?: number
-  skippedBp?: number
+  insertedBp: number
+  skippedBp: number
   clippedBp: number
-  largestInsertedBp?: number
-  largestSkippedBp?: number
+  largestInsertedBp: number
+  largestSkippedBp: number
   // of skippedBp and clippedBp, the bp the walk does read, in a run the fold
   // dropped anywhere in the walk, as an inversion under the threshold is, and
   // of those the bp it reads the other way than the step; absent where it
@@ -317,11 +316,10 @@ export interface FoldedStep {
 // route there and none of its bp are counted there. `reversed` where it reads
 // the node reverse complemented, against the reference: more of the node's bp
 // that way than along it, each counted once whichever runs read it, or, of a
-// zero-length node, at every step it takes on it. Absent where it reads the node
-// both ways and `foldedAway` gave totals of what it skips there
+// zero-length node, at every step it takes on it
 export interface PassedNode {
   node: string
-  reversed?: boolean
+  reversed: boolean
 }
 
 export interface FoldedWalk {
@@ -353,11 +351,10 @@ export interface Folded<T extends WalkFields = InputTrack> extends FoldSummary {
   snap?: number
   nodes: FoldedNode[]
   tracks: FoldedTrack<T>[]
-  // absent, as `partlyMergedSites` is, where `foldedAway` gave totals
-  mergedSites?: MergedSite[]
+  mergedSites: MergedSite[]
   // the sites some walks draw a branch at and others fold into the backbone,
   // with the haplotypes that only fold there
-  partlyMergedSites?: MergedSite[]
+  partlyMergedSites: MergedSite[]
 }
 
 export interface Unfolded<
@@ -374,3 +371,42 @@ export type FoldResult<
   N extends InputNode = InputNode,
   T extends WalkFields = InputTrack,
 > = Folded<T> | Unfolded<N, T>
+
+type PartlyKnown<T, K extends keyof T> = Omit<T, K> & Partial<Pick<T, K>>
+
+// A step of a fold of `FoldedTotals`. The bp that can't be known from them are
+// absent: `insertedBp` and `skippedBp` where a stretch that adds or skips some
+// covers other nodes too, the largest where any were added or skipped in one,
+// and `skippedBp`, `passedBp` and `turnedBp` where the walk passes the node in a
+// dropped run that skips some. So without `skippedBp` how many bp of the node
+// the walk reads is not known (docs/runs.md)
+export type TotalsStep = PartlyKnown<
+  FoldedStep,
+  'insertedBp' | 'skippedBp' | 'largestInsertedBp' | 'largestSkippedBp'
+>
+
+// `reversed` is absent where the walk reads the node both ways and skips some bp
+// there
+export type TotalsPassedNode = PartlyKnown<PassedNode, 'reversed'>
+
+export interface TotalsWalk extends Omit<FoldedWalk, 'steps' | 'passedNodes'> {
+  steps: TotalsStep[]
+  passedNodes?: TotalsPassedNode[]
+}
+
+// A fold of runs whose `foldedAway` can be `FoldedTotals`: a number it can't
+// know from them is absent. `mergedSites` and `partlyMergedSites` are there only
+// where it was given none
+export interface TotalsFolded<T extends WalkFields = InputTrack> extends Omit<
+  Folded<T>,
+  'walks' | 'mergedSites' | 'partlyMergedSites'
+> {
+  walks: TotalsWalk[]
+  mergedSites?: MergedSite[]
+  partlyMergedSites?: MergedSite[]
+}
+
+export type TotalsFoldResult<
+  N extends InputNode = InputNode,
+  T extends WalkFields = InputTrack,
+> = TotalsFolded<T> | Unfolded<N, T>

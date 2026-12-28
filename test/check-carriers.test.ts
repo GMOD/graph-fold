@@ -145,7 +145,7 @@ describe('foldProblems finds', () => {
     const { result, problems } = folded(['a b', 'a x b', 'a y b'])
     expect(result.partlyMergedSites).toHaveLength(1)
     expect(
-      problems({ ...result, mergedSites: result.partlyMergedSites ?? [] }),
+      problems({ ...result, mergedSites: result.partlyMergedSites }),
     ).toEqual(['a branch is at 100-100, listed as merged'])
     expect(
       problems({

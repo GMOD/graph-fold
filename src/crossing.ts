@@ -4,8 +4,8 @@ import { isReversedStep, nodeName } from './steps.ts'
 import type {
   Branch,
   BranchForm,
-  Folded,
-  FoldResult,
+  TotalsFolded,
+  TotalsFoldResult,
   WalkFields,
 } from './types.ts'
 
@@ -41,7 +41,7 @@ const SITED = new Set<BranchForm>([
 // runs, a branch that continues past the window, or one at the window's first
 // or last reference node. Empty for a window the fold refused
 export function crossingHaplotypes<T extends WalkFields>(
-  fold: FoldResult<never, T> | FoldResult,
+  fold: TotalsFoldResult<never, T> | TotalsFoldResult,
   tracks: readonly WalkFields[],
 ): (number | undefined)[] {
   if (!fold.folded) {
@@ -56,7 +56,7 @@ export function crossingHaplotypes<T extends WalkFields>(
 // The walks crossingHaplotypes counts for each branch, as indices into
 // `tracks`, the reference's own left out
 export function crossingWalks<T extends WalkFields>(
-  fold: Folded<T> | Folded,
+  fold: TotalsFolded<T> | TotalsFolded,
   tracks: readonly WalkFields[],
 ): (number[] | undefined)[] {
   const { nodes, tracks: folded, walks, branches } = fold
@@ -186,7 +186,7 @@ export function besideReferenceCounter(
 // crossingHaplotypes counts them: what a branch's crossing count is of where
 // every haplotype crosses its site. Undefined for a window the fold refused
 export function haplotypesBesideReference<T extends WalkFields>(
-  fold: FoldResult<never, T> | FoldResult,
+  fold: TotalsFoldResult<never, T> | TotalsFoldResult,
   tracks: readonly WalkFields[],
 ) {
   return fold.folded

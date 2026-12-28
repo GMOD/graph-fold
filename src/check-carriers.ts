@@ -1,7 +1,7 @@
 import { haplotypeCounter } from './haplotypes.ts'
 import { nodeName } from './steps.ts'
 
-import type { Branch, Folded, WalkFields } from './types.ts'
+import type { Branch, TotalsFolded, WalkFields } from './types.ts'
 
 interface Placed {
   name: string
@@ -19,7 +19,7 @@ interface Passed {
 // ends, undefined where the ends given do not say it
 type ContigOf = (walk: number) => boolean | undefined
 
-function drawnRoutes(result: Folded<WalkFields>, contigOf: ContigOf) {
+function drawnRoutes(result: TotalsFolded<WalkFields>, contigOf: ContigOf) {
   const nodes = new Map(result.nodes.map(node => [node.name, node]))
   const route = result.tracks[0]?.sequence ?? []
   const indexOf = new Map(route.map((step, i) => [step, i]))
@@ -213,7 +213,7 @@ function inversionProblems(
 // is a repeat's, though the repeat be under the threshold
 function turnedProblems(
   { placed, readsOf, againstOf }: Routes,
-  { walks, threshold }: Folded<WalkFields>,
+  { walks, threshold }: TotalsFolded<WalkFields>,
   w: number,
   passes: Map<string, Passed>,
   inverted: Set<string>,
@@ -326,7 +326,7 @@ function passesOf(steps: Placed[]) {
 // out of order, a walk end, and whether an inversion is open
 export function carrierProblems(
   tracks: WalkFields[],
-  result: Folded<WalkFields>,
+  result: TotalsFolded<WalkFields>,
   contigOf: ContigOf,
 ) {
   const routes = drawnRoutes(result, contigOf)
