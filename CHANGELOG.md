@@ -1,3 +1,13 @@
+## [6.3.1](https://github.com/GMOD/graph-fold/compare/v6.3.0...v6.3.1) (2026-12-28)
+
+### Bug Fixes
+
+- Two passes of the same reference that differ at many small places are a repeat, and no longer thousands of out-of-order branches of 1 bp ([5c4f53c](https://github.com/GMOD/graph-fold/commit/5c4f53cdf7d4c0e9a43e3b821397103a43907c86))
+
+### Chores
+
+- Take @gmod/gfa-tabix 14.8.0 ([a68a419](https://github.com/GMOD/graph-fold/commit/a68a4190338f0310bd06300d6f4fc48fca22a294))
+
 ## [6.3.0](https://github.com/GMOD/graph-fold/compare/v6.2.1...v6.3.0) (2026-12-28)
 
 ### Bug Fixes
