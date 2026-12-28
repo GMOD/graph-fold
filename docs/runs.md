@@ -175,7 +175,7 @@ So a caller that gives totals has to keep these as gaps between stretches:
 And where it cuts a stretch, at a window's edge for one, it has to say how much
 of the stretch's bp lies in the part it gives.
 
-A graph-fold before X.Y.Z ignores `foldedAway`: it draws a walk's sequence at
+A graph-fold before 6.3.0 ignores `foldedAway`: it draws a walk's sequence at
 other lengths than it has, so it lists branches that no haplotype has and misses
 others, and says that nothing was folded away. With an older version, give the
 runs whole: do not ask a reader for runs folded at a threshold.
