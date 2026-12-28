@@ -163,7 +163,7 @@ export function junctionProblems(
       new Set(here.flatMap(({ to }) => (to ? [enters(to)] : []))),
     )
     const off = new Map(
-      walk.steps.map(s => [s.step, s.insertedBp - s.skippedBp]),
+      walk.steps.map(s => [s.step, (s.insertedBp ?? 0) - (s.skippedBp ?? 0)]),
     )
     for (const { step, node, flipped, from, to } of here) {
       const where = `the junction ${node}`

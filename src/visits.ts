@@ -25,6 +25,14 @@ export interface Visit {
   // of them those it reads the other way than the step
   passed: number
   turned: number
+  // whether a run it passes the node in holds totals of what it skips, so that
+  // `passed` counts reference the walk may not read
+  passesTotals: boolean
+  // whether totals of what the caller folded away give the node bp it adds or
+  // skips: `alone` where all of them lie on it, `shared` where some lie on
+  // other nodes and how many do is not known
+  added: 'none' | 'alone' | 'shared'
+  skipped: 'none' | 'alone' | 'shared'
 }
 
 function visitOf(
@@ -32,7 +40,7 @@ function visitOf(
   node: string,
   length: number,
   reversed: boolean,
-) {
+): Visit {
   return {
     kind,
     node,
@@ -45,7 +53,10 @@ function visitOf(
     largestSkipped: 0,
     passed: 0,
     turned: 0,
-  } satisfies Visit
+    passesTotals: false,
+    added: 'none',
+    skipped: 'none',
+  }
 }
 
 export function ownVisit(node: string, length: number, reversed: boolean) {
@@ -190,31 +201,42 @@ export function inWalkOrder(
   return placed.sort((a, b) => step(a) - step(b)).map(({ visit }) => visit)
 }
 
+// the bp a walk has at a visit and the node lacks, and those of the node it
+// skips
+export function visitBp({ kind, length, walked, absorbed, clipped }: Visit) {
+  return kind === 'segment'
+    ? { insertedBp: absorbed, skippedBp: length - clipped - walked }
+    : {
+        insertedBp: Math.max(0, absorbed + clipped - length),
+        skippedBp: Math.max(0, length - clipped - absorbed),
+      }
+}
+
 export function foldedSteps(visits: Visit[]) {
   return visits.flatMap((visit, step) => {
-    const { kind, node, length, walked, absorbed, clipped } = visit
-    const { largestHidden, largestSkipped, passed, turned } = visit
-    const insertedBp =
-      kind === 'segment' ? absorbed : Math.max(0, absorbed + clipped - length)
-    const skippedBp =
-      kind === 'segment'
-        ? length - clipped - walked
-        : Math.max(0, length - clipped - absorbed)
+    const { node, clipped, added, skipped } = visit
+    const { largestHidden, largestSkipped, passed, turned, passesTotals } =
+      visit
+    const { insertedBp, skippedBp } = visitBp(visit)
     return insertedBp > 0 ||
       skippedBp > 0 ||
       clipped > 0 ||
       largestHidden > 0 ||
-      largestSkipped > 0
+      largestSkipped > 0 ||
+      added === 'shared' ||
+      skipped === 'shared'
       ? [
           {
             step,
             node,
-            insertedBp,
-            skippedBp,
+            ...(added === 'shared' ? {} : { insertedBp }),
+            ...(skipped === 'shared' || passesTotals ? {} : { skippedBp }),
             clippedBp: clipped,
-            largestInsertedBp: largestHidden,
-            largestSkippedBp: largestSkipped,
-            ...(passed > 0 ? { passedBp: passed, turnedBp: turned } : {}),
+            ...(added === 'none' ? { largestInsertedBp: largestHidden } : {}),
+            ...(skipped === 'none' ? { largestSkippedBp: largestSkipped } : {}),
+            ...(passed > 0 && !passesTotals
+              ? { passedBp: passed, turnedBp: turned }
+              : {}),
           } satisfies FoldedStep,
         ]
       : []

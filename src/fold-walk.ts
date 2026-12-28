@@ -1,4 +1,4 @@
-import { eachRead } from './folded-away.ts'
+import { eachRead, skipsUnplaced } from './folded-away.ts'
 import { lengthOnlyGroups } from './length-only.ts'
 import { foldRun } from './run-visits.ts'
 import { bpOf, stepText } from './steps.ts'
@@ -7,13 +7,14 @@ import {
   inWalkOrder,
   lengthOnlyVisits,
   ownVisit,
+  visitBp,
   walkScope,
 } from './visits.ts'
 import { reportMoved, reportRepeats, reportUnwalked } from './walk-branches.ts'
 
 import type { Fold } from './fold-window.ts'
 import type { DrawnWalk } from './sites.ts'
-import type { FoldedStep, PassedNode } from './types.ts'
+import type { PassedNode } from './types.ts'
 import type { Visit, WalkScope } from './visits.ts'
 
 // a walk is on the node a visit steps on where it walks or passes 1 bp or
@@ -55,7 +56,11 @@ function creditReads(
   // what the walk reads of each segment it is on none of the steps of
   const reads = new Map<
     number,
-    { along: [number, number][]; against: [number, number][] }
+    {
+      along: [number, number][]
+      against: [number, number][]
+      isUnsure: boolean
+    }
   >()
   for (const anchor of walk.anchors) {
     for (const s of segmentsIn(anchor.from, anchor.to)) {
@@ -65,8 +70,13 @@ function creditReads(
         const to = Math.min(anchor.to, end)
         eachRead(anchor, from, to, (first, past) => {
           if (frame.refBp(first, past) > 0 || length === 0) {
-            const read = reads.get(s) ?? { along: [], against: [] }
+            const read = reads.get(s) ?? {
+              along: [],
+              against: [],
+              isUnsure: false,
+            }
             ;(anchor.reversed ? read.against : read.along).push([first, past])
+            read.isUnsure ||= skipsUnplaced(anchor)
             reads.set(s, read)
           }
         })
@@ -75,10 +85,14 @@ function creditReads(
   }
   const passedNodes: PassedNode[] = []
   const inRefOrder = [...reads].sort((a, b) => a[0] - b[0])
-  for (const [s, { along, against }] of inRefOrder) {
+  for (const [s, { along, against, isUnsure }] of inRefOrder) {
     const { name, length } = segments[s]!
     const on = onSegment.get(s) ?? []
-    if (length === 0) {
+    // which way it reads more of is not known where a run may read less
+    const isEitherWay = isUnsure && along.length > 0 && against.length > 0
+    if (isEitherWay && on.length === 0) {
+      passedNodes.push({ node: name })
+    } else if (length === 0) {
       passedNodes.push({ node: name, reversed: along.length === 0 })
     } else {
       const againstBp = unionBp(against, frame.refBp)
@@ -91,6 +105,7 @@ function creditReads(
       } else {
         const passedBp = unionBp([...along, ...against], frame.refBp)
         visit.passed += passedBp
+        visit.passesTotals ||= isUnsure
         visit.turned += visit.reversed ? passedBp - againstBp : againstBp
       }
     }
@@ -144,20 +159,19 @@ export function foldWalk(fold: Fold, walk: DrawnWalk) {
     offReference(fold, scope)
   }
   const passedNodes = creditReads(fold, scope)
-  const steps = foldedSteps(visits)
-  const total = (pick: (step: FoldedStep) => number) =>
-    steps.reduce((sum, step) => sum + pick(step), 0)
+  const total = (pick: (visit: Visit) => number) =>
+    visits.reduce((sum, visit) => sum + pick(visit), 0)
   return {
     walk,
     sequence: visits.map(v => stepText(v.node, v.reversed)),
     originalBp: walk.bp,
-    foldedBp: visits.reduce((sum, v) => sum + v.length, 0),
-    insertedBp: total(s => s.insertedBp),
-    skippedBp: total(s => s.skippedBp),
-    clippedBp: total(s => s.clippedBp),
+    foldedBp: total(v => v.length),
+    insertedBp: total(v => visitBp(v).insertedBp),
+    skippedBp: total(v => visitBp(v).skippedBp),
+    clippedBp: total(v => v.clipped),
     outerBp: totals.outerBp,
     lengthOnlyBp: totals.lengthOnlyBp,
-    steps,
+    steps: foldedSteps(visits),
     ...(passedNodes.length > 0 ? { passedNodes } : {}),
   }
 }

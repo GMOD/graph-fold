@@ -284,14 +284,20 @@ export interface CommonTracks<T extends WalkFields = InputTrack> {
   label: string
 }
 
+// Where `foldedAway` gave totals, the bp of a step that can't be known from
+// them are absent: `insertedBp` and `skippedBp` where a stretch that adds or
+// skips some covers other nodes too, the largest where any were added or skipped
+// in one, and `skippedBp`, `passedBp` and `turnedBp` where the walk passes the
+// node in a dropped run that skips some. So without `skippedBp` how many bp of
+// the node the walk reads is not known (docs/runs.md)
 export interface FoldedStep {
   step: number
   node: string
-  insertedBp: number
-  skippedBp: number
+  insertedBp?: number
+  skippedBp?: number
   clippedBp: number
-  largestInsertedBp: number
-  largestSkippedBp: number
+  largestInsertedBp?: number
+  largestSkippedBp?: number
   // of skippedBp and clippedBp, the bp the walk does read, in a run the fold
   // dropped anywhere in the walk, as an inversion under the threshold is, and
   // of those the bp it reads the other way than the step; absent where it
@@ -311,10 +317,11 @@ export interface FoldedStep {
 // route there and none of its bp are counted there. `reversed` where it reads
 // the node reverse complemented, against the reference: more of the node's bp
 // that way than along it, each counted once whichever runs read it, or, of a
-// zero-length node, at every step it takes on it
+// zero-length node, at every step it takes on it. Absent where it reads the node
+// both ways and `foldedAway` gave totals of what it skips there
 export interface PassedNode {
   node: string
-  reversed: boolean
+  reversed?: boolean
 }
 
 export interface FoldedWalk {
@@ -346,10 +353,11 @@ export interface Folded<T extends WalkFields = InputTrack> extends FoldSummary {
   snap?: number
   nodes: FoldedNode[]
   tracks: FoldedTrack<T>[]
-  mergedSites: MergedSite[]
+  // absent, as `partlyMergedSites` is, where `foldedAway` gave totals
+  mergedSites?: MergedSite[]
   // the sites some walks draw a branch at and others fold into the backbone,
   // with the haplotypes that only fold there
-  partlyMergedSites: MergedSite[]
+  partlyMergedSites?: MergedSite[]
 }
 
 export interface Unfolded<

@@ -44,7 +44,7 @@ function drawnRoutes(result: Folded<WalkFields>, contigOf: ContigOf) {
   const readsOf = (w: number) => {
     const { track, steps } = result.walks[w]!
     const left = new Map(
-      steps.map(step => [step.step, step.skippedBp + step.clippedBp]),
+      steps.map(step => [step.step, (step.skippedBp ?? 0) + step.clippedBp]),
     )
     return (placed[track] ?? []).map(({ name, index }, k) =>
       index === undefined ? 0 : bpOf(name) - (left.get(k) ?? 0),
@@ -62,8 +62,10 @@ function drawnRoutes(result: Folded<WalkFields>, contigOf: ContigOf) {
       (sum, bp, k) => sum + (steps[k]!.reversed ? bp : -bp),
       0,
     )
-    const { insertedBp, passedNodes = [] } = result.walks[w]!
-    const undrawn = passedNodes.reduce(
+    const { insertedBp, passedNodes = [], steps: held } = result.walks[w]!
+    // and those of a node whose `skippedBp` is not known, which it may read less
+    const unknown = held.filter(step => step.skippedBp === undefined)
+    const undrawn = [...passedNodes, ...unknown].reduce(
       (sum, { node }) => sum + bpOf(node),
       insertedBp,
     )
@@ -391,10 +393,10 @@ export function carrierProblems(
     ),
   )
   const siteProblems = [
-    ...result.mergedSites
+    ...(result.mergedSites ?? [])
       .filter(site => drawnAt.has(siteKey(site)))
       .map(site => `a branch is at ${siteKey(site)}, listed as merged`),
-    ...result.partlyMergedSites
+    ...(result.partlyMergedSites ?? [])
       .filter(site => !drawnAt.has(siteKey(site)))
       .map(site => `no branch is at ${siteKey(site)}, listed as partly merged`),
   ]

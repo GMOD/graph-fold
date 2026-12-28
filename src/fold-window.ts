@@ -45,6 +45,8 @@ export interface FoldWindow<T extends WalkFields> {
   refBase: number
   walks: CoreWalk[]
   taken: (name: string) => boolean
+  // whether a walk holds changes as totals, whose sites are not known
+  hasTotals?: boolean
 }
 
 export interface FoldWindowOptions {
@@ -79,6 +81,7 @@ export function foldWindow<T extends WalkFields>(
     refBase,
     walks: input,
     taken,
+    hasTotals = false,
   }: FoldWindow<T>,
   {
     threshold,
@@ -169,9 +172,11 @@ export function foldWindow<T extends WalkFields>(
     tracks: [referenceTrack, ...haplotypeTracks],
     members: fold.nodes.memberLists(),
     branches,
-    ...foldedSites(drawn, frame, haplotypesIn, walk =>
-      haplotypeKey(tracks, walk),
-    ),
+    ...(hasTotals
+      ? {}
+      : foldedSites(drawn, frame, haplotypesIn, walk =>
+          haplotypeKey(tracks, walk),
+        )),
     walks: tracks.map((_, index) => walkOfInput.get(index) ?? refWalk),
   }
   return result

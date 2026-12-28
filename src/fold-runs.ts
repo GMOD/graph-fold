@@ -404,6 +404,7 @@ function runsWindow<T extends WalkFields>(
     refBase: reference.starts[0] ?? 0,
     walks,
     taken: name => named.has(name),
+    hasTotals: input.foldedAway?.kind === 'totals',
   } satisfies FoldWindow<T>
 }
 

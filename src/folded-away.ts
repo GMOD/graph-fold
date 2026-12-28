@@ -284,6 +284,11 @@ export function openChanges(
   return reversed ? parts.reverse() : parts
 }
 
+// whether `stretch` skips reference that lies no one knows where in it, which
+// eachRead takes for read
+export const skipsUnplaced = ({ totals }: { totals?: Totals }) =>
+  (totals?.skippedBp ?? 0) > 0
+
 // calls `visit` with each piece of reference steps `from` to `to` that
 // `stretch` reads, along the reference
 export function eachRead(

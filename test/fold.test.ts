@@ -3122,9 +3122,9 @@ describe('a run the fold drops is told from reference the walk skips', () => {
           passedBp: 800,
           turnedBp: 800,
         })
-        expect(steps.reduce((bp, { insertedBp }) => bp + insertedBp, 0)).toBe(
-          800,
-        )
+        expect(
+          steps.reduce((bp, { insertedBp = 0 }) => bp + insertedBp, 0),
+        ).toBe(800)
       })
     }
   })

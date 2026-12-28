@@ -1,5 +1,11 @@
 import { endStep, gapBetween } from './chain.ts'
-import { changeAt, changesIn, eachRead, shareOf } from './folded-away.ts'
+import {
+  changeAt,
+  changesIn,
+  eachRead,
+  shareOf,
+  skipsUnplaced,
+} from './folded-away.ts'
 import { foldJunction, foldWalkEnd } from './outside-runs.ts'
 import { inRefOrder, piecesOf } from './prepare-walks.ts'
 import { bpOf } from './steps.ts'
@@ -130,7 +136,9 @@ type RunElements = ReturnType<typeof runElements>
 // the reference steps the walk skips from `before` to `anchor` and passes on
 // its way between them in a run the fold dropped, each with whether it only
 // reads it the other way than `run`. A dropped run elsewhere in the walk that
-// steps the same reference is another copy of it, and no pass of this one
+// steps the same reference is another copy of it, and no pass of this one.
+// `unsure` are the stretches of them that skip some of what they span, no one
+// knows where
 function passedBetween(
   dropped: readonly WalkedStretch[],
   run: DrawnRun,
@@ -140,6 +148,7 @@ function passedBetween(
   const { left, right } = gapBetween(before, anchor)
   const leaves = endStep(before)
   const turnedAt = new Map<number, boolean>()
+  const unsure: { from: number; to: number }[] = []
   // they are in the walk's order, so those between the two are found at once
   let first = 0
   let past = dropped.length
@@ -154,18 +163,18 @@ function passedBetween(
   for (let d = first; d < dropped.length && dropped[d]!.at < anchor.at; d++) {
     const stretch = dropped[d]!
     const turned = stretch.reversed !== run.reversed
-    eachRead(
-      stretch,
-      Math.max(left, stretch.from),
-      Math.min(right, stretch.to),
-      (from, to) => {
-        for (let ref = from; ref < to; ref++) {
-          turnedAt.set(ref, turned && turnedAt.get(ref) !== false)
-        }
-      },
-    )
+    const low = Math.max(left, stretch.from)
+    const high = Math.min(right, stretch.to)
+    eachRead(stretch, low, high, (from, to) => {
+      for (let ref = from; ref < to; ref++) {
+        turnedAt.set(ref, turned && turnedAt.get(ref) !== false)
+      }
+    })
+    if (high > low && skipsUnplaced(stretch)) {
+      unsure.push({ from: low, to: high })
+    }
   }
-  return turnedAt
+  return { turnedAt, unsure }
 }
 
 function foldGap(
@@ -212,12 +221,21 @@ function foldGap(
         )
       }
     }
-    for (const [ref, turned] of passedBetween(dropped, run, before, anchor)) {
+    const { turnedAt, unsure } = passedBetween(dropped, run, before, anchor)
+    for (const [ref, turned] of turnedAt) {
       const visit = bySegment.get(backbone.segmentOf[ref]!)
       if (visit !== undefined) {
         const bp = refBp(ref, ref + 1)
         visit.passed += bp
         visit.turned += turned ? bp : 0
+      }
+    }
+    for (const { from: low, to: high } of unsure) {
+      for (const s of backbone.segmentsIn(low, high)) {
+        const visit = bySegment.get(s)
+        if (visit !== undefined) {
+          visit.passesTotals = true
+        }
       }
     }
   }
@@ -320,6 +338,13 @@ function followTotals(
       )
       visit.walked += bp - skips
       visit.absorbed += share.addedBp - added
+      const held = on.length > 1 ? 'shared' : 'alone'
+      if (totals.addedBp > 0 && visit.added !== 'shared') {
+        visit.added = held
+      }
+      if (totals.skippedBp > 0 && visit.skipped !== 'shared') {
+        visit.skipped = held
+      }
       reached = visit
       added = share.addedBp
       skipped += skips

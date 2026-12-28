@@ -436,7 +436,8 @@ function foldedProblems(
       walk.insertedBp +
       walk.outerBp
     for (const { node, passedBp, turnedBp, ...step } of walk.steps) {
-      const notWalked = step.skippedBp + step.clippedBp
+      // unknown where totals were folded away on several nodes
+      const notWalked = (step.skippedBp ?? Infinity) + step.clippedBp
       if (
         (passedBp !== undefined && !(passedBp > 0 && passedBp <= notWalked)) ||
         !((turnedBp ?? 0) <= (passedBp ?? 0))
@@ -510,12 +511,12 @@ function foldedProblems(
           `${walk.name} differs at step ${step.step} on ${step.node}, and its track steps ${on ?? 'nothing'} there`,
         )
       }
-      if (step.largestInsertedBp >= result.threshold) {
+      if ((step.largestInsertedBp ?? 0) >= result.threshold) {
         problems.push(
           `${walk.name} hides ${step.largestInsertedBp} bp off the reference in ${step.node}, ${notUnder}`,
         )
       }
-      if (step.largestSkippedBp >= result.threshold) {
+      if ((step.largestSkippedBp ?? 0) >= result.threshold) {
         problems.push(
           `${walk.name} hides a skip of ${step.largestSkippedBp} bp of the reference in ${step.node}, ${notUnder}`,
         )

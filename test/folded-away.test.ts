@@ -7,6 +7,8 @@ import { holding, randomEnds, randomGraph, seeded } from './random.ts'
 import { stepsToRuns } from './steps-to-runs.ts'
 
 import type {
+  FoldedStep,
+  FoldedTotals,
   InputNode,
   InputTrack,
   RunsFoldOptions,
@@ -17,6 +19,7 @@ import type {
 interface Gap {
   addedBp: number
   skippedBp: number
+  start: number
   // the reference read between it and the gaps either side of it
   readBefore: number
   readAfter: number
@@ -68,6 +71,7 @@ function foldAway(
         isFolded({
           addedBp: own,
           skippedBp: right - left,
+          start: left,
           readBefore: k - 1 === offsets[t] ? Infinity : stretches.bp[k - 1]!,
           readAfter: k + 1 === offsets[t + 1] ? Infinity : stretches.bp[k]!,
         })
@@ -107,8 +111,30 @@ function foldAway(
   } satisfies RunsInput
 }
 
+// foldAway as a caller that gives totals does it: it keeps the changes less
+// than APART_BP from others, and those that skip the whole of a piece of
+// reference between two ends of what it keeps
+function foldAwayKnown(input: RunsInput, threshold: number) {
+  const isApart = (gap: Gap) =>
+    gap.readBefore >= APART_BP && gap.readAfter >= APART_BP
+  const { starts, bp } = foldAway(input, threshold, isApart).stretches
+  const ends = [
+    ...new Set(starts.flatMap((start, k) => [start, start + bp[k]!])),
+  ]
+  return foldAway(
+    input,
+    threshold,
+    gap =>
+      isApart(gap) &&
+      ends.filter(end => end >= gap.start && end <= gap.start + gap.skippedBp)
+        .length < 2,
+  )
+}
+
 // `input` with what each stretch folds away as its totals
-function totalled(input: ReturnType<typeof foldAway>): RunsInput {
+function totalled(
+  input: ReturnType<typeof foldAway>,
+): RunsInput & { foldedAway: FoldedTotals } {
   const { threshold, apart, from, to, order, addedBp, skippedBp } =
     input.foldedAway
   const total = (bp: number[]) =>
@@ -202,6 +228,7 @@ function busyWindow(seed: number, turns = true) {
     { name: 'ref', sequence: reference, indexOfFirstBase: 1000 },
     ...Array.from({ length: 2 + random.below(6) }, (_, w) => ({
       name: `hap${w}`,
+      haplotype: `h${w >> 1}`,
       sequence: walk(),
     })),
   ]
@@ -287,31 +314,66 @@ test(`${seeds} random windows fold the same with their changes folded away by th
   expect(folded).toBeGreaterThan(seeds)
 }, 300_000)
 
-// a fold without what totals can't give: where in a stretch each change lies
-function withoutPlaces(fold: ReturnType<typeof foldRuns>) {
+// what a fold of totals says and the fold of the whole runs does not: all of it
+// but the bp of a step that it leaves out has to be the same
+type RunsFold = ReturnType<typeof foldRuns>
+
+function wrongOf(got: RunsFold, full: RunsFold) {
+  if (!got.folded || !full.folded) {
+    return ['unfolded']
+  }
+  const { walks, ...rest } = got
+  const { walks: fullWalks, ...fullRest } = full
+  const problems = [firstDifference(plain(rest), plain(fullRest))]
+  walks.forEach(({ steps, ...walk }, w) => {
+    const { steps: fullSteps, ...fullWalk } = fullWalks[w]!
+    problems.push(firstDifference(plain(walk), plain(fullWalk)))
+    const held = new Map(fullSteps.map(step => [step.step, step]))
+    for (const step of steps) {
+      const { largestInsertedBp = 0, largestSkippedBp = 0, ...known } = step
+      const exact = held.get(step.step)
+      const length = got.nodes.find(n => n.name === step.node)!.sequenceLength
+      const isRead =
+        length > (exact?.skippedBp ?? 0) + (exact?.clippedBp ?? 0) ||
+        (exact?.passedBp ?? 0) > 0
+      if (
+        Object.entries({ ...known, largestInsertedBp, largestSkippedBp }).some(
+          ([key, value]) =>
+            value !== (exact?.[key as keyof FoldedStep] ?? 0) &&
+            !['step', 'node'].includes(key) &&
+            !(key === 'largestInsertedBp' && step[key] === undefined) &&
+            !(key === 'largestSkippedBp' && step[key] === undefined),
+        ) ||
+        (step.skippedBp === undefined && !isRead)
+      ) {
+        problems.push(
+          `walk ${w} ${JSON.stringify(step)} against ${JSON.stringify(exact)}`,
+        )
+      }
+      held.delete(step.step)
+    }
+    if (held.size > 0) {
+      problems.push(`walk ${w} lacks steps ${[...held.keys()].join()}`)
+    }
+  })
+  return problems.filter(Boolean)
+}
+
+function withoutSites(fold: RunsFold): RunsFold {
   if (!fold.folded) {
     return fold
   }
   const { mergedSites: _, partlyMergedSites: __, ...rest } = fold
-  return {
-    ...rest,
-    walks: fold.walks.map(({ steps, ...walk }) => ({
-      ...walk,
-      clipped: steps.filter(step => step.clippedBp > 0).length,
-    })),
-  }
+  return rest
 }
 
-test('totals of what was folded away give the same branches, tracks and amounts for each walk, where the caller keeps the changes near others and those of the threshold or more', () => {
+test('totals of what was folded away give the fold of the whole runs, but for the bp of a step that it leaves out, where the caller keeps the changes near others, those of the threshold or more and those that skip a whole piece', () => {
   let folded = 0
+  let shared = 0
   for (let seed = 1; seed <= seeds / 3; seed++) {
     const { nodes, tracks, options } = busyWindow(seed, false)
     const { input } = stepsToRuns(nodes, tracks, 0)
-    const away = foldAway(
-      input,
-      100,
-      gap => gap.readBefore >= APART_BP && gap.readAfter >= APART_BP,
-    )
+    const away = foldAwayKnown(input, 100)
     folded += away.foldedAway.order.length
     const totals = totalled(away)
     for (const more of [
@@ -320,19 +382,57 @@ test('totals of what was folded away give the same branches, tracks and amounts 
       { threshold: 100, cluster: true, snap: 40 },
     ]) {
       const foldOptions = { ...options, ...more }
-      const got = foldRuns(totals, foldOptions)
+      const full = foldRuns(input, foldOptions)
       const name = `seed ${seed} at ${JSON.stringify(more)}`
-      expect(
-        unlike(
-          name,
-          withoutPlaces(got),
-          withoutPlaces(foldRuns(input, foldOptions)),
-        ),
-      ).toBe(name)
+      const got = foldRuns(totals, foldOptions)
+      expect([name, ...wrongOf(got, withoutSites(full))]).toEqual([name])
       expect(unlike(name, foldRunsProblems(totals, got), [])).toBe(name)
+      shared += got.walks.reduce(
+        (sum, walk) =>
+          sum + walk.steps.filter(step => !('skippedBp' in step)).length,
+        0,
+      )
     }
   }
   expect(folded).toBeGreaterThan(seeds)
+  expect(shared).toBeGreaterThan(seeds)
+})
+
+test('totals in a run the fold drops leave out how many bp of a node the walk reads there', () => {
+  const names = Array.from({ length: 30 }, (_, i) => `r${i}`)
+  const nodes = names.map(name => ({ name, sequenceLength: 100 }))
+  // r10 to r19 turned round, without r15
+  const turned = names.slice(10, 20).filter(name => name !== 'r15')
+  const { input } = stepsToRuns(
+    nodes,
+    [
+      { name: 'ref', sequence: names },
+      {
+        name: 'hap',
+        sequence: [
+          ...names.slice(0, 10),
+          ...turned.reverse().map(flip),
+          ...names.slice(20),
+        ],
+      },
+    ],
+    0,
+  )
+  const totals = totalled(foldAway(input, 200))
+  const stepOf = (runs: RunsInput) => {
+    const fold = foldRuns(runs, { threshold: 2000 })
+    expect(foldRunsProblems(runs, fold)).toEqual([])
+    return fold.walks.find(walk => walk.name === 'hap')!.steps
+  }
+  expect(stepOf(input)).toMatchObject([
+    { insertedBp: 900, skippedBp: 1000, passedBp: 900, turnedBp: 900 },
+  ])
+  const [step, ...others] = stepOf(totals)
+  expect(others).toEqual([])
+  expect(step).toMatchObject({ clippedBp: 0, insertedBp: 900 })
+  for (const key of ['skippedBp', 'passedBp', 'turnedBp']) {
+    expect(step).not.toHaveProperty(key)
+  }
 })
 
 test('totals stay with the part of a stretch the fold keeps where it cuts off reference read before, so sequence beside it has its own length', () => {
@@ -364,8 +464,9 @@ test('totals stay with the part of a stretch the fold keeps where it cuts off re
   }
 })
 
-test('totals size a turned stretch the fold drops, and keep a walk its length where the caller folded away changes in reference read twice', () => {
+test('totals size a turned stretch the fold drops, leave out which way a walk reads more of a node where that is not known, and keep a walk its length where the caller folded away changes in reference read twice', () => {
   let folded = 0
+  let eitherWay = 0
   for (let seed = 1; seed <= seeds / 3; seed++) {
     const { nodes, tracks, options } = busyWindow(seed)
     const { input } = stepsToRuns(nodes, tracks, 0)
@@ -384,9 +485,24 @@ test('totals size a turned stretch the fold drops, and keep a walk its length wh
           full.walks.map(walk => walk.originalBp),
         ),
       ).toBe(name)
+      full.walks.forEach(({ passedNodes = [] }, w) => {
+        const exact = new Map(passedNodes.map(p => [p.node, p.reversed]))
+        for (const { node, reversed } of got.walks[w]!.passedNodes ?? []) {
+          if (reversed === undefined) {
+            eitherWay++
+          } else if (exact.has(node)) {
+            expect([name, node, reversed]).toEqual([
+              name,
+              node,
+              exact.get(node),
+            ])
+          }
+        }
+      })
     }
   }
   expect(folded).toBeGreaterThan(10 * seeds)
+  expect(eitherWay).toBeGreaterThan(0)
 })
 
 test('changes folded away that no stretch can hold leave the runs unfolded, with the reason', () => {
@@ -426,7 +542,7 @@ test('a fold under the threshold its runs were folded away at, or by another dis
   const changes = foldAway(stepsToRuns(nodes, tracks, 0).input, 300)
   for (const away of [changes, totalled(changes)]) {
     const reasonOf = (by: object, threshold: number) => {
-      const foldedAway = { ...away.foldedAway!, ...by }
+      const foldedAway = { ...away.foldedAway, ...by }
       const fold = foldRuns({ ...away, foldedAway }, { threshold })
       return fold.folded ? undefined : fold.reason
     }

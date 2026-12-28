@@ -112,17 +112,33 @@ between two stretches, field for field, whichever changes the caller left out. A
 change the fold needs is opened again: one of the threshold or more, one that
 joins another, and one where a walk reads the reference twice.
 
-`totals` say nothing of where in a stretch a change lies, so they give less:
+`totals` say nothing of where in a stretch a change lies. Where the caller keeps
+the changes below, what the fold gives is what it gives for the whole runs, or
+it is absent:
 
-| What the fold says                                                             | With `totals`                                                                                                                                                     |
-| ------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Branches, and the haplotypes and sizes of each                                 | The same where the caller kept the changes below                                                                                                                  |
-| A walk's `originalBp`, `insertedBp` and `skippedBp`, and a track's `variation` | The same where the caller kept the changes below                                                                                                                  |
-| A step's `insertedBp` and `skippedBp`                                          | A stretch over several nodes counts its bp on each by the node's share of the reference it is drawn on. Where the bp are large that puts many on another node     |
-| Whether a walk reads any of a node                                             | A walk that skips the whole of a node in a change folded away counts as reading part of it, so whoever counts the walks on each node by a step's bp counts it too |
-| Sequence beside reference a walk reads again                                   | The same where the caller kept the changes in that reference: the fold cuts it off a stretch and takes nothing to be folded away in it                            |
-| `largestInsertedBp` and `largestSkippedBp`                                     | Count the gaps between stretches alone                                                                                                                            |
-| `mergedSites` and `partlyMergedSites`                                          | List the gaps between stretches alone                                                                                                                             |
+| What the fold gives                                 | With `totals`                                                                                           |
+| --------------------------------------------------- | ------------------------------------------------------------------------------------------------------- |
+| `mergedSites` and `partlyMergedSites`               | Absent                                                                                                  |
+| A step's `insertedBp` and `skippedBp`               | Absent where a stretch that adds or skips some bp covers other nodes too. The walk's own sums are there |
+| A step's `skippedBp`, `passedBp` and `turnedBp`     | Absent where the walk passes the node in a run that the fold dropped and that skips some bp             |
+| A step's `largestInsertedBp` and `largestSkippedBp` | Absent where bp were added or skipped inside a stretch there                                            |
+
+A node in `passedNodes` lacks `reversed` where the walk reads it both ways and
+skips some bp there.
+
+### Which walks are on a node, with totals
+
+A step in `steps` without `skippedBp` says that how many bp of the node the walk
+reads is not known. Don't take the missing number for 0:
+
+- On a reference node of `foldedAway.threshold` bp or more, the walk reads some
+  of the node, so count it
+- On a shorter one, the walk may skip the whole node, so it can't be counted. A
+  walk with a shorter node in its `passedNodes` can't be counted there either.
+  Leave out the number and the names of the haplotypes on such a node
+
+A caller that keeps the changes that skip a whole piece, below, seldom has such
+a walk, but can have one.
 
 So a caller that gives totals has to keep these as gaps between stretches:
 
@@ -130,6 +146,9 @@ So a caller that gives totals has to keep these as gaps between stretches:
   `APART_BP` apart
 - Changes less than `APART_BP` from one it keeps, from a turn or a jump, or from
   where a walk ends
+- Changes that skip the whole of a piece of reference between two places where a
+  stretch of any walk starts or ends. Without them the fold is right in all but
+  which walks read nodes shorter than the threshold
 - Changes in reference that the walk passes twice the same way
 - The change beside each place where the fold can cut a stretch. Where a walk
   passes reference twice the same way, the fold draws the later pass from where

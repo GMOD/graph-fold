@@ -31,6 +31,7 @@ export interface Anchor extends Stretch {
 export interface WalkedStretch extends Stretch {
   at: number
   folded?: FoldedAway
+  totals?: Totals
 }
 
 export interface Run {
@@ -97,7 +98,7 @@ export function droppedFrom(anchors: readonly Anchor[], runs: readonly Run[]) {
     let at = anchor.at
     const drop = (upTo: number) => {
       if (upTo > at) {
-        const { from, to, reversed, folded } = anchor
+        const { from, to, reversed, folded, totals } = anchor
         const first = at - anchor.at
         const last = upTo - anchor.at
         const stretch = {
@@ -107,7 +108,7 @@ export function droppedFrom(anchors: readonly Anchor[], runs: readonly Run[]) {
           at,
         }
         if (folded === undefined) {
-          dropped.push(stretch)
+          dropped.push(totals === undefined ? stretch : { ...stretch, totals })
         } else if (readsAny(folded, stretch.from, stretch.to)) {
           dropped.push({ ...stretch, folded })
         }

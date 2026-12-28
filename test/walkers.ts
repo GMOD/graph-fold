@@ -98,7 +98,7 @@ export function walkersWrong(
             walkers.add(copyOf.get(name) ?? name)
           }
         })
-        const listed = new Map<string, boolean>()
+        const listed = new Map<string, boolean | undefined>()
         for (const { node, reversed } of walk.passedNodes ?? []) {
           walkers.add(node)
           listed.set(node, reversed)
