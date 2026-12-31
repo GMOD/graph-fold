@@ -1,3 +1,28 @@
+## [6.3.2](https://github.com/GMOD/graph-fold/compare/v6.3.1...v6.3.2) (2026-12-31)
+
+### Bug Fixes
+
+- Input the fold cannot read is refused with the reason, and no longer hangs a clustered fold, throws or folds to garbage ([7191471](https://github.com/GMOD/graph-fold/commit/71914715edc9fd7e8aea33e84bdc5848c8596e04))
+
+### Chores
+
+- Take @gmod/gfa-tabix 14.9.0 ([4a5dade](https://github.com/GMOD/graph-fold/commit/4a5dade1136ad47906b902730afe373427bacb43))
+
+### Performance Improvements
+
+- Placing a walk's detours no longer compares each of its runs with every other ([ebac45c](https://github.com/GMOD/graph-fold/commit/ebac45c752ac0391782f0ae6a98cca29004e9ef3))
+- Only the runs of a walk that share reference are compared for what they move ([242097f](https://github.com/GMOD/graph-fold/commit/242097fecfc5c60f7a7b830a04203c9710539e9e))
+- A walk of thousands of runs folds in time that grows with them, not with their square ([6b1fdc6](https://github.com/GMOD/graph-fold/commit/6b1fdc6605bfc6f2f93954366db8fd60ee6e325d))
+- A walk of many repeats, moves or deletions is reported without reading them all again for each run ([15d9fdb](https://github.com/GMOD/graph-fold/commit/15d9fdb61d9778b6c0a9bb30a65b9a85a3132d9f))
+
+### Refactoring
+
+- A run the end rule brings back comes back whole, without the cuts no walk could reach ([3ca477f](https://github.com/GMOD/graph-fold/commit/3ca477f01d5e2aba45354786cc8917e1ab119f96))
+
+### Tests
+
+- A walk that keeps its runs is long enough to time out where folding it is quadratic ([c6e7d69](https://github.com/GMOD/graph-fold/commit/c6e7d69babdb0e5f9dd357f98de257788da7cc6b))
+
 ## [6.3.1](https://github.com/GMOD/graph-fold/compare/v6.3.0...v6.3.1) (2026-12-28)
 
 ### Bug Fixes
