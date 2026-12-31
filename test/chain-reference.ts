@@ -8,13 +8,7 @@ import {
   settle,
   storedBackward,
 } from '../src/chain.ts'
-import {
-  holdsChanges,
-  readFrom,
-  readUpTo,
-  wholeFrom,
-  wholeUpTo,
-} from '../src/folded-away.ts'
+import { holdsChanges, readFrom, readUpTo } from '../src/folded-away.ts'
 
 import type { Anchor, Run, StoredWalk } from '../src/chain.ts'
 
@@ -141,33 +135,13 @@ function withoutShortRun(
   return shortest >= 0 ? runs.filter((_, r) => r !== shortest) : undefined
 }
 
-// the stretches of `anchors` the walk has read by its step `at`, or steps from
-// it on
-function readBefore(anchors: Anchor[], at: number, offsets: number[]) {
-  return anchors.flatMap(anchor => {
-    const steps = at - anchor.at
-    return endStep(anchor) <= at
-      ? [anchor]
-      : steps <= 0 || !holdsChanges(anchor)
-        ? []
-        : anchor.reversed
-          ? wholeFrom(anchor, anchor.to - steps, offsets)
-          : wholeUpTo(anchor, anchor.from + steps, offsets)
-  })
-}
+// the anchors the walk has read whole by its step `at`, or reads from it on. One
+// `at` falls inside was trimmed, and is not of the outermost run
+const readBefore = (anchors: Anchor[], at: number) =>
+  anchors.filter(anchor => endStep(anchor) <= at)
 
-function readAfter(anchors: Anchor[], at: number, offsets: number[]) {
-  return anchors.flatMap(anchor => {
-    const steps = at - anchor.at
-    return steps <= 0
-      ? [anchor]
-      : endStep(anchor) <= at || !holdsChanges(anchor)
-        ? []
-        : anchor.reversed
-          ? wholeUpTo(anchor, anchor.to - steps, offsets)
-          : wholeFrom(anchor, anchor.from + steps, offsets)
-  })
-}
+const readAfter = (anchors: Anchor[], at: number) =>
+  anchors.filter(anchor => anchor.at >= at)
 
 // `runs` with the outermost run dropped or trimmed away past an end the walk
 // is read to that the end rule now keeps: the threshold or more of the walk's
@@ -184,11 +158,11 @@ function withEndRuns(
   const last = runs.at(-1)
   const lead =
     read[0] && first !== undefined
-      ? runsOf(readBefore(anchors, first.anchors[0]!.at, offsets))
+      ? runsOf(readBefore(anchors, first.anchors[0]!.at))
       : []
   const tail =
     read[1] && last !== undefined
-      ? runsOf(readAfter(anchors, endStep(last.anchors.at(-1)!), offsets))
+      ? runsOf(readAfter(anchors, endStep(last.anchors.at(-1)!)))
       : []
   // the outermost run: the walk's sequence between a run and the runs kept
   // only grows outward, so it is the one with the threshold or more if any is

@@ -167,55 +167,6 @@ export function readUpTo(
       : [cutTo(anchor, { from, to: end, i: 0, j }, offsets)]
 }
 
-// the stretches between the changes of `anchor` that lie wholly from `at` on,
-// as one, or wholly before it
-export function wholeFrom(
-  anchor: HoldingAnchor,
-  at: number,
-  offsets: number[],
-): Anchor[] {
-  const { folded, to } = anchor
-  const { right } = folded.table
-  const i = countWhile(folded, c => right[c]! < at)
-  return at <= anchor.from
-    ? [anchor]
-    : i === changesIn(anchor)
-      ? []
-      : [
-          cutTo(
-            anchor,
-            {
-              from: right[changeAt(folded, i)]!,
-              to,
-              i: i + 1,
-              j: changesIn(anchor),
-            },
-            offsets,
-          ),
-        ]
-}
-
-export function wholeUpTo(
-  anchor: HoldingAnchor,
-  at: number,
-  offsets: number[],
-): Anchor[] {
-  const { folded, from } = anchor
-  const { left } = folded.table
-  const j = countWhile(folded, c => left[c]! <= at)
-  return at >= anchor.to
-    ? [anchor]
-    : j === 0
-      ? []
-      : [
-          cutTo(
-            anchor,
-            { from, to: left[changeAt(folded, j - 1)]!, i: 0, j: j - 1 },
-            offsets,
-          ),
-        ]
-}
-
 export const holdsChanges = (anchor: Anchor): anchor is HoldingAnchor =>
   anchor.folded !== undefined
 

@@ -5,11 +5,8 @@ import {
   readsAny,
   readUpTo,
   skippedIn,
-  wholeFrom,
-  wholeUpTo,
 } from './folded-away.ts'
 import { heapOf } from './heap.ts'
-import { countWhile } from './search.ts'
 
 import type { FoldedAway, Totals } from './folded-away.ts'
 
@@ -195,72 +192,38 @@ function trimmedPast(
   ]
 }
 
-// the stretches of `anchor` the walk has read by its step `at`, or steps from
-// it on, as one anchor or none
-function readBefore(anchor: Anchor, at: number, offsets: number[]) {
-  const steps = at - anchor.at
-  return endStep(anchor) <= at
-    ? [anchor]
-    : steps <= 0 || !holdsChanges(anchor)
-      ? []
-      : anchor.reversed
-        ? wholeFrom(anchor, anchor.to - steps, offsets)
-        : wholeUpTo(anchor, anchor.from + steps, offsets)
-}
-
-function readAfter(anchor: Anchor, at: number, offsets: number[]) {
-  const steps = at - anchor.at
-  return steps <= 0
-    ? [anchor]
-    : endStep(anchor) <= at || !holdsChanges(anchor)
-      ? []
-      : anchor.reversed
-        ? wholeUpTo(anchor, anchor.to - steps, offsets)
-        : wholeFrom(anchor, anchor.from + steps, offsets)
-}
-
 // The run at each end of a walk that the end rule keeps though it was dropped
 // or trimmed away: the threshold or more of the walk's own sequence lies
 // between it and the nearest run kept, where it did not when it went, before a
-// later drop widened the gap. `found` are the runs `anchors` chain into. What
-// the walk reads past the runs kept is cut from one end of its anchors, so its
-// outermost run is the outermost of `found` or the part of it past the cut.
-// That is the one asked for, since the walk's sequence between a run and the
-// runs kept only grows outward: it has the threshold or more if any has
+// later drop widened the gap. `found` are the runs `anchors` chain into.
+//
+// It is the outermost of `found`, since the walk's sequence between a run and
+// the runs kept only grows outward: it has the threshold or more if any has. It
+// comes back whole, since the runs kept hold no part of it: no run lies before
+// the first to trim it, and a trim leaves a run's last step where it was, so
+// the last run goes only as a whole
 function endRunsOf(
   anchors: Anchor[],
   found: readonly Run[],
   offsets: number[],
   threshold: number,
 ) {
-  const inFirst = found[0]!.anchors.length
-  const lastFrom = anchors.length - found.at(-1)!.anchors.length
-  const endedBy = (at: number) =>
-    countWhile(anchors.length, k => endStep(anchors[k]!) <= at)
+  const lead = anchors.slice(0, found[0]!.anchors.length)
+  const tail = anchors.slice(-found.at(-1)!.anchors.length)
+  // each a copy, since a trim cuts a run's anchors in place
   return {
     // the run to put back before the anchor the runs kept start with
-    before: (first: Anchor) => {
-      const whole = Math.min(inFirst, endedBy(first.at))
-      const cut =
-        whole < inFirst ? readBefore(anchors[whole]!, first.at, offsets) : []
-      const nearest = cut[0] ?? anchors[whole - 1]
-      return nearest !== undefined &&
-        ownBpBetween(nearest, first, offsets) >= threshold
-        ? [...anchors.slice(0, whole), ...cut]
-        : undefined
-    },
+    before: (first: Anchor) =>
+      first.at > lead[0]!.at &&
+      ownBpBetween(lead.at(-1)!, first, offsets) >= threshold
+        ? [...lead]
+        : undefined,
     // the run to put back after the anchor they end with
-    after: (last: Anchor) => {
-      const at = endStep(last)
-      const from = Math.max(lastFrom, endedBy(at))
-      const cut =
-        from < anchors.length ? readAfter(anchors[from]!, at, offsets) : []
-      const nearest = cut[0] ?? anchors[from + 1]
-      return nearest !== undefined &&
-        ownBpBetween(last, nearest, offsets) >= threshold
-        ? [...cut, ...anchors.slice(from + 1)]
-        : undefined
-    },
+    after: (last: Anchor) =>
+      endStep(last) < endStep(tail.at(-1)!) &&
+      ownBpBetween(last, tail[0]!, offsets) >= threshold
+        ? [...tail]
+        : undefined,
   }
 }
 
