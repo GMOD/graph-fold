@@ -1,5 +1,6 @@
 import { alleleKey, nearSize } from './cluster.ts'
 import { inRefOrder } from './prepare-walks.ts'
+import { overlapCounter } from './search.ts'
 
 import type { Allele } from './cluster.ts'
 import type { Detour, PlacedRun, PreparedWalk } from './prepare-walks.ts'
@@ -74,25 +75,36 @@ export function snapLeaders(
   return snapOf
 }
 
+// whether a run of `runs` other than `run` covers any of the reference between
+// two boundaries
+export function coverageOf(runs: readonly PlacedRun[]) {
+  const count = overlapCounter(
+    runs.map(run => run.start),
+    runs.map(run => run.end),
+  )
+  return (run: PlacedRun, a: number, b: number) => {
+    const left = Math.min(a, b)
+    const right = Math.max(a, b)
+    const own = run.start < right && left < run.end ? 1 : 0
+    return count(left, right) > own
+  }
+}
+
 // the allele each of a run's detours is drawn as: its cluster's, at the
 // breakpoints of the one near it where the run still steps reference between
 // that and the detours either side, and at its own where it would not. Nor does
-// it move over reference another run of the walk covers, `others`, which would
-// change how often the walk is drawn passing it, and so its repeats and
-// inversions. Taken in reference order, so a walk and its twin are drawn alike
+// it move over reference another run of the walk covers, as `isCovered` says,
+// which would change how often the walk is drawn passing it, and so its repeats
+// and inversions. Taken in reference order, so a walk and its twin are drawn
+// alike
 export function drawnAlleles(
   run: PlacedRun,
   detours: Detour[],
-  others: PlacedRun[],
+  isCovered: ReturnType<typeof coverageOf>,
   leaderOf: Map<string, Allele>,
   snapOf: Map<string, Allele>,
 ) {
   const drawn = new Map<Detour, Allele>()
-  const covered = (a: number, b: number) =>
-    a !== b &&
-    others.some(
-      ({ start, end }) => start < Math.max(a, b) && Math.min(a, b) < end,
-    )
   const along = inRefOrder(run, detours)
   let reached = run.start
   along.forEach((detour, k) => {
@@ -108,8 +120,8 @@ export function drawnAlleles(
       near !== undefined &&
       near.left > reached &&
       near.right < next &&
-      !covered(own.left, near.left) &&
-      !covered(own.right, near.right)
+      !isCovered(run, own.left, near.left) &&
+      !isCovered(run, own.right, near.right)
         ? near
         : own
     drawn.set(detour, allele)

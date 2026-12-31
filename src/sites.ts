@@ -1,7 +1,7 @@
 import { gapBetween } from './chain.ts'
 import { alleleKey, clusterLeaders, junctionLeaders } from './cluster.ts'
 import { junctionBetween } from './junctions.ts'
-import { drawnAlleles } from './snap.ts'
+import { coverageOf, drawnAlleles } from './snap.ts'
 
 import type { Anchor } from './chain.ts'
 import type { Allele } from './cluster.ts'
@@ -105,26 +105,28 @@ export function drawnWalks(
   leaderOf: Map<string, Allele>,
   snapOf: Map<string, Allele>,
 ) {
-  return walks.map(walk => ({
-    ...walk,
-    runs: walk.runs.map(({ detours, ...run }, r) => {
-      const others = walk.runs.filter((_, k) => k !== r)
-      const alleles = drawnAlleles(run, detours, others, leaderOf, snapOf)
-      return {
-        ...run,
-        drawn: detours.map(detour => {
-          const { left, right, inserted } = alleles.get(detour)!
-          return {
-            ...detour,
-            left,
-            right,
-            inserted,
-            original: detour,
-          } satisfies DrawnDetour
-        }),
-      } satisfies DrawnRun
-    }),
-  }))
+  return walks.map(walk => {
+    const isCovered = coverageOf(walk.runs)
+    return {
+      ...walk,
+      runs: walk.runs.map(({ detours, ...run }) => {
+        const alleles = drawnAlleles(run, detours, isCovered, leaderOf, snapOf)
+        return {
+          ...run,
+          drawn: detours.map(detour => {
+            const { left, right, inserted } = alleles.get(detour)!
+            return {
+              ...detour,
+              left,
+              right,
+              inserted,
+              original: detour,
+            } satisfies DrawnDetour
+          }),
+        } satisfies DrawnRun
+      }),
+    }
+  })
 }
 
 export type DrawnWalk = ReturnType<typeof drawnWalks>[number]
