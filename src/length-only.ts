@@ -1,5 +1,7 @@
 import { bpOf, stepText } from './steps.ts'
 
+import type { LengthOnlyStretch, RunsStretches } from './types.ts'
+
 export interface LengthOnlyStep {
   at: number
   name: string
@@ -10,6 +12,29 @@ export interface LengthOnlyStep {
 export interface LengthOnlyGroup {
   steps: LengthOnlyStep[]
   bp: number
+}
+
+// What a caller names before stretch `k`. JSON writes an entry left undefined as
+// null, which is one left out too
+export function lengthOnlyAt({ lengthOnlyBefore }: RunsStretches, k: number) {
+  return lengthOnlyBefore?.[k] ?? undefined
+}
+
+// whether an entry is of a form the types allow, which a caller without them
+// can miss
+export function isLengthOnlyEntry(entry: unknown) {
+  return (
+    entry === undefined ||
+    typeof entry === 'string' ||
+    // unlike `every`, `findIndex` visits the holes of a list
+    (Array.isArray(entry) && entry.findIndex(node => !isStretch(node)) < 0)
+  )
+}
+
+function isStretch(node: unknown) {
+  const { name, bp }: Partial<Record<keyof LengthOnlyStretch, unknown>> =
+    node ?? {}
+  return typeof name === 'string' && typeof bp === 'number'
 }
 
 export function lengthOnlyGroups(

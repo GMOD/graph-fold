@@ -405,6 +405,8 @@ copy of reference sequence, and the window comes back unfolded.
   pggb graph of four E. coli genomes whose header counts 0 folds, and is a test
   fixture here
 - A window is also not folded when it has no reference track, or a track steps a
-  node that is not among the nodes; `reason` names the track and node. Nor is it
-  at a threshold under 1 bp, where every step on the reference would be a
-  breakpoint
+  node that is not among the nodes or whose length is negative or not finite;
+  `reason` names the track and node. A node no track steps is not checked. Nor
+  is it folded at a threshold under 1 bp, where every step on the reference
+  would be a breakpoint, or where a track's `count` is negative or not finite; a
+  `count` of 0 folds

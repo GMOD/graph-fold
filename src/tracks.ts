@@ -20,6 +20,15 @@ export function refuseFreq(tracks: WalkFields[]) {
   })
 }
 
+export function whyCountsUnreadable(tracks: WalkFields[]) {
+  const t = tracks.findIndex(
+    ({ count }) => !(Number.isFinite(count ?? 1) && (count ?? 1) >= 0),
+  )
+  return t < 0
+    ? undefined
+    : `${trackName(tracks[t]!, t)} states a count of ${tracks[t]!.count}, which is no number of haplotypes`
+}
+
 function groupWalks(
   foldedWalks: FoldedWalkDraft[],
   carried: Map<number, string[]>,

@@ -3,9 +3,9 @@ import { bpPast } from './chain.ts'
 import { whyEndsUnreadable } from './ends.ts'
 import { foldWindow } from './fold-window.ts'
 import { eachRead } from './folded-away.ts'
-import { stepsBetween } from './length-only.ts'
-import { offsetsOf } from './steps.ts'
-import { refuseFreq } from './tracks.ts'
+import { isLengthOnlyEntry, lengthOnlyAt, stepsBetween } from './length-only.ts'
+import { isBp, offsetsOf } from './steps.ts'
+import { refuseFreq, whyCountsUnreadable } from './tracks.ts'
 import { unfolded, whyRefused } from './unfolded.ts'
 
 import type { Anchor } from './chain.ts'
@@ -27,9 +27,6 @@ import type {
 
 // the runs with what was folded away in either form, or nothing
 type AnyRuns<T extends WalkFields = WalkFields> = RunsInput<T, RunsFoldedAway>
-
-const isBp = (bp: number | undefined) =>
-  bp !== undefined && bp >= 0 && Number.isFinite(bp)
 
 export function referenceIndex({ reference }: AnyRuns) {
   const { nodes, starts } = reference
@@ -241,7 +238,10 @@ function whyRunsUnreadable(
         if (typeof folded === 'string') {
           return `${trackName(t)} has a stretch at ${start} with ${folded}`
         }
-        const lengthOnly = stretches.lengthOnlyBefore?.[k]
+        const lengthOnly = lengthOnlyAt(stretches, k)
+        if (!isLengthOnlyEntry(lengthOnly)) {
+          return `${trackName(t)} has a stretch at ${start} whose lengthOnlyBefore is neither a name nor a list of { name, bp }`
+        }
         const named = lengthOnlyNodes(lengthOnly, stretches.offBefore[k]!)
         if (
           named.length > 0 &&
@@ -264,11 +264,15 @@ function whyRunsUnreadable(
     }
     return undefined
   }
-  const unplaced = reference.nodes.find(node => node.sequenceLength <= 0)
+  const unplaced = reference.nodes.find(
+    ({ sequenceLength: bp }) => !(isBp(bp) && bp > 0),
+  )
   return reference.nodes.length === 0
     ? 'there is no reference walk'
     : unplaced !== undefined
-      ? `reference node ${unplaced.name} has no bp, so no stretch can say whether it holds it`
+      ? unplaced.sequenceLength === 0
+        ? `reference node ${unplaced.name} has no bp, so no stretch can say whether it holds it`
+        : `reference node ${unplaced.name} is ${unplaced.sequenceLength} bp long`
       : misshapen !== undefined
         ? `the input has ${misshapen[0]} ${misshapen[2]} for ${misshapen[1]}`
         : gap >= 0
@@ -283,6 +287,7 @@ function whyRunsUnreadable(
                   ? `the input has foldedAway of ${uncounted} stretches for ${held}`
                   : (whyFoldedApart(input, { threshold, snap }) ??
                     unmeasured ??
+                    whyCountsUnreadable([track, ...tracks]) ??
                     reason ??
                     stretchProblem() ??
                     whyEndsUnreadable(input.ends, tracks.length, trackName) ??
@@ -362,7 +367,7 @@ function runsWindow<T extends WalkFields>(
       const before = k > first ? stretches.offBefore[k]! : 0
       const unread =
         k > first && before > 0
-          ? lengthOnlyNodes(stretches.lengthOnlyBefore?.[k], before)
+          ? lengthOnlyNodes(lengthOnlyAt(stretches, k), before)
           : []
       for (const node of unread) {
         named.add(node.name)
@@ -441,7 +446,7 @@ export function withFoldedOpened<T extends WalkFields>(
       let low = stretches.starts[k]!
       let high = low + stretches.bp[k]!
       let own = stretches.offBefore[k]!
-      let unread = stretches.lengthOnlyBefore?.[k]
+      let unread = lengthOnlyAt(stretches, k)
       const push = (start: number, end: number) => {
         starts.push(start)
         bp.push(end - start)

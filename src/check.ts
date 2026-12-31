@@ -3,6 +3,7 @@ import { junctionProblems } from './check-junctions.ts'
 import { endKind } from './ends.ts'
 import { withFoldedOpened } from './fold-runs.ts'
 import { haplotypeCounter } from './haplotypes.ts'
+import { lengthOnlyAt } from './length-only.ts'
 import { nodeName } from './steps.ts'
 
 import type { Leg } from './check-junctions.ts'
@@ -820,7 +821,7 @@ export function foldRunsProblems<N extends InputNode, T extends WalkFields>(
             const start = stretches.starts[k]!
             const length = stretches.bp[k]!
             const before =
-              i === 0 || stretches.lengthOnlyBefore?.[k] !== undefined
+              i === 0 || lengthOnlyAt(stretches, k) !== undefined
                 ? bp
                 : bp + stretches.offBefore[k]!
             bp = before + walkedBp(k)

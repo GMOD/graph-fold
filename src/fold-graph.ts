@@ -2,8 +2,8 @@ import { endStep } from './chain.ts'
 import { whyEndsUnreadable } from './ends.ts'
 import { foldWindow } from './fold-window.ts'
 import { stepsBetween } from './length-only.ts'
-import { isReversedStep, nodeName } from './steps.ts'
-import { refuseFreq, trackName } from './tracks.ts'
+import { isBp, isReversedStep, nodeName } from './steps.ts'
+import { refuseFreq, trackName, whyCountsUnreadable } from './tracks.ts'
 import { unfolded, whyRefused } from './unfolded.ts'
 
 import type { Anchor } from './chain.ts'
@@ -23,15 +23,19 @@ function stepsWindow<T extends InputTrack>(
   const refSequence = tracks[reference]?.sequence ?? []
   const refNames = refSequence.map(nodeName)
   const known = new Map(
-    nodes.map(n => [
-      n.name,
-      {
-        length: lengthOfNode(n),
-        ref: -1,
-        reversed: false,
-        lengthOnly: n.lengthOnly === true,
-      },
-    ]),
+    nodes.map(n => {
+      const length = lengthOfNode(n)
+      return [
+        n.name,
+        {
+          length,
+          measured: isBp(length),
+          ref: -1,
+          reversed: false,
+          lengthOnly: n.lengthOnly === true,
+        },
+      ]
+    }),
   )
   refSequence.forEach((step, ref) => {
     const node = known.get(refNames[ref]!)
@@ -40,7 +44,7 @@ function stepsWindow<T extends InputTrack>(
       node.reversed = isReversedStep(step)
     }
   })
-  const missing: string[] = []
+  const unreadable: string[] = []
   const walks = tracks.flatMap((track, index) => {
     const anchors: Anchor[] = []
     const lengthOnly: LengthOnlyStep[] = []
@@ -49,9 +53,15 @@ function stepsWindow<T extends InputTrack>(
       const name = nodeName(step)
       const node = known.get(name)
       if (node === undefined) {
-        if (missing.length === 0) {
-          missing.push(
+        if (unreadable.length === 0) {
+          unreadable.push(
             `${trackName(track, index)} steps node ${name}, which is not among the nodes`,
+          )
+        }
+      } else if (!node.measured) {
+        if (unreadable.length === 0) {
+          unreadable.push(
+            `${trackName(track, index)} steps node ${name}, which is ${node.length} bp long`,
           )
         }
       } else {
@@ -103,7 +113,7 @@ function stepsWindow<T extends InputTrack>(
     walks,
     taken: name => known.has(name),
   } satisfies FoldWindow<T>
-  return { window, missing: missing[0] }
+  return { window, unreadable: unreadable[0] }
 }
 
 export function foldGraph<N extends InputNode, T extends InputTrack>(
@@ -124,11 +134,12 @@ export function foldGraph<N extends InputNode, T extends InputTrack>(
     clusterJunctions = true,
   } = options
   refuseFreq(tracks)
-  const { window, missing } = stepsWindow(nodes, tracks, reference)
+  const { window, unreadable } = stepsWindow(nodes, tracks, reference)
   const reason =
     window.refNames.length === 0
       ? `there is no reference walk at track ${reference}`
-      : (missing ??
+      : (unreadable ??
+        whyCountsUnreadable(tracks) ??
         whyEndsUnreadable(
           ends,
           tracks.length,

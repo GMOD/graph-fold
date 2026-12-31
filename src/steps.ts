@@ -10,6 +10,10 @@ export function stepText(name: string, reversed: boolean) {
   return reversed ? `-${name}` : name
 }
 
+export function isBp(bp: number | undefined) {
+  return bp !== undefined && bp >= 0 && Number.isFinite(bp)
+}
+
 export function bpOf(items: { length: number }[]) {
   return items.reduce((sum, item) => sum + item.length, 0)
 }

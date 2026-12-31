@@ -1,3 +1,5 @@
+import { isBp } from './steps.ts'
+
 import type { EndTable, WalkEnds } from './types.ts'
 
 export const END_KINDS = ['beyond', 'elsewhere', 'edge', 'nowhere'] as const
@@ -48,8 +50,8 @@ export function whyEndsUnreadable(
         departs(row) &&
         !(
           Number.isFinite(table.pos[row]) &&
-          table.ownBp[row]! >= 0 &&
-          table.missingBp[row]! >= 0
+          isBp(table.ownBp[row]) &&
+          isBp(table.missingBp[row])
         ),
     )
     // the file can lack no more of a departure's own bp than there are
