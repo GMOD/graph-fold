@@ -9,8 +9,8 @@ importers:
   .:
     devDependencies:
       '@gmod/gfa-tabix':
-        specifier: ^14.8.0
-        version: 14.8.0
+        specifier: ^14.9.0
+        version: 14.9.0
       '@jbrowse/tubemap-core':
         specifier: ^10.0.0
         version: 10.0.0
@@ -53,11 +53,11 @@ packages:
   '@emnapi/wasi-threads@2.2.0':
     resolution: {integrity: sha512-JP7OYH38Q7+pyTAe14raZHLQIK7BDKbdwji+Xi3pcd/6QkJYQH3SX4wu6EplGrGJWRepoNzedfm0G3B9Z4e9Rw==}
 
-  '@gmod/bgzf-filehandle@6.8.7':
-    resolution: {integrity: sha512-qcBRHr/YYBD/5YTIef80dxI98e8S9V7OrnRHcLxUrB0owPoL7nUakNmUsOhMXm+TmPg3WcTmjP1+D2qTCM9kbQ==}
+  '@gmod/bgzf-filehandle@6.9.0':
+    resolution: {integrity: sha512-m9DlsG4f+JAIZZaevvSf8INuRJyLA5BdToX5r5FjCUMuZUA+oF60Ki9uhlP9n/k99yMfCbw6cj+rXYulGb7zwA==}
 
-  '@gmod/gfa-tabix@14.8.0':
-    resolution: {integrity: sha512-21BkYGAItA8oKsNKzbJoYq9w68p8BVMM8BOhPxzgeye/n0YzruD4hMNNBNJzKQ4rpWGBp9B/4qQ6D5QDizlstQ==}
+  '@gmod/gfa-tabix@14.9.0':
+    resolution: {integrity: sha512-0l34d2cB9c0AqSgljz/ZHSUn0d77DSTWz93hDk9PPVPIBQH4oXSExOwVhRlI7mB4Cumnl5EOxYaKyOAwq56OMQ==}
     engines: {node: '>=20'}
 
   '@gmod/shared-read-cache@2.1.1':
@@ -737,8 +737,8 @@ packages:
     engines: {node: ^8.16.0 || ^10.6.0 || >=11.0.0}
     os: [darwin]
 
-  generic-filehandle2@2.7.4:
-    resolution: {integrity: sha512-Vwd4HI2K4F1BwWiXNedr9UZslWlrvOTcZrDEHPH6XADZapdvVN5BBrSSFfKxZfzT6Al8npOaXgx8EL/4sUPBkg==}
+  generic-filehandle2@2.8.0:
+    resolution: {integrity: sha512-htjpJSDjTDf29IvCHWQn+EQDpaVWKZgouP83v0iLtqxp94BKzSjDZ3kvHQ8qBKgvR5sqOnQKySLhhcKsuDnnow==}
 
   get-stream@9.0.1:
     resolution: {integrity: sha512-kVCxPF3vQM/N0B1PmoqVUqgHP+EeVjmZSQn+1oCRPxd2P21P2F19lIgbR3HBosbB1PUhOAoctJnfEn2GbN2eZA==}
@@ -1159,16 +1159,16 @@ snapshots:
       tslib: 2.9.1
     optional: true
 
-  '@gmod/bgzf-filehandle@6.8.7':
+  '@gmod/bgzf-filehandle@6.9.0':
     dependencies:
-      generic-filehandle2: 2.7.4
+      generic-filehandle2: 2.8.0
       pako-esm2: 2.0.2
 
-  '@gmod/gfa-tabix@14.8.0':
+  '@gmod/gfa-tabix@14.9.0':
     dependencies:
-      '@gmod/bgzf-filehandle': 6.8.7
+      '@gmod/bgzf-filehandle': 6.9.0
       '@gmod/shared-read-cache': 2.1.1
-      generic-filehandle2: 2.7.4
+      generic-filehandle2: 2.8.0
 
   '@gmod/shared-read-cache@2.1.1': {}
 
@@ -1552,7 +1552,7 @@ snapshots:
   fsevents@2.3.3:
     optional: true
 
-  generic-filehandle2@2.7.4: {}
+  generic-filehandle2@2.8.0: {}
 
   get-stream@9.0.1:
     dependencies:
