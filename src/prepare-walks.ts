@@ -14,6 +14,7 @@ import {
 import { endKind } from './ends.ts'
 import { changeAt, changesIn, holdsChanges } from './folded-away.ts'
 import { lengthOnlyGroups } from './length-only.ts'
+import { countWhile } from './search.ts'
 import { bpOf } from './steps.ts'
 
 import type { Run, Stretch } from './chain.ts'
@@ -140,14 +141,17 @@ const meets =
     from < right && left < to
 
 // calls `visit` with each piece of reference where stretches of `a` and `b`
-// meet, each list in reference order and apart, until it returns false
+// meet, each list in reference order and apart, until it returns false. It
+// starts where the later of the two does, so that a short list costs little
+// beside a long one
 function eachMeeting<T extends Stretch>(
   a: readonly T[],
   b: readonly Stretch[],
   visit: (from: number, to: number, ofA: T) => boolean,
 ) {
-  let i = 0
-  let j = 0
+  const start = Math.max(a[0]?.from ?? 0, b[0]?.from ?? 0)
+  let i = countWhile(a.length, k => a[k]!.to <= start)
+  let j = countWhile(b.length, k => b[k]!.to <= start)
   while (i < a.length && j < b.length) {
     const x = a[i]!
     const y = b[j]!
@@ -199,6 +203,31 @@ function passedBy(run: Run, detours: Detour[]) {
     passed.push({ from: at, to: end, reversed: run.reversed })
   }
   return passed
+}
+
+// calls `visit` with each two of `runs` that read one way and whose spans share
+// reference, once and in no order that matters to a caller. The runs of a
+// strand are taken as they start along the reference, beside those that started
+// before and have not ended, so runs apart cost nothing
+function eachOverlap(
+  runs: readonly Run[],
+  visit: (j: number, k: number) => void,
+) {
+  const bounds = runs.map(runBounds)
+  for (const reversed of [false, true]) {
+    const alongRef = runs
+      .flatMap((run, k) => (run.reversed === reversed ? [k] : []))
+      .sort((a, b) => bounds[a]!.start - bounds[b]!.start)
+    let reaching: number[] = []
+    for (const k of alongRef) {
+      const { start } = bounds[k]!
+      reaching = reaching.filter(j => bounds[j]!.end > start)
+      for (const j of reaching) {
+        visit(j, k)
+      }
+      reaching.push(k)
+    }
+  }
 }
 
 interface Skip extends Stretch {
@@ -265,36 +294,28 @@ function movedSkips(
   refBp: ReferenceFrame['refBp'],
   threshold: number,
 ) {
-  const bounds = runs.map(runBounds)
   const passed = runs.map((run, k) => passedBy(run, kept[k]!))
   const read = runs.map(run =>
     run.reversed ? [...run.anchors].reverse() : run.anchors,
   )
   const skips = runs.map((run, k) => skipsOf(run, kept[k]!))
   const moved = runs.map(() => new Set<number>())
-  runs.forEach((run, k) => {
-    for (let j = 0; j < k; j++) {
-      if (
-        runs[j]!.reversed === run.reversed &&
-        bounds[j]!.start < bounds[k]!.end &&
-        bounds[k]!.start < bounds[j]!.end &&
-        meetBp(passed[j]!, passed[k]!, refBp, threshold) >= threshold
-      ) {
-        const bothBp = meetBp(read[j]!, read[k]!, refBp, threshold)
-        if (bothBp < threshold) {
-          const alone = [
-            { by: j, readBp: readInSkips(skips[j]!, read[k]!, refBp) },
-            { by: k, readBp: readInSkips(skips[k]!, read[j]!, refBp) },
-          ]
-          const least = leastJumped(
-            alone.flatMap(({ readBp }) => [...readBp.values()]),
-            bothBp,
-          )
-          for (const { by, readBp } of alone) {
-            for (const [pair, bp] of readBp) {
-              if (bp >= least) {
-                moved[by]!.add(pair)
-              }
+  eachOverlap(runs, (j, k) => {
+    if (meetBp(passed[j]!, passed[k]!, refBp, threshold) >= threshold) {
+      const bothBp = meetBp(read[j]!, read[k]!, refBp, threshold)
+      if (bothBp < threshold) {
+        const alone = [
+          { by: j, readBp: readInSkips(skips[j]!, read[k]!, refBp) },
+          { by: k, readBp: readInSkips(skips[k]!, read[j]!, refBp) },
+        ]
+        const least = leastJumped(
+          alone.flatMap(({ readBp }) => [...readBp.values()]),
+          bothBp,
+        )
+        for (const { by, readBp } of alone) {
+          for (const [pair, bp] of readBp) {
+            if (bp >= least) {
+              moved[by]!.add(pair)
             }
           }
         }
@@ -308,18 +329,23 @@ function movedSkips(
 // way opened, for movedSkips and detoursOf to read each stretch and each
 // skip there
 function withSharedOpened(runs: Run[], { offsets }: ReferenceFrame): Run[] {
-  const bounds = runs.map(runBounds)
+  if (!runs.some(run => run.anchors.some(holdsChanges))) {
+    return runs
+  }
+  const sharedBy = runs.map((): Pick<Stretch, 'from' | 'to'>[] => [])
+  eachOverlap(runs, (j, k) => {
+    const one = runBounds(runs[j]!)
+    const other = runBounds(runs[k]!)
+    const both = {
+      from: Math.max(one.start, other.start),
+      to: Math.min(one.end, other.end),
+    }
+    sharedBy[j]!.push(both)
+    sharedBy[k]!.push(both)
+  })
   return runs.map((run, k) => {
-    const shared = run.anchors.some(holdsChanges)
-      ? bounds.flatMap((other, j) => {
-          const start = Math.max(other.start, bounds[k]!.start)
-          const end = Math.min(other.end, bounds[k]!.end)
-          return j !== k && runs[j]!.reversed === run.reversed && start < end
-            ? [{ from: start, to: end }]
-            : []
-        })
-      : []
-    if (shared.length === 0) {
+    const shared = sharedBy[k]!
+    if (shared.length === 0 || !run.anchors.some(holdsChanges)) {
       return run
     }
     const alongRef = run.reversed ? [...run.anchors].reverse() : run.anchors
