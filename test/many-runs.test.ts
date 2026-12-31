@@ -183,18 +183,27 @@ describe('the runs of a walk', () => {
   )
 })
 
-// Each takes a second or two. Where the time grows with the square of the runs,
-// a fast machine takes about a minute for one that keeps them and four for one
-// that drops them, and passes the test timeout
-describe('one walk of 100,000 runs folds', () => {
-  const count = 100_000
-  const nodes = Array.from({ length: count }, (_, i) => ({
-    name: `r${i}`,
-    sequenceLength: 10,
-  }))
-  const reference = nodes.map(node => node.name)
-  const flips = reference.map((name, i) => (i % 2 === 1 ? flip(name) : name))
-  const zigzag = reference.map((_, i) => `r${i % 2 === 0 ? i + 1 : i - 1}`)
+// Each takes a few seconds. Where the time grows with the square of the runs, a
+// fast machine takes over three minutes for one, and passes the test timeout.
+// One that keeps its runs did so four times faster than one that drops them, so
+// it is given twice as many
+describe('one walk of many runs folds', () => {
+  const walksOf = (count: number) => {
+    const nodes = Array.from({ length: count }, (_, i) => ({
+      name: `r${i}`,
+      sequenceLength: 10,
+    }))
+    const reference = nodes.map(node => node.name)
+    return {
+      count,
+      nodes,
+      reference,
+      flips: reference.map((name, i) => (i % 2 === 1 ? flip(name) : name)),
+      zigzag: reference.map((_, i) => `r${i % 2 === 0 ? i + 1 : i - 1}`),
+    }
+  }
+  const kept = walksOf(200_000)
+  const dropped = walksOf(100_000)
   const table = (): EndTable => ({
     kinds: ['nowhere', 'nowhere'],
     pos: [0, 0],
@@ -204,6 +213,7 @@ describe('one walk of 100,000 runs folds', () => {
   })
   const ends = { before: table(), after: table() }
   const foldOf = (
+    { nodes, reference }: ReturnType<typeof walksOf>,
     sequence: string[],
     options: Parameters<typeof foldGraph>[2],
   ) => {
@@ -219,19 +229,23 @@ describe('one walk of 100,000 runs folds', () => {
   }
 
   test('that keeps each, turning at every other node', () => {
-    expect(foldOf(flips, { threshold: 5 })).toBe(count)
+    expect(foldOf(kept, kept.flips, { threshold: 5 })).toBe(kept.count)
   })
   test('that keeps each, taking every two nodes in the other order', () => {
-    expect(foldOf(zigzag, { threshold: 5, cluster: true, snap: 20 })).toBe(
-      count,
-    )
+    expect(
+      foldOf(kept, kept.zigzag, { threshold: 5, cluster: true, snap: 20 }),
+    ).toBe(kept.count)
   })
   test('that drops them, turning at every other node', () => {
-    expect(foldOf(flips, { threshold: 50 })).toBeLessThan(10)
-    expect(foldOf(flips, { threshold: 50, ends })).toBeLessThan(10)
+    expect(foldOf(dropped, dropped.flips, { threshold: 50 })).toBeLessThan(10)
+    expect(
+      foldOf(dropped, dropped.flips, { threshold: 50, ends }),
+    ).toBeLessThan(10)
   })
   test('that drops them, taking every two nodes in the other order', () => {
-    expect(foldOf(zigzag, { threshold: 50 })).toBeLessThan(10)
-    expect(foldOf(zigzag, { threshold: 50, ends })).toBeLessThan(10)
+    expect(foldOf(dropped, dropped.zigzag, { threshold: 50 })).toBeLessThan(10)
+    expect(
+      foldOf(dropped, dropped.zigzag, { threshold: 50, ends }),
+    ).toBeLessThan(10)
   })
 })
