@@ -3,6 +3,7 @@ import { endStep } from './chain.ts'
 import { alleleKey } from './cluster.ts'
 import { lengthOnlyGroups } from './length-only.ts'
 import { entryOf, exitOf } from './prepare-walks.ts'
+import { countWhile, overlapCounter } from './search.ts'
 import { bpOf } from './steps.ts'
 
 import type { BranchDraft, Passes } from './branches.ts'
@@ -282,6 +283,10 @@ export function reportUnwalked(fold: Fold, scope: WalkScope) {
   const jumped = runs.flatMap(run =>
     run.drawn.filter(detour => detour.right > detour.left),
   )
+  const jumpedIn = overlapCounter(
+    jumped.map(detour => detour.left),
+    jumped.map(detour => detour.right),
+  )
   for (const span of segmentSpans(
     passes.map(p => (p.total === 0 ? 'unwalked' : undefined)),
   )) {
@@ -294,7 +299,7 @@ export function reportUnwalked(fold: Fold, scope: WalkScope) {
       junctions.has(right) &&
       !unread.has(left) &&
       !unread.has(right) &&
-      jumped.every(detour => detour.right <= left || detour.left >= right)
+      jumpedIn(left, right) === 0
     ) {
       reportDetour(fold, scope, { drawn: site, original: site })
     }
@@ -356,14 +361,23 @@ export function reportMoved(fold: Fold, scope: WalkScope) {
       r > 0 ? outOfOrderSpan(fold, scope, runs[r - 1]!, run) : undefined
     return span === undefined ? [] : [span]
   })
-  const held = (left: number, right: number) => {
-    let reached = left
-    for (const { from, to } of [...spans].sort((a, b) => a.from - b.from)) {
-      if (from <= reached && to > reached) {
-        reached = to
-      }
+  // the spans as stretches apart, those that meet as one, along the reference
+  const stretches: { from: number; to: number }[] = []
+  for (const { from, to } of spans.sort((a, b) => a.from - b.from)) {
+    const last = stretches.at(-1)
+    if (last !== undefined && from <= last.to) {
+      last.to = Math.max(last.to, to)
+    } else {
+      stretches.push({ from, to })
     }
-    return reached >= right
+  }
+  const held = (left: number, right: number) => {
+    const started = countWhile(
+      stretches.length,
+      k => stretches[k]!.from <= left,
+    )
+    const stretch = stretches[started - 1]
+    return stretch !== undefined && stretch.to >= right
   }
   for (const run of runs) {
     for (const { left, right, moved } of run.drawn) {

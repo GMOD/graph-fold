@@ -98,8 +98,10 @@ export function walkScope(fold: Fold, walk: DrawnWalk) {
   const against = (run: PlacedRun) => run.reversed !== walk.mostlyReversed
   const passes = passesOf(backbone, walk)
   const repeats = repeatSpans(fold, passes)
-  const reversedRepeats = repeats.flatMap(({ from, to, walked }) =>
-    walked.against > 0 ? backbone.segmentsIn(from, to) : [],
+  const reversedRepeats = new Set(
+    repeats.flatMap(({ from, to, walked }) =>
+      walked.against > 0 ? backbone.segmentsIn(from, to) : [],
+    ),
   )
   return {
     walk,
@@ -109,13 +111,13 @@ export function walkScope(fold: Fold, walk: DrawnWalk) {
     onSegment,
     against,
     boxesIn: (run: PlacedRun, inverted: InvertedSpan | undefined) => {
-      const copied = new Set([
-        ...reversedRepeats,
-        ...(inverted === undefined
+      const alone = new Set(
+        inverted === undefined
           ? []
-          : backbone.segmentsIn(inverted.start, inverted.end)),
-      ])
-      return (s: number) => boxed && against(run) && copied.has(s)
+          : backbone.segmentsIn(inverted.start, inverted.end),
+      )
+      return (s: number) =>
+        boxed && against(run) && (reversedRepeats.has(s) || alone.has(s))
     },
     passes,
     repeats,
