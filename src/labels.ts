@@ -69,8 +69,17 @@ const FORM_NAMES: Record<BranchForm, string> = {
   'length-only': 'length only',
 }
 
+// What a label calls a branch, by what its walks do. None is called a deletion
+// or an insertion: a walk can skip the reference's copy of a stretch that the
+// haplotype has elsewhere
+const KIND_WORDS: Record<Exclude<Branch['kind'], 'other'>, string> = {
+  deletion: 'skips',
+  insertion: 'adds',
+  inversion: 'inversion',
+}
+
 export function kindName({ kind, form }: Pick<Branch, 'kind' | 'form'>) {
-  return kind === 'other' ? FORM_NAMES[form] : kind
+  return kind === 'other' ? FORM_NAMES[form] : KIND_WORDS[kind]
 }
 
 // two lengths that differ and print the same are `about` that length
@@ -124,10 +133,10 @@ function sizeLabel({
 }
 
 // A branch's kind, size and carriers in words, as every host of the fold
-// gives them: `deletion 45.5 kb, 306 haplotypes`, `15.7 kb in place of 6.3
+// gives them: `skips 45.5 kb, 306 haplotypes`, `15.7 kb in place of 6.3
 // kb, 1 haplotype`, or `walk end at 72,298,388, 46 haplotypes` for one of no
 // size. Given `crossing`, the haplotypes with a walk across the site, it
-// counts the carriers among those: `deletion 45.5 kb, 306 of 420
+// counts the carriers among those: `skips 45.5 kb, 306 of 420
 // spanning haplotypes`
 export function branchLabel(branch: Branch, crossing?: number) {
   return `${[kindName(branch), sizeLabel(branch)].filter(Boolean).join(' ')}${pastWindow(branch.open)}, ${carriersLabel(branch.haplotypes, crossing)}`

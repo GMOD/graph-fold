@@ -45,7 +45,7 @@ describe('branchGroups', () => {
     const [group, ...rest] = grouped(near, deletions)
     expect(rest).toEqual([])
     expect(group?.label).toBe(
-      'deletion about 1 kb (3 nearby alleles), 4 haplotypes',
+      'skips about 1 kb (3 nearby alleles), 4 haplotypes',
     )
     expect(group?.branches.map(b => b.haplotypes)).toEqual([2, 1, 1])
     expect(group).toMatchObject({ alleles: 3, haplotypes: 4 })
@@ -53,9 +53,9 @@ describe('branchGroups', () => {
 
   test('takes breakpoints up to `within` bp apart', () => {
     expect(labels(near, deletions, undefined, 4)).toEqual([
-      'deletion 1 kb, 1 haplotype',
-      'deletion 1 kb, 2 haplotypes',
-      'deletion 1 kb, 1 haplotype',
+      'skips 1 kb, 1 haplotype',
+      'skips 1 kb, 2 haplotypes',
+      'skips 1 kb, 1 haplotype',
     ])
     expect(labels(near, deletions, undefined, 5)).toHaveLength(1)
   })
@@ -70,8 +70,8 @@ describe('branchGroups', () => {
         'a z e',
       ]),
     ).toEqual([
-      'insertion 60 bp, 1 haplotype',
-      'insertion 1.7 kb to 1.8 kb (2 nearby alleles), 3 haplotypes',
+      'adds 60 bp, 1 haplotype',
+      'adds 1.7 kb to 1.8 kb (2 nearby alleles), 3 haplotypes',
     ])
   })
 
@@ -86,7 +86,7 @@ describe('branchGroups', () => {
       ]),
     ).toEqual([
       'about 1 kb in place of 10 bp to 20 bp (2 nearby alleles), 3 haplotypes',
-      'insertion 1 kb, 1 haplotype',
+      'adds 1 kb, 1 haplotype',
     ])
   })
 
@@ -122,7 +122,7 @@ describe('branchGroups', () => {
 
   test('counts carriers among the haplotypes that cross any of its sites, where some do not', () => {
     expect(labels(near, [...deletions, 'a b c d e', 'a'])).toContain(
-      'deletion about 1 kb (3 nearby alleles), 4 of 5 spanning haplotypes',
+      'skips about 1 kb (3 nearby alleles), 4 of 5 spanning haplotypes',
     )
   })
 

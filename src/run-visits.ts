@@ -431,13 +431,13 @@ export function foldRun(
 ) {
   const { walk, visits } = scope
   const before = walk.runs[r - 1]
+  const pieces = piecesOf(run)
+  const inverted = invertedSpan(fold, scope, run, pieces)
   if (before === undefined) {
-    foldWalkEnd(fold, scope, run, 'lead')
+    foldWalkEnd(fold, scope, run, 'lead', inverted)
   } else {
     foldJunction(fold, scope, before, run)
   }
-  const pieces = piecesOf(run)
-  const inverted = invertedSpan(fold, scope, run, pieces)
   reportInversion(fold, scope, r, inverted)
   const elements = runElements(fold, scope, run, pieces, inverted)
   for (const visit of elements.runVisits) {
@@ -446,6 +446,6 @@ export function foldRun(
   followAnchors(fold, scope, run, elements)
   reportRunDetours(fold, scope, run, elements)
   if (r === walk.runs.length - 1) {
-    foldWalkEnd(fold, scope, run, 'tail')
+    foldWalkEnd(fold, scope, run, 'tail', inverted)
   }
 }

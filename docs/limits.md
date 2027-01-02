@@ -95,6 +95,10 @@
   gives [`ends`](runs.md#open-ends), and nothing without them. It gives no size,
   and does not say which side is inverted. A window over both gives the
   `inversion`
+- **A turn across a gap in a contig can go unlisted.** Where a contig turns onto
+  the other strand with sequence the graph lacks between, and both its pieces
+  are in the window, each is drawn and no branch marks the turn. Two haplotypes
+  were so in 141 windows of 100 kb over HPRC loci rich in inversions
 - **A walk folds alike stored either way only where it can be told from its
   twin.** One whose twin steps the same reference nodes at the same places and
   differs only in the direction of sequence off the reference, `r0 x -r0` and

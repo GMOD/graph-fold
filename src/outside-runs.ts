@@ -19,6 +19,7 @@ import type { Fold } from './fold-window.ts'
 import type { OpenEnd, PlacedRun, Side } from './prepare-walks.ts'
 import type { ReferenceFrame } from './reference.ts'
 import type { Visit, WalkScope } from './visits.ts'
+import type { InvertedSpan } from './walk-branches.ts'
 
 export interface Place {
   label: string
@@ -169,6 +170,7 @@ export function foldWalkEnd(
   scope: WalkScope,
   run: PlacedRun,
   side: Side,
+  inverted: InvertedSpan | undefined,
 ) {
   const { walk, leave } = scope
   const { read, nowhere, open, turns } = walk[side]
@@ -188,8 +190,9 @@ export function foldWalkEnd(
     if (nowhere) {
       reportWalkEnd(fold, scope, run, side)
     }
-    // an end run that is an inversion has a branch that says so
-    if (turns && run.reversed === walk.mostlyReversed) {
+    // an inversion up to this end of the run has a branch that shows the turn
+    const at = side === 'lead' ? entryOf(run) : exitOf(run)
+    if (turns && inverted?.start !== at && inverted?.end !== at) {
       reportStrandSwitch(fold, scope, run, side)
     }
     const lengthOnlyBp =

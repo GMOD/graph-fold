@@ -8,7 +8,7 @@ import {
   foldProblems,
   variationLabel,
 } from '../src/index.ts'
-import { flip } from './helpers.ts'
+import { flip, twinOf } from './helpers.ts'
 import { seeded } from './random.ts'
 
 import type {
@@ -1043,6 +1043,52 @@ describe('a walk that turns onto the other strand past the window', () => {
         'inversion',
       ])
     }
+  })
+
+  test('is listed at an end run that walks back over reference the walk reads forward, which is no inversion, whichever way the contig is written', () => {
+    for (const walk of [
+      { sequence: 'a b c -c', before: edge, after: past(false) },
+      { sequence: 'c -c -b -a', before: past(true), after: edge },
+    ]) {
+      expect(foldEnds([walk]).words.toSorted()).toEqual([
+        'repeat 1 kb, 1 haplotype',
+        'strand switch at 12,001, 1 haplotype',
+      ])
+    }
+  })
+
+  test('is listed beside an inversion that stops short of the turn', () => {
+    const wide = ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h'].map(name => ({
+      name,
+      sequenceLength: 1000,
+    }))
+    const walk = ['a', 'b', 'c', 'd', '-f', '-e', '-d', '-c']
+    const forms = [walk, twinOf(walk)].map((sequence, stored) => {
+      const tracks = [
+        {
+          name: 'ref',
+          sequence: wide.map(({ name }) => name),
+          indexOfFirstBase: 10_000,
+        },
+        { name: 'hap', sequence },
+      ]
+      const far = past(stored === 1)
+      const ends = {
+        before: table([undefined, stored === 1 ? far : edge]),
+        after: table([undefined, stored === 1 ? edge : far]),
+      }
+      const result = foldGraph(wide, tracks, { threshold: 50, ends })
+      expect(foldProblems(wide, tracks, result, ends)).toEqual([])
+      return result.branches
+        .map(b => `${b.form} ${b.refStart}-${b.refEnd}`)
+        .toSorted()
+    })
+    expect(forms[0]).toEqual([
+      'inversion 14000-16000',
+      'repeat 12000-14000',
+      'strand-switch 12000-12000',
+    ])
+    expect(forms[1]).toEqual(forms[0])
   })
 
   test('counts a far step at the edge of the reference read as on the side its bp are', () => {

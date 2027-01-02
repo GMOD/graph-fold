@@ -75,7 +75,7 @@ describe('snap draws an allele at the breakpoints of a more carried one near it'
     ])
     expect(result.walks.map(walk => walk.skippedBp)).toEqual([0, 0, 0, 3, 4])
     expect(branchLabels(result, near)).toEqual([
-      'deletion 200 bp to 204 bp (cluster of 3 alleles), 4 haplotypes',
+      'skips 200 bp to 204 bp (cluster of 3 alleles), 4 haplotypes',
     ])
   })
 

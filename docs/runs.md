@@ -256,12 +256,13 @@ past the reference given, and on the other strand from the walk's run at that
 end, is listed as a `strand-switch` branch,
 `strand switch at 75,206,200, 439 haplotypes`. It gives the place alone: from
 one breakpoint the fold cannot tell which side of it is inverted, so walks that
-read either side are carriers of one branch. Where the run at that end is itself
-listed as an `inversion`, that branch stands for the turn. The place is the end
-of the last run the fold keeps, as a `walk-end`'s is. The others are listed as
-nothing: the walk is neither said to end there nor to continue past the window.
-A piece on one strand whose two ends are both `elsewhere`, with far steps on the
-other strand, is an inversion and not two strand switches, see
+read either side are carriers of one branch, or of two where they also skip
+reference between its sides. Where the run at that end is itself listed as an
+`inversion`, that branch stands for the turn. The place is the end of the last
+run the fold keeps, as a `walk-end`'s is. The others are listed as nothing: the
+walk is neither said to end there nor to continue past the window. A piece on
+one strand whose two ends are both `elsewhere`, with far steps on the other
+strand, is an inversion and not two strand switches, see
 [Folding](folding.md#the-rule).
 
 - Walks that fold to the same steps but differ past their ends, an open branch,

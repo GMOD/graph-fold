@@ -270,14 +270,14 @@ Every renderer should print the same text, so the package makes it:
   gives the same text
 - `branchLabels(result, tracks)`, one per branch in the order of
   `result.branches`, with `tracks` as `crossingHaplotypes` takes them:
-  `deletion 45.5 kb, 306 haplotypes`, `15.7 kb in place of 6.3 kb, 1 haplotype`,
-  `insertion 8.9 kb to 9.5 kb (cluster of 56 alleles), 129 haplotypes`,
+  `skips 45.5 kb, 306 haplotypes`, `15.7 kb in place of 6.3 kb, 1 haplotype`,
+  `adds 8.9 kb to 9.5 kb (cluster of 56 alleles), 129 haplotypes`,
   `inversion 3.2 kb, continues past the window, 37 haplotypes`, and for a branch
   of no size its place, `walk end at 72,298,388, 46 haplotypes`. Where fewer
   haplotypes than the fold took aside from the reference's cross the site, it
   counts the carriers among those that do:
-  `deletion 45.5 kb, 263 of 406 spanning haplotypes`. A third argument passes
-  the counts where the host has them. `branchLabel(branch, crossing)` gives one
+  `skips 45.5 kb, 263 of 406 spanning haplotypes`. A third argument passes the
+  counts where the host has them. `branchLabel(branch, crossing)` gives one
   branch's
 - `crossingHaplotypes(result, tracks)`: for each branch, the haplotypes aside
   from the reference's with a walk across its site, as a VCF's AN counts called
@@ -295,6 +295,9 @@ Every renderer should print the same text, so the package makes it:
   jumping back over it, as `f g h a` over a site at `b`, counts as crossing it.
   Without [`ends`](runs.md#open-ends), the end of a contig and the edge of the
   read look alike, so a walk cut by the read counts as no data
+- `crossingWalks(result, tracks)`: for each branch of a folded result, the walks
+  that `crossingHaplotypes` counts, as indices into `tracks`, for a host that
+  leaves some of them out of its count. Undefined where that is
 - `haplotypesBesideReference(result, tracks)`: the haplotypes the fold took
   aside from the reference's, counted as `crossingHaplotypes` counts them, which
   a branch's crossing count is of where every haplotype crosses

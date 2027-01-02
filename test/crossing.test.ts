@@ -53,7 +53,7 @@ describe('the haplotypes that cross a site', () => {
     expect(crossing).toEqual([undefined, 2, undefined])
     expect(labels).toEqual([
       'walk end at 101, 1 haplotype',
-      'deletion 1 kb, 1 of 2 spanning haplotypes',
+      'skips 1 kb, 1 of 2 spanning haplotypes',
       'walk end at 1,101, 1 haplotype',
     ])
   })
@@ -68,7 +68,7 @@ describe('the haplotypes that cross a site', () => {
     ])
     expect(crossing).toEqual([3, undefined])
     expect(labels).toEqual([
-      'insertion 1 kb, 2 of 3 spanning haplotypes',
+      'adds 1 kb, 2 of 3 spanning haplotypes',
       'walk end at 101, 1 haplotype',
     ])
   })
@@ -98,7 +98,7 @@ describe('the haplotypes that cross a site', () => {
     expect(crossing).toEqual([undefined, 5])
     expect(labels).toEqual([
       'walk end at 101, 2 haplotypes',
-      'deletion 1 kb, 4 of 5 spanning haplotypes',
+      'skips 1 kb, 4 of 5 spanning haplotypes',
     ])
   })
 
@@ -109,7 +109,7 @@ describe('the haplotypes that cross a site', () => {
     )
     expect(crossing).toEqual([1])
     expect(haplotypesBesideReference(result, tracks)).toBe(1)
-    expect(labels).toEqual(['deletion 1 kb, 1 haplotype'])
+    expect(labels).toEqual(['skips 1 kb, 1 haplotype'])
   })
 
   test("counts the haplotypes a reference track stands for beside the reference, as where a caller merged walks of the reference's steps into it", () => {
@@ -122,7 +122,7 @@ describe('the haplotypes that cross a site', () => {
     expect(crossing).toEqual([undefined, 3])
     expect(haplotypesBesideReference(result, tracks)).toBe(4)
     expect(result.tracks[0]!.label).toBe('ref and 2 identical haplotypes')
-    expect(labels[1]).toBe('deletion 1 kb, 1 of 3 spanning haplotypes')
+    expect(labels[1]).toBe('skips 1 kb, 1 of 3 spanning haplotypes')
   })
 
   test("leaves out another walk of the reference's haplotype, as a second fragment of it in the window", () => {
@@ -138,7 +138,7 @@ describe('the haplotypes that cross a site', () => {
     )
     expect(crossing).toEqual([undefined, 2])
     expect(haplotypesBesideReference(result, tracks)).toBe(3)
-    expect(labels[1]).toBe('deletion 1 kb, 1 of 2 spanning haplotypes')
+    expect(labels[1]).toBe('skips 1 kb, 1 of 2 spanning haplotypes')
   })
 
   test('leaves out the reference wherever among the tracks the fold takes it', () => {
@@ -149,7 +149,7 @@ describe('the haplotypes that cross a site', () => {
     )
     expect(crossing).toEqual([2])
     expect(haplotypesBesideReference(result, tracks)).toBe(2)
-    expect(labels).toEqual(['deletion 1 kb, 1 haplotype'])
+    expect(labels).toEqual(['skips 1 kb, 1 haplotype'])
   })
 
   test('takes no read of reference in a run the fold dropped, which may lie anywhere in the walk', () => {
