@@ -1,3 +1,9 @@
+## [7.0.0](https://github.com/GMOD/graph-fold/compare/v6.4.0...v7.0.0) (2027-01-02)
+
+### Features
+
+- **BREAKING** Labels say skips and adds, not deletion and insertion ([896366b](https://github.com/GMOD/graph-fold/commit/896366b130f8c8d0528400046e655309f2b35a7c))
+
 ## [6.4.0](https://github.com/GMOD/graph-fold/compare/v6.3.2...v6.4.0) (2027-01-02)
 
 ### Chores
