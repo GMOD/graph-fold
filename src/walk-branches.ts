@@ -136,6 +136,27 @@ export function reportWalkEnd(
   }
 }
 
+// Where a walk goes on past the read from an end of its piece on the other
+// strand. One breakpoint alone does not say which side of it is the inverted
+// one, so walks that read either side of it share the branch
+export function reportStrandSwitch(
+  { frame, branches }: Fold,
+  { walk }: WalkScope,
+  run: PlacedRun,
+  side: Side,
+) {
+  const boundary = side === 'lead' ? entryOf(run) : exitOf(run)
+  branches.carry(`switch:${boundary}`, walk, () => ({
+    kind: 'other',
+    form: 'strand-switch',
+    insertedBp: 0,
+    deletedBp: 0,
+    refStart: frame.refPos(boundary),
+    refEnd: frame.refPos(boundary),
+    nodes: [],
+  }))
+}
+
 export function reportOutsideRun(
   { frame, branches, isOpen }: Fold,
   { walk }: WalkScope,

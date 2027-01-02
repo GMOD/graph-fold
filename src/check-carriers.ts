@@ -323,7 +323,7 @@ function passesOf(steps: Placed[]) {
 
 // Whether each track carries the branches its steps show and no others. Out of
 // its reach: a deletion between two runs that no branch lists, reference taken
-// out of order, a walk end, and whether an inversion is open
+// out of order, a walk end, a strand switch, and whether an inversion is open
 export function carrierProblems(
   tracks: WalkFields[],
   result: TotalsFolded<WalkFields>,

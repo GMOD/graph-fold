@@ -217,6 +217,7 @@ export type BranchForm =
   | 'detour'
   | 'departure'
   | 'walk-end'
+  | 'strand-switch'
   | 'repeat'
   | 'out-of-order'
   | 'inversion'

@@ -119,15 +119,52 @@ function wholeEnd(table: EndTable | undefined, row: number) {
   )
 }
 
+// Whether the walk goes on past the reference read, on the other strand from
+// `run`. A far step on the reference read is in another piece of the contig,
+// which the fold draws
+function turnsPast(
+  table: EndTable | undefined,
+  row: number,
+  side: Side,
+  run: Run | undefined,
+  { refPos, refNames }: ReferenceFrame,
+) {
+  if (
+    table === undefined ||
+    run === undefined ||
+    endKind(table, row) !== 'elsewhere'
+  ) {
+    return false
+  }
+  const pos = table.pos[row]!
+  const farReversed = table.reversed[row] !== 0
+  const [start, end] = [refPos(0), refPos(refNames.length)]
+  // the far step is the bp from `pos` on, or those up to it
+  const isOnRead =
+    (side === 'tail') !== farReversed
+      ? start <= pos && pos < end
+      : start < pos && pos <= end
+  return farReversed !== run.reversed && !isOnRead
+}
+
 function endState(
   table: EndTable | undefined,
   row: number,
-  { shortRun, open }: { shortRun: boolean; open: OpenEnd | undefined },
+  {
+    shortRun,
+    open,
+    turns,
+  }: {
+    shortRun: boolean
+    open: OpenEnd | undefined
+    turns: boolean
+  },
 ) {
   const kind = endKind(table, row)
   return {
     read: kind !== undefined,
     nowhere: kind === 'nowhere',
+    turns,
     shortRun,
     open,
   }
@@ -506,6 +543,7 @@ export function prepareWalks(
         ? firstRun?.reversed !== true
         : mostlyReversedOf(read, backward, offsets),
       lead: endState(ends?.before, walk.row, {
+        turns: turnsPast(ends?.before, walk.row, 'lead', firstRun, frame),
         shortRun:
           !whole[0] &&
           firstRun !== undefined &&
@@ -524,6 +562,7 @@ export function prepareWalks(
               }),
       }),
       tail: endState(ends?.after, walk.row, {
+        turns: turnsPast(ends?.after, walk.row, 'tail', lastRun, frame),
         shortRun:
           !whole[1] &&
           lastRun !== undefined &&

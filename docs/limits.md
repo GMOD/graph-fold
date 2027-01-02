@@ -90,6 +90,11 @@
   run opposite ways is read in the direction of most of its reference bp, and a
   tie falls the same way for the walk and its twin, see
   [the rule](folding.md#the-rule)
+- **One breakpoint of an inversion is a strand switch.** A window that holds
+  only one of the two lists a `strand-switch` branch there where the caller
+  gives [`ends`](runs.md#open-ends), and nothing without them. It gives no size,
+  and does not say which side is inverted. A window over both gives the
+  `inversion`
 - **A walk folds alike stored either way only where it can be told from its
   twin.** One whose twin steps the same reference nodes at the same places and
   differs only in the direction of sequence off the reference, `r0 x -r0` and

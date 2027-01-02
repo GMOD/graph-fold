@@ -36,10 +36,11 @@ const SITED = new Set<BranchForm>([
 // site the junctions from its first breakpoint to its last. Haplotypes are
 // counted as the fold counts them, `tracks` being one per walk of the result:
 // the tracks foldGraph took, or for foldRuns its reference's track and then its
-// tracks. Undefined for a branch with no such site: a walk end, an overhang, a
-// junction, a departure, a length-only stretch at a walk's end or between two
-// runs, a branch that continues past the window, or one at the window's first
-// or last reference node. Empty for a window the fold refused
+// tracks. Undefined for a branch with no such site: a walk end, a strand
+// switch, an overhang, a junction, a departure, a length-only stretch at a
+// walk's end or between two runs, a branch that continues past the window, or
+// one at the window's first or last reference node. Empty for a window the fold
+// refused
 export function crossingHaplotypes<T extends WalkFields>(
   fold: TotalsFoldResult<never, T> | TotalsFoldResult,
   tracks: readonly WalkFields[],

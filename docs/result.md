@@ -109,6 +109,10 @@
       [Open ends](runs.md#open-ends)
     - `walk-end`: a walk that starts or ends inside the window, with no node and
       no bp, not `anchored`
+    - `strand-switch`: where a walk leaves the reference in the window and goes
+      on past it on the other strand, as at the one breakpoint of an inversion a
+      window holds, with no node and no bp, not `anchored`. Needs `ends`, see
+      [Open ends](runs.md#open-ends)
     - `repeat`: reference a walk passes more than once, with `copies`
     - `out-of-order`: reference a walk takes out of order, with no bp and its
       backbone nodes in `nodes`: `a c d b e` takes `b` after `c` and `d`
@@ -148,9 +152,9 @@
     step from `from` to `to`; an inversion at the edge of the window lacks one
     of them
   - `anchored`: false for a branch with no node and no step of its own to label,
-    such as where a walk ends inside the window. Its `refStart` and `refEnd` are
-    both the position where the walk starts or ends. Place it at that position
-    or list it beside the picture
+    such as where a walk ends or switches strand inside the window. Its
+    `refStart` and `refEnd` are both that position. Place it at that position or
+    list it beside the picture
   - `open`: an inversion none of whose walks was read past both its breakpoints
     by the threshold or more, or whose walks stop at one of them, see
     [the rule](folding.md#the-rule), or a departure that continues past the
@@ -284,13 +288,13 @@ Every renderer should print the same text, so the package makes it:
   walk that reads one side only, as one whose contig ends inside the window, has
   no data there. `tracks` is one per walk of the result: those `foldGraph` took,
   or for `foldRuns` `[reference.track, ...tracks]`. Undefined for a branch with
-  no site between two reference nodes: a walk end, an overhang, a junction, a
-  departure, a length-only stretch at a walk's end or between two runs, one that
-  continues past the window, or one at the window's first or last reference
-  node. A walk that steps reference on both sides of a site only by jumping back
-  over it, as `f g h a` over a site at `b`, counts as crossing it. Without
-  [`ends`](runs.md#open-ends), the end of a contig and the edge of the read look
-  alike, so a walk cut by the read counts as no data
+  no site between two reference nodes: a walk end, a strand switch, an overhang,
+  a junction, a departure, a length-only stretch at a walk's end or between two
+  runs, one that continues past the window, or one at the window's first or last
+  reference node. A walk that steps reference on both sides of a site only by
+  jumping back over it, as `f g h a` over a site at `b`, counts as crossing it.
+  Without [`ends`](runs.md#open-ends), the end of a contig and the edge of the
+  read look alike, so a walk cut by the read counts as no data
 - `haplotypesBesideReference(result, tracks)`: the haplotypes the fold took
   aside from the reference's, counted as `crossingHaplotypes` counts them, which
   a branch's crossing count is of where every haplotype crosses

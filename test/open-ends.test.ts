@@ -1,6 +1,8 @@
 import { describe, expect, test } from 'vitest'
 
 import {
+  branchGroups,
+  branchLabels,
   END_KINDS,
   foldGraph,
   foldProblems,
@@ -54,13 +56,14 @@ function summary(b: Branch) {
 }
 
 function foldEnds(
-  walks: { sequence: string; before?: End; after?: End }[],
+  walks: { sequence: string; haplotype?: string; before?: End; after?: End }[],
   options: FoldOptions = {},
 ) {
   const tracks = [
     reference,
     ...walks.map((walk, i) => ({
       name: `hap${i + 1}`,
+      ...(walk.haplotype !== undefined && { haplotype: walk.haplotype }),
       sequence: walk.sequence.split(' '),
     })),
   ]
@@ -81,6 +84,8 @@ function foldEnds(
     result,
     bare: foldGraph(nodes, tracks, { threshold: 50, ...options }),
     labels: result.branches.map(summary),
+    words: branchLabels(result, tracks),
+    groups: branchGroups(result, tracks).map(group => group.label),
     sequences: result.tracks.map(track => track.sequence.join(' ')),
   }
 }
@@ -938,13 +943,272 @@ describe('a record its contig enters and leaves on the other strand', () => {
   test('turning at one end only, a flank of the turn, folds as in 4.2.1, a contig on the reverse strand with no inversion', () => {
     for (const [after, endLabels] of [
       [far(13_000, true), []],
-      [{ kind: 'nowhere', pos: Number.NaN }, ['other (+0 -0) x1']],
+      [{ kind: 'nowhere', pos: Number.NaN }, ['walk-end at 11000']],
     ] as const) {
-      const { labels, sequences } = foldEnds([
+      const { result, sequences } = foldEnds([
         { sequence: '-c -b', before: far(10_999, false), after },
       ])
-      expect(labels).toEqual(endLabels)
+      expect(result.branches.map(b => `${b.form} at ${b.refStart}`)).toEqual(
+        endLabels,
+      )
       expect(sequences).toEqual(['a b~c d', '-b~c'])
+    }
+  })
+})
+
+// The window a to d, and an inversion from the start of c to past the window:
+// a contig with it reads a b, turns past the window, comes back over d and c
+// and turns again to go on forward past the window
+describe('a walk that turns onto the other strand past the window', () => {
+  const past = (reversed: boolean): End => ({
+    kind: 'elsewhere',
+    pos: 20_000,
+    reversed,
+  })
+  const edge: End = { kind: 'edge', pos: Number.NaN }
+  const flank = { sequence: 'a b', before: edge, after: past(true) }
+  const inverted = { sequence: '-d -c', before: edge, after: past(false) }
+
+  test('is a strand switch where it leaves the reference, with no node, no size and no claim to an inversion', () => {
+    const { result, words, sequences } = foldEnds([flank])
+    expect(result.branches).toEqual([
+      expect.objectContaining({
+        form: 'strand-switch',
+        kind: 'other',
+        insertedBp: 0,
+        deletedBp: 0,
+        refStart: 12_000,
+        refEnd: 12_000,
+        nodes: [],
+        anchored: false,
+      }),
+    ])
+    expect(words).toEqual(['strand switch at 12,001, 1 haplotype'])
+    expect(sequences).toEqual(['a~b c~d', 'a~b'])
+  })
+
+  test('is one branch for the walks on either side of the breakpoint, and counts a haplotype read on both once', () => {
+    expect(
+      foldEnds([
+        { ...flank, haplotype: 'one' },
+        { ...inverted, haplotype: 'one' },
+        { ...flank, haplotype: 'two' },
+      ]).words,
+    ).toEqual(['strand switch at 12,001, 2 haplotypes'])
+  })
+
+  test('is the same branch for a contig written the other way', () => {
+    expect(
+      foldEnds([
+        flank,
+        { sequence: '-b -a', before: past(false), after: edge },
+        { sequence: 'c d', before: past(true), after: edge },
+      ]).words,
+    ).toEqual(['strand switch at 12,001, 3 haplotypes'])
+  })
+
+  test('is no strand switch where it goes on along its own strand, or its end is not known to turn', () => {
+    for (const after of [past(false), edge]) {
+      expect(foldEnds([{ ...flank, after }]).words).toEqual([])
+    }
+    expect(foldEnds([{ sequence: 'a b' }]).words).not.toContainEqual(
+      expect.stringContaining('strand switch'),
+    )
+  })
+
+  test('is not listed beside the inversion where the window holds all three pieces a cut makes of it', () => {
+    const at = (pos: number, reversed: boolean): End => ({
+      kind: 'elsewhere',
+      pos,
+      reversed,
+    })
+    const pieces = [
+      { sequence: 'a', before: edge, after: at(13_000, true) },
+      {
+        sequence: '-c -b',
+        before: at(11_000, false),
+        after: at(13_000, false),
+      },
+      { sequence: 'd', before: at(11_000, true), after: edge },
+    ].map(piece => ({ ...piece, haplotype: 'one' }))
+    expect(foldEnds(pieces).words).toEqual(['inversion 2 kb, 1 haplotype'])
+  })
+
+  test('is not listed at an end whose run is listed as an inversion', () => {
+    for (const walk of [
+      { sequence: 'a b -d -c', before: edge, after: past(false) },
+      { sequence: 'c d -b -a', before: past(true), after: edge },
+    ]) {
+      expect(foldEnds([walk]).result.branches.map(b => b.form)).toEqual([
+        'inversion',
+      ])
+    }
+  })
+
+  test('counts a far step at the edge of the reference read as on the side its bp are', () => {
+    const turn = (pos: number): End => ({
+      kind: 'elsewhere',
+      pos,
+      reversed: true,
+    })
+    // the far step ends at 14,000, in the window, or at 14,001, past it
+    expect(foldEnds([{ ...flank, after: turn(14_000) }]).words).toEqual([])
+    expect(foldEnds([{ ...flank, after: turn(14_001) }]).words).toEqual([
+      'strand switch at 12,001, 1 haplotype',
+    ])
+  })
+
+  test('shares a label with those a few bp away, by their places', () => {
+    const near: InputNode[] = [
+      { name: 'p', sequenceLength: 1000 },
+      { name: 'q', sequenceLength: 10 },
+      { name: 'r', sequenceLength: 1000 },
+    ]
+    const tracks = [
+      { name: 'ref', sequence: ['p', 'q', 'r'], indexOfFirstBase: 0 },
+      { name: 'hap1', sequence: ['p'] },
+      { name: 'hap2', sequence: ['p', 'q'] },
+    ]
+    const ends = {
+      before: table([undefined, edge, edge]),
+      after: table([undefined, past(true), past(true)]),
+    }
+    const result = foldGraph(near, tracks, { threshold: 50, ends })
+    expect(foldProblems(near, tracks, result, ends)).toEqual([])
+    expect(branchGroups(result, tracks).map(group => group.label)).toEqual([
+      'strand switch at 1,001 to 1,011 (2 nearby places), 2 haplotypes',
+    ])
+  })
+
+  test('is at the breakpoint of the inversion the whole graph shows, on 500 seeded random graphs cut between its two', () => {
+    for (let seed = 1; seed <= 500; seed++) {
+      const random = seeded(seed)
+      const count = 12 + random.below(20)
+      const names = Array.from({ length: count }, (_, i) => `r${i}`)
+      const all: InputNode[] = names.map(name => ({
+        name,
+        sequenceLength: 50 + random.below(2000),
+      }))
+      const at = [10_000]
+      for (const node of all) {
+        at.push(at.at(-1)! + node.sequenceLength!)
+      }
+      const threshold = 50 + random.below(200)
+      const left = 3 + random.below(3)
+      const right = count - 3 - random.below(3)
+      // the window holds the left breakpoint, or the right one
+      const holdsLeft = random.below(2) === 0
+      const middle = left + 1 + random.below(right - left - 1)
+      const from = holdsLeft ? 1 : middle
+      const to = holdsLeft ? middle : count - 1
+      const back = (steps: string[]) => steps.map(s => `-${s}`).reverse()
+      const twin = ({
+        sequence,
+        before,
+        after,
+      }: {
+        sequence: string[]
+        before: End
+        after: End
+      }) => {
+        const turned = (end: End) =>
+          end.kind === 'edge'
+            ? end
+            : { ...end, reversed: end.reversed !== true }
+        return {
+          sequence: sequence
+            .map(s => (s.startsWith('-') ? s.slice(1) : `-${s}`))
+            .reverse(),
+          before: turned(after),
+          after: turned(before),
+        }
+      }
+      // the far step starts or ends at the inversion's other breakpoint
+      const beyond = (node: number, reversed: boolean): End => ({
+        kind: 'elsewhere',
+        pos: at[node]!,
+        reversed,
+      })
+      const pieces = holdsLeft
+        ? [
+            {
+              sequence: names.slice(from, left),
+              before: edge,
+              after: beyond(right, true),
+            },
+            {
+              sequence: back(names.slice(left, to)),
+              before: edge,
+              after: beyond(right, false),
+            },
+          ]
+        : [
+            {
+              sequence: back(names.slice(from, right)),
+              before: beyond(left, false),
+              after: edge,
+            },
+            {
+              sequence: names.slice(right, to),
+              before: beyond(left, true),
+              after: edge,
+            },
+          ]
+      const carriers = 1 + random.below(5)
+      const walks = Array.from({ length: carriers }, (_, w) =>
+        pieces.map(piece => ({
+          haplotype: `hap${w}`,
+          ...(random.below(2) === 0 ? piece : twin(piece)),
+        })),
+      ).flat()
+      const tracks = [
+        {
+          name: 'ref',
+          sequence: names.slice(from, to),
+          indexOfFirstBase: at[from]!,
+        },
+        ...walks.map(({ haplotype, sequence }, i) => ({
+          name: `walk${i}`,
+          haplotype,
+          sequence,
+        })),
+      ]
+      const ends = {
+        before: table([undefined, ...walks.map(walk => walk.before)]),
+        after: table([undefined, ...walks.map(walk => walk.after)]),
+      }
+      const window = foldGraph(all, tracks, { threshold, ends })
+      expect(foldProblems(all, tracks, window, ends)).toEqual([])
+      const whole = foldGraph(
+        all,
+        [
+          { name: 'ref', sequence: names, indexOfFirstBase: 10_000 },
+          {
+            name: 'hap',
+            sequence: [
+              ...names.slice(0, left),
+              ...back(names.slice(left, right)),
+              ...names.slice(right),
+            ],
+          },
+        ],
+        { threshold },
+      )
+      if (!whole.folded || !window.folded) {
+        throw new Error(`seed ${seed} did not fold`)
+      }
+      const [inversion] = whole.branches
+      expect(whole.branches.map(b => b.form)).toEqual(['inversion'])
+      expect(
+        window.branches.map(b => [b.form, b.refStart, b.haplotypes]),
+        `seed ${seed}`,
+      ).toEqual([
+        [
+          'strand-switch',
+          holdsLeft ? inversion!.refStart : inversion!.refEnd,
+          carriers,
+        ],
+      ])
     }
   })
 })

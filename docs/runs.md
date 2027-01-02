@@ -251,14 +251,22 @@ and in none of the amounts the fold hides, since a reader that cuts a window
 keeps only so much past a piece's ends and that length is not a fact of the
 haplotype. A `nowhere` end, where the walk has no further step on the reference,
 is still listed as a `walk-end` branch where the walk starts or ends, and an
-inversion at that end is not marked `open`. The others are listed as nothing:
-the walk is neither said to end there nor to continue past the window. A piece
-on one strand whose two ends are both `elsewhere`, with far steps on the other
-strand, is an inversion, see [Folding](folding.md#the-rule).
+inversion at that end is not marked `open`. An `elsewhere` end whose far step is
+past the reference given, and on the other strand from the walk's run at that
+end, is listed as a `strand-switch` branch,
+`strand switch at 75,206,200, 439 haplotypes`. It gives the place alone: from
+one breakpoint the fold cannot tell which side of it is inverted, so walks that
+read either side are carriers of one branch. Where the run at that end is itself
+listed as an `inversion`, that branch stands for the turn. The place is the end
+of the last run the fold keeps, as a `walk-end`'s is. The others are listed as
+nothing: the walk is neither said to end there nor to continue past the window.
+A piece on one strand whose two ends are both `elsewhere`, with far steps on the
+other strand, is an inversion and not two strand switches, see
+[Folding](folding.md#the-rule).
 
-- Walks that fold to the same steps but differ past their ends, an open branch
-  or a walk end one has and another lacks, are separate tracks, so a branch's
-  `tracks` hold its carriers alone
+- Walks that fold to the same steps but differ past their ends, an open branch,
+  a walk end or a strand switch one has and another lacks, are separate tracks,
+  so a branch's `tracks` hold its carriers alone
 - `kinds` may also be the numbers of that reader's `END_KINDS`, which this
   package exports in the same order
 - Ends the fold cannot read come back unfolded with a reason: a table of another

@@ -60,6 +60,7 @@ const FORM_NAMES: Record<BranchForm, string> = {
   detour: '',
   departure: '',
   'walk-end': 'walk end',
+  'strand-switch': 'strand switch',
   repeat: 'repeat',
   'out-of-order': 'out-of-order',
   inversion: 'inversion',

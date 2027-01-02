@@ -143,7 +143,8 @@
   so its runs are an inversion over the reference it alone walks, ending where
   the walk turns and not `open`. Its twin, all forward between two reversed far
   steps, is the same inversion. A walk that turns at one end only, the flank of
-  a turn, is read by the rules above
+  a turn, is read by the rules above, and a `strand-switch` branch marks a turn
+  onto reference past the window
 - The rules above apply to the walk as read, so a tie they meet, two runs
   equally short, two runs that walk as many bp each way or a walk that turns
   back on one node, falls the same way for the walk and its twin. Of
@@ -157,9 +158,9 @@
 - Each branch's `form` names which of these it is: a `detour`, an `inversion`, a
   `repeat`, reference taken `out-of-order`, an `overhang` before a walk's first
   reference step or after its last, a `junction` between two of its runs, a
-  `walk-end` or a `departure` past the window. Length-only nodes are a branch of
-  form `length-only` wherever they are, in place of the form their place would
-  give, see [Result](result.md#folded)
+  `walk-end`, or a `departure` or a `strand-switch` past the window. Length-only
+  nodes are a branch of form `length-only` wherever they are, in place of the
+  form their place would give, see [Result](result.md#folded)
 
 ## Length-only nodes
 

@@ -81,7 +81,10 @@ function groupLabel(
       : leader.insertedBp > 0 && leader.deletedBp > 0
         ? `${rangeLabel(min, max)} in place of ${rangeLabel(least(replaced), most(replaced))}`
         : rangeLabel(min, max)
-  const noun = leader.form === 'walk-end' ? 'places' : 'alleles'
+  const noun =
+    leader.form === 'walk-end' || leader.form === 'strand-switch'
+      ? 'places'
+      : 'alleles'
   return `${[kindName(leader), size].filter(Boolean).join(' ')} (${alleles.toLocaleString('en-US')} nearby ${noun})${pastWindow(leader.open)}, ${carriersLabel(haplotypes, crossing)}`
 }
 

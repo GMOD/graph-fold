@@ -539,6 +539,12 @@ function foldedProblems(
     branch.refStart === branch.refEnd &&
     branch.from === undefined &&
     branch.to === undefined
+  const placeAlone = (branch: Branch) =>
+    branch.kind === 'other' &&
+    noBp(branch) &&
+    branch.nodes.length === 0 &&
+    branch.refStart === branch.refEnd &&
+    !branch.anchored
   const forms: Record<BranchForm, [string, (branch: Branch) => boolean]> = {
     detour: [
       'has a site and the backbone nodes either side of it',
@@ -559,12 +565,11 @@ function foldedProblems(
     ],
     'walk-end': [
       'has no node and no bp, at one position, and is not anchored',
-      branch =>
-        branch.kind === 'other' &&
-        noBp(branch) &&
-        branch.nodes.length === 0 &&
-        branch.refStart === branch.refEnd &&
-        !branch.anchored,
+      placeAlone,
+    ],
+    'strand-switch': [
+      'has no node and no bp, at one position, and is not anchored',
+      placeAlone,
     ],
     repeat: [
       'has nodes, copies and no bp',

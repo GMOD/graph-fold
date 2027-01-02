@@ -10,6 +10,7 @@ import {
   reportOpen,
   reportOutOfOrder,
   reportOutsideRun,
+  reportStrandSwitch,
   reportWalkEnd,
 } from './walk-branches.ts'
 
@@ -170,7 +171,7 @@ export function foldWalkEnd(
   side: Side,
 ) {
   const { walk, leave } = scope
-  const { read, nowhere, open } = walk[side]
+  const { read, nowhere, open, turns } = walk[side]
   const overhang = unanchoredEnd(fold, scope, run, side)
   const node = open === undefined ? undefined : reportOpen(fold, scope, open)
   if (!read) {
@@ -186,6 +187,10 @@ export function foldWalkEnd(
   } else {
     if (nowhere) {
       reportWalkEnd(fold, scope, run, side)
+    }
+    // an end run that is an inversion has a branch that says so
+    if (turns && run.reversed === walk.mostlyReversed) {
+      reportStrandSwitch(fold, scope, run, side)
     }
     const lengthOnlyBp =
       open === undefined ? foldEndLengthOnly(fold, scope, overhang) : 0
