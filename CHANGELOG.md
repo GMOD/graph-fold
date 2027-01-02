@@ -1,3 +1,13 @@
+## [6.4.0](https://github.com/GMOD/graph-fold/compare/v6.3.2...v6.4.0) (2027-01-02)
+
+### Chores
+
+- Take @gmod/gfa-tabix 14.11.1 and @jbrowse/tubemap-core 10.1.0 ([89c3779](https://github.com/GMOD/graph-fold/commit/89c37792de7a5015fdbfff76cb0faf0442a4d2e7))
+
+### Features
+
+- A turn onto the other strand past the window has a label ([edd46ed](https://github.com/GMOD/graph-fold/commit/edd46ed5d14bd38353895788d30b05b64ea214fa))
+
 ## [6.3.2](https://github.com/GMOD/graph-fold/compare/v6.3.1...v6.3.2) (2026-12-31)
 
 ### Bug Fixes
